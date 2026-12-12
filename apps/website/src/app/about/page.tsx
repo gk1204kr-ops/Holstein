@@ -1,0 +1,158 @@
+import React from 'react';
+import Link from 'next/link';
+import { createServerApiClient } from '@/lib/api';
+import { PageHeroBanner } from '@/components/PageHeroBanner';
+import { VideoTestimonialsCarousel } from '@/components/VideoTestimonialsCarousel';
+import type { TestimonialDTO } from '@holstein/shared-types';
+
+export const dynamic = 'force-dynamic';
+
+export default async function AboutPage() {
+  let aboutTitle = 'About Holstein India';
+  let aboutBody =
+    'Holstein India is a trusted livestock feed and dairy solutions provider under the Mahajan Molasses Company (MMC Group). Focused on genetic excellence, scientifically balanced ruminant nutrition, advanced technology, and farmer welfare across Punjab, Haryana, and all of North India.';
+  let heroBannerUrl = 'https://hihello-iota.vercel.app/ab3.png';
+  let missionImageUrl = 'https://hihello-iota.vercel.app/m.png';
+  let visionImageUrl = 'https://hihello-iota.vercel.app/v.png';
+  let futureImageUrl = 'https://hihello-iota.vercel.app/a.png';
+  let testimonials: TestimonialDTO[] = [];
+
+  try {
+    const api = createServerApiClient();
+    const res = await api.cms.getPublicSiteData();
+    const sec = res.data.sections['ABOUT_HOLSTEIN'];
+    if (sec?.body) aboutBody = sec.body;
+    const meta = (sec?.metadata || {}) as Record<string, string>;
+    if (meta.heroBannerUrl) heroBannerUrl = meta.heroBannerUrl;
+    if (meta.missionImageUrl) missionImageUrl = meta.missionImageUrl;
+    if (meta.visionImageUrl) visionImageUrl = meta.visionImageUrl;
+    if (meta.futureImageUrl) futureImageUrl = meta.futureImageUrl;
+    testimonials = res.data.testimonials || [];
+  } catch {
+    // Graceful fallback
+  }
+
+  return (
+    <div className="bg-white pb-16">
+      {/* Full-bleed Hero Banner from hihello-iota.vercel.app/ab3.png */}
+      <PageHeroBanner
+        imageUrl={heroBannerUrl}
+        badge="MMC GROUP SISTER CONCERN • EST. 2001"
+        title={aboutTitle}
+        subtitle={aboutBody}
+        primaryCta={{ label: 'Explore Our Services →', href: '/breed' }}
+        secondaryCta={{ label: 'Shop Dairy Feeds', href: '/products' }}
+      />
+
+      <section className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
+        <div className="mb-10 text-center">
+          <span className="text-xs font-bold uppercase tracking-widest text-[#A37835]">
+            Driving India&apos;s Dairy Transformation
+          </span>
+          <h2 className="mt-1 text-3xl font-extrabold text-[#111827]">Our Mission &amp; Vision</h2>
+        </div>
+
+        <div className="grid gap-6 md:grid-cols-2">
+          <div className="overflow-hidden rounded-3xl border border-[#E8D7B8] bg-[#FAF6ED]">
+            <img src={missionImageUrl} alt="Our Mission" className="h-52 w-full object-cover" />
+            <div className="p-7">
+              <span className="inline-block rounded-full bg-white px-3 py-1 text-xs font-bold text-[#A37835]">
+                Our Mission
+              </span>
+              <h3 className="mt-3 text-xl font-bold text-[#111827]">
+                Empowering Every Dairy Farmer with Science-Backed Nutrition
+              </h3>
+              <p className="mt-2 text-sm leading-relaxed text-gray-600">
+                Deliver pure, mycotoxin-safe, lifecycle-specific cattle and buffalo feeds backed by veterinary advisory and transparent field intelligence.
+              </p>
+            </div>
+          </div>
+
+          <div className="overflow-hidden rounded-3xl border border-[#E8D7B8] bg-[#FAF6ED]">
+            <img src={visionImageUrl} alt="Our Vision" className="h-52 w-full object-cover" />
+            <div className="p-7">
+              <span className="inline-block rounded-full bg-white px-3 py-1 text-xs font-bold text-[#A37835]">
+                Our Vision
+              </span>
+              <h3 className="mt-3 text-xl font-bold text-[#111827]">
+                Building Sustainable, High-Yield Dairy Enterprises
+              </h3>
+              <p className="mt-2 text-sm leading-relaxed text-gray-600">
+                Combine world-class Holstein genetics, precision feeding, and unified digital dairy operations to elevate farmer profitability across India.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Building the Future of Dairy in India */}
+      <section className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+        <div className="grid items-center gap-8 rounded-3xl border border-[#E8D7B8] bg-[#FAF6ED] p-8 lg:grid-cols-2">
+          <div className="overflow-hidden rounded-2xl border border-[#E8D7B8] bg-white">
+            <img
+              src={futureImageUrl}
+              alt="Building the Future of Dairy in India"
+              className="h-72 w-full object-cover"
+            />
+          </div>
+          <div className="space-y-4">
+            <h2 className="text-2xl font-extrabold text-[#111827]">
+              Building the Future of Dairy in India
+            </h2>
+            <p className="text-sm leading-relaxed text-gray-700">
+              Through integrated feed manufacturing, field veterinary consultation, and connected dairy management tools, Holstein supports over 200 partner farms and 50,000+ registered animals across Punjab, Haryana, and North India.
+            </p>
+            <div className="grid grid-cols-3 gap-3 text-center">
+              <div className="rounded-xl bg-white p-3 shadow-sm">
+                <div className="text-lg font-black text-[#A37835]">200+</div>
+                <div className="text-[11px] font-semibold text-gray-600">Partner Farms</div>
+              </div>
+              <div className="rounded-xl bg-white p-3 shadow-sm">
+                <div className="text-lg font-black text-[#A37835]">50,000+</div>
+                <div className="text-[11px] font-semibold text-gray-600">Animals Fed</div>
+              </div>
+              <div className="rounded-xl bg-white p-3 shadow-sm">
+                <div className="text-lg font-black text-[#A37835]">10+</div>
+                <div className="text-[11px] font-semibold text-gray-600">Years Excellence</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {testimonials.length > 0 && (
+        <section className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+          <h2 className="mb-6 text-center text-2xl font-extrabold text-[#111827]">
+            Trusted Voices of Dairy Success
+          </h2>
+          <VideoTestimonialsCarousel testimonials={testimonials} />
+        </section>
+      )}
+
+      <section className="mx-auto max-w-6xl px-4 pt-6 sm:px-6">
+        <h2 className="mb-6 text-center text-2xl font-extrabold text-[#111827]">Our Values</h2>
+        <div className="grid gap-6 md:grid-cols-3">
+          {[
+            { title: 'Innovation', desc: 'Research-driven bypass protein, probiotics, and chelated mineral rations.' },
+            { title: 'Sustainability', desc: 'Ethically sourced raw materials and higher feed-to-milk conversion efficiency.' },
+            { title: 'Partnership', desc: 'Long-term collaboration with partner farms, veterinarians, and authorized dealers.' },
+          ].map((v) => (
+            <div key={v.title} className="rounded-2xl border border-[#E8D7B8] bg-white p-6 shadow-sm">
+              <h3 className="text-lg font-bold text-[#A37835]">{v.title}</h3>
+              <p className="mt-2 text-sm text-gray-600">{v.desc}</p>
+            </div>
+          ))}
+        </div>
+
+        <div className="mt-10 text-center">
+          <Link
+            href="/dealer-enquiry"
+            className="inline-block rounded-xl bg-[#A37835] px-6 py-3 text-sm font-bold text-white hover:bg-[#7A561E]"
+          >
+            Join Our Journey →
+          </Link>
+        </div>
+      </section>
+    </div>
+  );
+}

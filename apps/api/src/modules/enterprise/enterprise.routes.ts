@@ -1,0 +1,478 @@
+import bcrypt from 'bcryptjs';
+import { Router } from 'express';
+import { MODULES, PERMISSION_ACTIONS } from '@holstein/constants';
+import { createUserSchema } from '@holstein/shared-validation';
+import {
+  AnimalModel,
+  AuditLogModel,
+  BranchModel,
+  CustomerModel,
+  DealerModel,
+  FarmModel,
+  LeadModel,
+  MilkCollectionModel,
+  MilkQualityRecordModel,
+  NotificationModel,
+  OrderModel,
+  OrganizationModel,
+  ProductModel,
+  RegionModel,
+  RoleModel,
+  UserModel,
+  VeterinaryRecordModel,
+} from '../../models';
+import { authenticate } from '../../middleware/auth';
+import { requirePermission } from '../../middleware/rbac';
+import { validateBody } from '../../middleware/validate';
+import { recordAuditLog } from '../../middleware/audit';
+import { AppError } from '../../utils/AppError';
+import { buildPaginationMeta, parsePagination } from '../../utils/pagination';
+import { sendSuccess } from '../../utils/apiResponse';
+
+export const enterpriseRouter = Router();
+
+// ============================================================================
+// Organizations, Regions & Branches
+// ============================================================================
+enterpriseRouter.get(
+  '/organizations',
+  authenticate,
+  requirePermission(MODULES.ORGANIZATIONS, PERMISSION_ACTIONS.VIEW),
+  async (_req, res, next) => {
+    try {
+      const orgs = await OrganizationModel.find({ isDeleted: false }).lean();
+      return sendSuccess(res, orgs);
+    } catch (err) {
+      return next(err);
+    }
+  },
+);
+
+enterpriseRouter.post(
+  '/organizations',
+  authenticate,
+  requirePermission(MODULES.ORGANIZATIONS, PERMISSION_ACTIONS.CREATE),
+  async (req, res, next) => {
+    try {
+      const created = await OrganizationModel.create(req.body);
+      return sendSuccess(res, created, 'Organization created', 201);
+    } catch (err) {
+      return next(err);
+    }
+  },
+);
+
+enterpriseRouter.get(
+  '/regions',
+  authenticate,
+  requirePermission(MODULES.REGIONS, PERMISSION_ACTIONS.VIEW),
+  async (_req, res, next) => {
+    try {
+      const regions = await RegionModel.find({ isDeleted: false }).lean();
+      return sendSuccess(res, regions);
+    } catch (err) {
+      return next(err);
+    }
+  },
+);
+
+enterpriseRouter.post(
+  '/regions',
+  authenticate,
+  requirePermission(MODULES.REGIONS, PERMISSION_ACTIONS.CREATE),
+  async (req, res, next) => {
+    try {
+      const created = await RegionModel.create(req.body);
+      return sendSuccess(res, created, 'Region created', 201);
+    } catch (err) {
+      return next(err);
+    }
+  },
+);
+
+enterpriseRouter.get(
+  '/branches',
+  authenticate,
+  requirePermission(MODULES.BRANCHES, PERMISSION_ACTIONS.VIEW),
+  async (_req, res, next) => {
+    try {
+      const branches = await BranchModel.find({ isDeleted: false })
+        .populate('regionId', 'name code')
+        .lean();
+      return sendSuccess(res, branches);
+    } catch (err) {
+      return next(err);
+    }
+  },
+);
+
+enterpriseRouter.post(
+  '/branches',
+  authenticate,
+  requirePermission(MODULES.BRANCHES, PERMISSION_ACTIONS.CREATE),
+  async (req, res, next) => {
+    try {
+      const created = await BranchModel.create(req.body);
+      return sendSuccess(res, created, 'Branch created', 201);
+    } catch (err) {
+      return next(err);
+    }
+  },
+);
+
+// ============================================================================
+// Roles & Permissions
+// ============================================================================
+enterpriseRouter.get(
+  '/roles',
+  authenticate,
+  requirePermission(MODULES.ROLES, PERMISSION_ACTIONS.VIEW),
+  async (_req, res, next) => {
+    try {
+      const roles = await RoleModel.find().sort({ name: 1 }).lean();
+      return sendSuccess(res, roles);
+    } catch (err) {
+      return next(err);
+    }
+  },
+);
+
+enterpriseRouter.put(
+  '/roles/:id/permissions',
+  authenticate,
+  requirePermission(MODULES.PERMISSIONS, PERMISSION_ACTIONS.UPDATE),
+  async (req, res, next) => {
+    try {
+      const validModules = new Set<string>(Object.values(MODULES));
+      const validActions = new Set<string>(Object.values(PERMISSION_ACTIONS));
+      const rawPermissions = Array.isArray(req.body.permissions) ? req.body.permissions : [];
+
+      const sanitized = rawPermissions
+        .filter((entry: { module?: string; actions?: unknown }) => entry && validModules.has(String(entry.module)))
+        .map((entry: { module: string; actions?: unknown }) => ({
+          module: entry.module,
+          actions: Array.isArray(entry.actions)
+            ? Array.from(new Set(entry.actions.map(String).filter((a) => validActions.has(a))))
+            : [],
+        }))
+        .filter((entry: { module: string; actions: string[] }) => entry.actions.length > 0);
+
+      const updated = await RoleModel.findByIdAndUpdate(
+        req.params.id,
+        { permissions: sanitized },
+        { new: true },
+      );
+      if (!updated) return next(new AppError('Role not found', 404, 'ROLE_NOT_FOUND'));
+      await recordAuditLog({
+        req,
+        action: 'UPDATE_ROLE_PERMISSIONS',
+        module: MODULES.PERMISSIONS,
+        entityType: 'Role',
+        entityId: String(updated._id),
+      });
+      return sendSuccess(res, updated, 'Role permissions updated');
+    } catch (err) {
+      return next(err);
+    }
+  },
+);
+
+// ============================================================================
+// Users
+// ============================================================================
+enterpriseRouter.get(
+  '/users',
+  authenticate,
+  requirePermission(MODULES.USERS, PERMISSION_ACTIONS.VIEW),
+  async (req, res, next) => {
+    try {
+      const { page, limit, skip } = parsePagination(req.query as Record<string, unknown>);
+      const filter: Record<string, unknown> = { isDeleted: false };
+      if (req.query.roleCode) filter.roleCode = req.query.roleCode;
+      if (req.query.search) {
+        const rx = new RegExp(String(req.query.search).trim(), 'i');
+        filter.$or = [{ name: rx }, { email: rx }, { phone: rx }];
+      }
+      const [users, total] = await Promise.all([
+        UserModel.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),
+        UserModel.countDocuments(filter),
+      ]);
+      return sendSuccess(res, users, 'Users fetched', 200, buildPaginationMeta(page, limit, total));
+    } catch (err) {
+      return next(err);
+    }
+  },
+);
+
+enterpriseRouter.post(
+  '/users',
+  authenticate,
+  requirePermission(MODULES.USERS, PERMISSION_ACTIONS.CREATE),
+  validateBody(createUserSchema),
+  async (req, res, next) => {
+    try {
+      const existing = await UserModel.findOne({ email: req.body.email.toLowerCase(), isDeleted: false });
+      if (existing) return next(new AppError('User with this email already exists', 409, 'EMAIL_EXISTS'));
+
+      const passwordHash = await bcrypt.hash(req.body.password, 12);
+      const created = await UserModel.create({
+        ...req.body,
+        email: req.body.email.toLowerCase(),
+        passwordHash,
+      });
+      await recordAuditLog({
+        req,
+        action: 'CREATE_USER',
+        module: MODULES.USERS,
+        entityType: 'User',
+        entityId: String(created._id),
+      });
+      const safe = created.toObject();
+      delete (safe as { passwordHash?: string }).passwordHash;
+      return sendSuccess(res, safe, 'User created', 201);
+    } catch (err) {
+      return next(err);
+    }
+  },
+);
+
+enterpriseRouter.patch(
+  '/users/:id',
+  authenticate,
+  requirePermission(MODULES.USERS, PERMISSION_ACTIONS.UPDATE),
+  async (req, res, next) => {
+    try {
+      const updates: Record<string, unknown> = {};
+      if (req.body.name) updates.name = String(req.body.name).trim();
+      if (req.body.phone) updates.phone = String(req.body.phone).trim();
+      if (req.body.roleCode) updates.roleCode = String(req.body.roleCode);
+      if (typeof req.body.isActive === 'boolean') updates.isActive = req.body.isActive;
+
+      const updated = await UserModel.findOneAndUpdate(
+        { _id: req.params.id, isDeleted: false },
+        updates,
+        { new: true },
+      ).lean();
+      if (!updated) return next(new AppError('User not found', 404, 'USER_NOT_FOUND'));
+      await recordAuditLog({
+        req,
+        action: 'UPDATE_USER',
+        module: MODULES.USERS,
+        entityType: 'User',
+        entityId: String(updated._id),
+      });
+      return sendSuccess(res, updated, 'User updated');
+    } catch (err) {
+      return next(err);
+    }
+  },
+);
+
+// ============================================================================
+// Notifications & Audit Logs
+// ============================================================================
+enterpriseRouter.get('/notifications', authenticate, async (req, res, next) => {
+  try {
+    const notifications = await NotificationModel.find({
+      $or: [{ recipientId: req.auth!.userId }, { recipientRole: req.auth!.roleCode }],
+    })
+      .sort({ createdAt: -1 })
+      .limit(50)
+      .lean();
+    return sendSuccess(res, notifications);
+  } catch (err) {
+    return next(err);
+  }
+});
+
+enterpriseRouter.patch('/notifications/:id/read', authenticate, async (req, res, next) => {
+  try {
+    const updated = await NotificationModel.findByIdAndUpdate(
+      req.params.id,
+      { isRead: true },
+      { new: true },
+    );
+    return sendSuccess(res, updated, 'Notification marked read');
+  } catch (err) {
+    return next(err);
+  }
+});
+
+enterpriseRouter.get(
+  '/audit-logs',
+  authenticate,
+  requirePermission(MODULES.AUDIT_LOGS, PERMISSION_ACTIONS.VIEW),
+  async (req, res, next) => {
+    try {
+      const { page, limit, skip } = parsePagination(req.query as Record<string, unknown>);
+      const [logs, total] = await Promise.all([
+        AuditLogModel.find().sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),
+        AuditLogModel.countDocuments(),
+      ]);
+      return sendSuccess(res, logs, 'Audit logs fetched', 200, buildPaginationMeta(page, limit, total));
+    } catch (err) {
+      return next(err);
+    }
+  },
+);
+
+// ============================================================================
+// Live Database-Driven Dashboard Analytics
+// ============================================================================
+enterpriseRouter.get(
+  '/reports/dashboard',
+  authenticate,
+  requirePermission(MODULES.DASHBOARD, PERMISSION_ACTIONS.VIEW),
+  async (_req, res, next) => {
+    try {
+      const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+      const startOfToday = new Date();
+      startOfToday.setHours(0, 0, 0, 0);
+
+      const [
+        revenueAgg,
+        totalOrders,
+        pendingReviewOrders,
+        totalCustomers,
+        totalProducts,
+        lowStockProducts,
+        totalDealers,
+        totalFarms,
+        totalAnimals,
+        healthyAnimals,
+        todayMilkAgg,
+        qualityAgg,
+        pendingVetFollowUps,
+        openLeads,
+        milkTrendAgg,
+        animalDistAgg,
+        revenueTrendAgg,
+        recentOrders,
+        recentVetAlerts,
+      ] = await Promise.all([
+        OrderModel.aggregate([
+          { $match: { isDeleted: false, orderStatus: { $nin: ['CANCELLED', 'REJECTED'] } } },
+          { $group: { _id: null, total: { $sum: '$grandTotal' } } },
+        ]),
+        OrderModel.countDocuments({ isDeleted: false }),
+        OrderModel.countDocuments({ isDeleted: false, orderStatus: 'PENDING_REVIEW' }),
+        CustomerModel.countDocuments({ isDeleted: false }),
+        ProductModel.countDocuments({ isDeleted: false }),
+        ProductModel.countDocuments({
+          isDeleted: false,
+          $expr: { $lte: ['$stockQuantity', '$reorderLevel'] },
+        }),
+        DealerModel.countDocuments({ isDeleted: false }),
+        FarmModel.countDocuments({ isDeleted: false }),
+        AnimalModel.countDocuments({ isDeleted: false }),
+        AnimalModel.countDocuments({ isDeleted: false, healthStatus: 'HEALTHY' }),
+        MilkCollectionModel.aggregate([
+          { $match: { collectionDate: { $gte: startOfToday } } },
+          { $group: { _id: null, totalLitres: { $sum: '$quantityLitres' } } },
+        ]),
+        MilkQualityRecordModel.aggregate([
+          {
+            $group: {
+              _id: null,
+              avgFat: { $avg: '$fatPercent' },
+              avgSnf: { $avg: '$snfPercent' },
+            },
+          },
+        ]),
+        VeterinaryRecordModel.countDocuments({
+          status: { $in: ['IN_REVIEW', 'UNDER_TREATMENT', 'TREATMENT_STARTED', 'ISOLATION'] },
+        }),
+        LeadModel.countDocuments({ isDeleted: false, stage: { $nin: ['WON', 'LOST'] } }),
+        MilkCollectionModel.aggregate([
+          { $match: { collectionDate: { $gte: sevenDaysAgo } } },
+          {
+            $group: {
+              _id: { $dateToString: { format: '%Y-%m-%d', date: '$collectionDate' } },
+              litres: { $sum: '$quantityLitres' },
+              farmsLitres: {
+                $sum: { $cond: [{ $eq: ['$sourceType', 'FARM'] }, '$quantityLitres', 0] },
+              },
+              centersLitres: {
+                $sum: { $cond: [{ $eq: ['$sourceType', 'CENTER'] }, '$quantityLitres', 0] },
+              },
+            },
+          },
+          { $sort: { _id: 1 } },
+        ]),
+        AnimalModel.aggregate([
+          { $match: { isDeleted: false } },
+          { $group: { _id: '$category', count: { $sum: 1 } } },
+        ]),
+        OrderModel.aggregate([
+          { $match: { isDeleted: false, createdAt: { $gte: sevenDaysAgo } } },
+          {
+            $group: {
+              _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt' } },
+              revenue: { $sum: '$grandTotal' },
+              orders: { $sum: 1 },
+            },
+          },
+          { $sort: { _id: 1 } },
+        ]),
+        OrderModel.find({ isDeleted: false }).sort({ createdAt: -1 }).limit(5).lean(),
+        VeterinaryRecordModel.find()
+          .populate('animalId', 'animalCode name')
+          .sort({ createdAt: -1 })
+          .limit(5)
+          .lean(),
+      ]);
+
+      const healthyAnimalsPercent =
+        totalAnimals > 0 ? Math.round((healthyAnimals / totalAnimals) * 1000) / 10 : 100;
+
+      return sendSuccess(res, {
+        kpis: {
+          totalRevenue: revenueAgg[0]?.total || 0,
+          totalOrders,
+          pendingReviewOrders,
+          totalCustomers,
+          totalProducts,
+          lowStockProducts,
+          totalDealers,
+          totalFarms,
+          totalAnimals,
+          healthyAnimalsPercent,
+          todayMilkLitres: todayMilkAgg[0]?.totalLitres || 0,
+          avgFatPercent: Math.round((qualityAgg[0]?.avgFat || 0) * 10) / 10,
+          avgSnfPercent: Math.round((qualityAgg[0]?.avgSnf || 0) * 10) / 10,
+          pendingVetFollowUps,
+          openLeads,
+        },
+        milkTrend: milkTrendAgg.map((m) => ({
+          date: m._id,
+          litres: m.litres,
+          farmsLitres: m.farmsLitres,
+          centersLitres: m.centersLitres,
+        })),
+        animalDistribution: animalDistAgg.map((d) => ({
+          category: d._id,
+          count: d.count,
+          percent: totalAnimals > 0 ? Math.round((d.count / totalAnimals) * 1000) / 10 : 0,
+        })),
+        revenueTrend: revenueTrendAgg.map((r) => ({
+          date: r._id,
+          revenue: r.revenue,
+          orders: r.orders,
+        })),
+        recentAlerts: recentVetAlerts.map((v) => ({
+          id: String(v._id),
+          title: `${
+            typeof v.animalId === 'object' && v.animalId && 'animalCode' in v.animalId
+              ? (v.animalId as { animalCode: string }).animalCode
+              : 'Animal'
+          } — ${v.issue}`,
+          severity: v.severity,
+          createdAt: v.createdAt,
+        })),
+        recentOrders,
+      });
+    } catch (err) {
+      return next(err);
+    }
+  },
+);

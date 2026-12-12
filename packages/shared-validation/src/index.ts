@@ -1,0 +1,331 @@
+import { z } from 'zod';
+import {
+  ANIMAL_CATEGORIES,
+  ANIMAL_HEALTH_STATUSES,
+  CASE_SEVERITIES,
+  CMS_SECTION_KEYS,
+  ENQUIRY_TYPES,
+  LEAD_STAGES,
+  MILK_SHIFTS,
+  ORDER_STATUSES,
+  ROLES,
+  STOCK_MOVEMENT_TYPES,
+  UNITS,
+} from '@holstein/constants';
+
+export const objectIdSchema = z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid ID format');
+
+export const paginationQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+  search: z.string().trim().optional(),
+  sortBy: z.string().trim().optional(),
+  sortOrder: z.enum(['asc', 'desc']).optional(),
+});
+
+// ============================================================================
+// Authentication
+// ============================================================================
+
+export const strongPasswordSchema = z
+  .string()
+  .min(8, 'Password must be at least 8 characters')
+  .max(128)
+  .regex(/[A-Z]/, 'Password must include at least one uppercase letter')
+  .regex(/[a-z]/, 'Password must include at least one lowercase letter')
+  .regex(/\d/, 'Password must include at least one number');
+
+export const customerRegisterSchema = z.object({
+  name: z.string().trim().min(2, 'Name must be at least 2 characters').max(120),
+  email: z.string().trim().email('Valid email required').toLowerCase(),
+  phone: z.string().trim().regex(/^[6-9]\d{9}$/, 'Valid 10-digit Indian mobile number required'),
+  password: strongPasswordSchema,
+});
+
+export const loginSchema = z.object({
+  email: z.string().trim().email('Valid email required').toLowerCase(),
+  password: z.string().min(1, 'Password is required'),
+  portal: z.enum(['CUSTOMER', 'EMPLOYEE', 'DEALER']).optional(),
+  fcmToken: z.string().trim().optional(),
+});
+
+export const refreshTokenSchema = z.object({
+  refreshToken: z.string().min(10, 'Refresh token is required'),
+});
+
+export const forgotPasswordSchema = z.object({
+  email: z.string().trim().email('Valid email required').toLowerCase(),
+});
+
+export const resetPasswordSchema = z.object({
+  token: z.string().min(10, 'Reset token is required'),
+  newPassword: strongPasswordSchema,
+});
+
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1, 'Current password is required'),
+  newPassword: strongPasswordSchema,
+});
+
+export const verifyEmailSchema = z.object({
+  token: z.string().min(10, 'Verification token is required'),
+});
+
+// ============================================================================
+// Addresses & E-commerce
+// ============================================================================
+
+export const addressSchema = z.object({
+  label: z.string().trim().min(1).max(40).default('Home'),
+  recipientName: z.string().trim().min(2).max(100),
+  phone: z.string().trim().regex(/^[6-9]\d{9}$/, 'Valid 10-digit mobile number required'),
+  line1: z.string().trim().min(5, 'Address line 1 is required').max(200),
+  line2: z.string().trim().max(200).optional(),
+  city: z.string().trim().min(2).max(80),
+  state: z.string().trim().min(2).max(80),
+  pincode: z.string().trim().regex(/^\d{6}$/, 'Valid 6-digit Indian pincode required'),
+  country: z.string().trim().default('India'),
+  isDefault: z.boolean().default(false),
+});
+
+export const productSchema = z.object({
+  sku: z.string().trim().min(2).max(40).toUpperCase(),
+  name: z.string().trim().min(2).max(180),
+  slug: z.string().trim().min(2).max(200).optional(),
+  categoryId: objectIdSchema,
+  shortDescription: z.string().trim().max(400).optional(),
+  description: z.string().trim().min(10),
+  images: z.array(z.string().url()).default([]),
+  packSize: z.coerce.number().positive(),
+  unit: z.enum(UNITS),
+  sellingPrice: z.coerce.number().nonnegative(),
+  mrp: z.coerce.number().nonnegative(),
+  dealerPrice: z.coerce.number().nonnegative().optional(),
+  gstPercent: z.coerce.number().min(0).max(28).default(0),
+  hsnCode: z.string().trim().min(4).max(12).default('23099090'),
+  nutritionInfo: z
+    .array(z.object({ nutrient: z.string().trim().min(1), value: z.string().trim().min(1) }))
+    .default([]),
+  feedingInstructions: z.array(z.string().trim().min(1)).default([]),
+  animalTypes: z.array(z.string().trim().min(1)).default([]),
+  benefits: z.array(z.string().trim().min(1)).default([]),
+  stockQuantity: z.coerce.number().int().nonnegative().default(0),
+  reorderLevel: z.coerce.number().int().nonnegative().default(20),
+  isFeatured: z.boolean().default(false),
+  isActive: z.boolean().default(true),
+});
+
+export const categorySchema = z.object({
+  name: z.string().trim().min(2).max(100),
+  slug: z.string().trim().min(2).max(120).optional(),
+  description: z.string().trim().max(500).optional(),
+  imageUrl: z.string().url().optional().or(z.literal('')),
+  parentId: objectIdSchema.optional().nullable(),
+  sortOrder: z.coerce.number().int().default(0),
+  isActive: z.boolean().default(true),
+});
+
+export const cartItemUpdateSchema = z.object({
+  productId: objectIdSchema,
+  quantity: z.coerce.number().int().min(1).max(500),
+});
+
+export const applyCouponSchema = z.object({
+  code: z.string().trim().min(2).max(40).toUpperCase(),
+});
+
+export const createQuotationSchema = z.object({
+  addressId: objectIdSchema.optional(),
+  couponCode: z.string().trim().toUpperCase().optional(),
+});
+
+export const createOrderSchema = z.object({
+  addressId: objectIdSchema,
+  couponCode: z.string().trim().toUpperCase().optional(),
+  idempotencyKey: z.string().trim().min(8).max(120),
+  orderSource: z.enum(['WEBSITE', 'ANDROID', 'ADMIN', 'DEALER']).default('WEBSITE'),
+  paymentMethod: z.enum(['RAZORPAY', 'OFFLINE', 'CREDIT']).default('RAZORPAY'),
+  notes: z.string().trim().max(500).optional(),
+});
+
+export const verifyRazorpayPaymentSchema = z.object({
+  orderId: objectIdSchema,
+  razorpayOrderId: z.string().min(4),
+  razorpayPaymentId: z.string().min(4),
+  razorpaySignature: z.string().min(10),
+});
+
+export const updateOrderStatusSchema = z.object({
+  status: z.enum(ORDER_STATUSES),
+  note: z.string().trim().max(500).optional(),
+});
+
+export const stockAdjustmentSchema = z.object({
+  productId: objectIdSchema,
+  movementType: z.enum(STOCK_MOVEMENT_TYPES),
+  quantityDelta: z.coerce.number().int().refine((n) => n !== 0, 'Quantity delta cannot be zero'),
+  note: z.string().trim().max(300).optional(),
+  idempotencyKey: z.string().trim().min(6).max(120).optional(),
+});
+
+// ============================================================================
+// Dairy, Farm, Animal, Veterinary & Milk
+// ============================================================================
+
+export const farmSchema = z.object({
+  code: z.string().trim().min(2).max(30).toUpperCase(),
+  name: z.string().trim().min(2).max(140),
+  ownerName: z.string().trim().min(2).max(120),
+  phone: z.string().trim().regex(/^[6-9]\d{9}$/, 'Valid 10-digit mobile number required'),
+  village: z.string().trim().min(2).max(100),
+  district: z.string().trim().min(2).max(100),
+  state: z.string().trim().min(2).max(100),
+  capacity: z.coerce.number().int().positive().default(100),
+  regionId: objectIdSchema.optional(),
+  branchId: objectIdSchema.optional(),
+  isActive: z.boolean().default(true),
+});
+
+export const animalSchema = z.object({
+  farmId: objectIdSchema,
+  animalCode: z.string().trim().min(2).max(30).toUpperCase(),
+  earTag: z.string().trim().min(2).max(40),
+  rfidTag: z.string().trim().max(64).optional(),
+  name: z.string().trim().min(1).max(80),
+  breed: z.string().trim().min(2).max(80),
+  category: z.enum(ANIMAL_CATEGORIES),
+  gender: z.enum(['FEMALE', 'MALE']),
+  dateOfBirth: z.coerce.date(),
+  weightKg: z.coerce.number().positive().max(2000),
+  heightCm: z.coerce.number().positive().max(300).optional(),
+  bodyConditionScore: z.coerce.number().min(1).max(5).optional(),
+  healthStatus: z.enum(ANIMAL_HEALTH_STATUSES).default('HEALTHY'),
+  lactationStage: z.string().trim().max(60).optional(),
+  daysInLactation: z.coerce.number().int().nonnegative().optional(),
+  expectedDryDate: z.coerce.date().optional(),
+  avgDailyMilkLitres: z.coerce.number().nonnegative().optional(),
+  photoUrl: z.string().url().optional().or(z.literal('')),
+});
+
+export const veterinaryRecordSchema = z.object({
+  animalId: objectIdSchema,
+  farmId: objectIdSchema,
+  caseType: z.enum(['CHECKUP', 'DISEASE', 'VACCINATION', 'TREATMENT', 'FOLLOW_UP']),
+  issue: z.string().trim().min(2).max(200),
+  severity: z.enum(CASE_SEVERITIES).default('MEDIUM'),
+  diagnosis: z.string().trim().max(500).optional(),
+  treatmentGiven: z.string().trim().max(500).optional(),
+  medicineId: objectIdSchema.optional(),
+  dosage: z.string().trim().max(120).optional(),
+  notes: z.string().trim().max(1000).optional(),
+  visitDate: z.coerce.date().default(() => new Date()),
+  followUpDate: z.coerce.date().optional(),
+  status: z
+    .enum(['IN_REVIEW', 'UNDER_TREATMENT', 'TREATMENT_STARTED', 'ISOLATION', 'RECOVERED', 'CLOSED'])
+    .default('UNDER_TREATMENT'),
+});
+
+export const milkCollectionSchema = z.object({
+  farmId: objectIdSchema.optional(),
+  collectionCenterName: z.string().trim().max(140).optional(),
+  sourceType: z.enum(['FARM', 'CENTER']).default('FARM'),
+  collectionDate: z.coerce.date().default(() => new Date()),
+  shift: z.enum(MILK_SHIFTS),
+  quantityLitres: z.coerce.number().positive().max(50000),
+  fatPercent: z.coerce.number().min(0).max(15).optional(),
+  snfPercent: z.coerce.number().min(0).max(15).optional(),
+  proteinPercent: z.coerce.number().min(0).max(10).optional(),
+  clientRequestId: z.string().trim().min(6).max(120).optional(),
+  notes: z.string().trim().max(300).optional(),
+});
+
+export const milkQualitySchema = z.object({
+  milkCollectionId: objectIdSchema.optional(),
+  farmId: objectIdSchema,
+  animalId: objectIdSchema.optional(),
+  fatPercent: z.coerce.number().min(0).max(15),
+  snfPercent: z.coerce.number().min(0).max(15),
+  proteinPercent: z.coerce.number().min(0).max(10),
+  temperatureC: z.coerce.number().min(-5).max(50).optional(),
+  adulterationFree: z.boolean().default(true),
+  result: z.enum(['PASSED', 'RETEST_REQUIRED', 'FAILED']).default('PASSED'),
+  notes: z.string().trim().max(300).optional(),
+});
+
+// ============================================================================
+// CRM, Enquiries, Users & CMS
+// ============================================================================
+
+export const enquirySchema = z.object({
+  type: z.enum(ENQUIRY_TYPES).default('GENERAL'),
+  name: z.string().trim().min(2).max(120),
+  email: z.string().trim().email().toLowerCase(),
+  phone: z.string().trim().regex(/^[6-9]\d{9}$/, 'Valid 10-digit mobile number required'),
+  companyOrFarm: z.string().trim().max(160).optional(),
+  city: z.string().trim().max(80).optional(),
+  state: z.string().trim().max(80).optional(),
+  message: z.string().trim().min(10).max(2000),
+});
+
+export const leadSchema = z.object({
+  name: z.string().trim().min(2).max(120),
+  phone: z.string().trim().regex(/^[6-9]\d{9}$/, 'Valid 10-digit mobile number required'),
+  email: z.string().trim().email().optional().or(z.literal('')),
+  farmOrBusinessName: z.string().trim().max(160).optional(),
+  city: z.string().trim().max(80).optional(),
+  state: z.string().trim().max(80).optional(),
+  source: z.enum(['WEBSITE', 'FIELD_VISIT', 'DEALER_REFERRAL', 'PHONE', 'ANDROID']).default('FIELD_VISIT'),
+  stage: z.enum(LEAD_STAGES).default('NEW'),
+  estimatedMonthlyOrderValue: z.coerce.number().nonnegative().optional(),
+  nextFollowUpDate: z.coerce.date().optional(),
+  notes: z.string().trim().max(1000).optional(),
+});
+
+export const createUserSchema = z.object({
+  name: z.string().trim().min(2).max(120),
+  email: z.string().trim().email().toLowerCase(),
+  phone: z.string().trim().regex(/^[6-9]\d{9}$/, 'Valid 10-digit mobile number required'),
+  password: z.string().min(8).max(128),
+  roleCode: z.enum(Object.values(ROLES) as [string, ...string[]]),
+  organizationId: objectIdSchema.optional(),
+  branchId: objectIdSchema.optional(),
+  regionId: objectIdSchema.optional(),
+  assignedFarmIds: z.array(objectIdSchema).default([]),
+  isActive: z.boolean().default(true),
+});
+
+export const cmsSectionUpdateSchema = z.object({
+  sectionKey: z.enum(CMS_SECTION_KEYS),
+  title: z.string().trim().min(1).max(200),
+  subtitle: z.string().trim().max(400).optional(),
+  body: z.string().trim().max(8000).optional(),
+  ctaLabel: z.string().trim().max(80).optional(),
+  ctaHref: z.string().trim().max(240).optional(),
+  imageUrl: z.string().url().optional().or(z.literal('')),
+  items: z.array(z.record(z.unknown())).optional(),
+  metadata: z.record(z.unknown()).optional(),
+  isPublished: z.boolean().default(true),
+});
+
+export const bannerSchema = z.object({
+  title: z.string().trim().min(2).max(160),
+  subtitle: z.string().trim().max(300).optional(),
+  imageUrl: z.string().url(),
+  ctaText: z.string().trim().max(60).optional(),
+  ctaLink: z.string().trim().max(240).optional(),
+  placement: z.enum(['HERO', 'PROMO', 'MOBILE_HOME']).default('HERO'),
+  sortOrder: z.coerce.number().int().default(0),
+  isActive: z.boolean().default(true),
+});
+
+export const testimonialSchema = z.object({
+  authorName: z.string().trim().min(2).max(100),
+  authorRole: z.string().trim().min(2).max(120),
+  location: z.string().trim().max(100).optional(),
+  rating: z.coerce.number().int().min(1).max(5).default(5),
+  quote: z.string().trim().max(1000).optional().or(z.literal('')),
+  videoUrl: z.string().url().optional().or(z.literal('')),
+  avatarUrl: z.string().url().optional().or(z.literal('')),
+  isFeatured: z.boolean().default(true),
+  isActive: z.boolean().default(true),
+});
