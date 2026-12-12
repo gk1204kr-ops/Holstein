@@ -22,7 +22,7 @@ import { getCloudinaryClient } from '../../config/integrations';
 import { AppError } from '../../utils/AppError';
 import { sendSuccess } from '../../utils/apiResponse';
 
-export const cmsRouter = Router();
+export const cmsRouter: Router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 } });
 
 // Public bootstrap for Next.js website & Mobile storefront

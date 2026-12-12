@@ -14,7 +14,7 @@ import { sendSuccess } from '../../utils/apiResponse';
 import { authService } from './auth.service';
 import { CustomerModel, UserModel } from '../../models';
 
-export const authRouter = Router();
+export const authRouter: Router = Router();
 
 /**
  * @openapi

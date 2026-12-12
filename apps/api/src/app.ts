@@ -20,7 +20,7 @@ import { enterpriseRouter } from './modules/enterprise/enterprise.routes';
 import { cmsRouter } from './modules/cms/cms.routes';
 import { sendSuccess } from './utils/apiResponse';
 
-export function createApp() {
+export function createApp(): express.Express {
   const app = express();
 
   app.use(helmet({ crossOriginResourcePolicy: false }));

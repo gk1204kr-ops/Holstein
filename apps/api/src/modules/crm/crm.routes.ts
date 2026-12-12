@@ -20,7 +20,7 @@ import { AppError } from '../../utils/AppError';
 import { buildPaginationMeta, parsePagination } from '../../utils/pagination';
 import { sendSuccess } from '../../utils/apiResponse';
 
-export const crmRouter = Router();
+export const crmRouter: Router = Router();
 
 // ============================================================================
 // Customers

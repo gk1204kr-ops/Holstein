@@ -29,7 +29,7 @@ import { AppError } from '../../utils/AppError';
 import { buildPaginationMeta, parsePagination } from '../../utils/pagination';
 import { sendSuccess } from '../../utils/apiResponse';
 
-export const enterpriseRouter = Router();
+export const enterpriseRouter: Router = Router();
 
 // ============================================================================
 // Organizations, Regions & Branches

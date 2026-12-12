@@ -26,7 +26,7 @@ import { AppError } from '../../utils/AppError';
 import { buildPaginationMeta, parsePagination } from '../../utils/pagination';
 import { sendSuccess } from '../../utils/apiResponse';
 
-export const dairyRouter = Router();
+export const dairyRouter: Router = Router();
 
 // ============================================================================
 // Farms

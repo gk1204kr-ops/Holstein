@@ -18,7 +18,7 @@ import { buildPaginationMeta, parsePagination } from '../../utils/pagination';
 import { sendSuccess } from '../../utils/apiResponse';
 import { withTransaction } from '../../utils/transactions';
 
-export const catalogRouter = Router();
+export const catalogRouter: Router = Router();
 
 // ============================================================================
 // Categories

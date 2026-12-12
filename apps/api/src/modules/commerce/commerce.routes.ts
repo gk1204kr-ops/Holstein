@@ -31,7 +31,7 @@ import { env } from '../../config/env';
 import { getRazorpayClient } from '../../config/integrations';
 import { commerceService, computeCartBreakdown } from './commerce.service';
 
-export const commerceRouter = Router();
+export const commerceRouter: Router = Router();
 
 // ============================================================================
 // Cart
