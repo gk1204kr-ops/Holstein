@@ -12,7 +12,7 @@ out/
 *.tsbuildinfo
 next-env.d.ts
 apps/api/uploads/
-apps/api/api/index.js
+apps/api/bundle/
 
 # Environment & secrets (NEVER commit real credentials or signing keys)
 .env
