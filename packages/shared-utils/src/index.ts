@@ -69,14 +69,13 @@ export function isEmployeeRole(roleCode: RoleCode): boolean {
 }
 
 export function buildQueryString(params: Record<string, unknown>): string {
-  const searchParams = new URLSearchParams();
+  const pairs: string[] = [];
   Object.entries(params).forEach(([key, value]) => {
     if (value !== undefined && value !== null && value !== '') {
-      searchParams.set(key, String(value));
+      pairs.push(`${encodeURIComponent(key)}=${encodeURIComponent(String(value))}`);
     }
   });
-  const qs = searchParams.toString();
-  return qs ? `?${qs}` : '';
+  return pairs.length > 0 ? `?${pairs.join('&')}` : '';
 }
 
 export class ClientApiError extends Error {
