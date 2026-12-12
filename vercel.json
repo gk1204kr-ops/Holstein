@@ -30,7 +30,7 @@
     "api": {
       "root": "apps/api",
       "framework": "express",
-      "entrypoint": "api/index.js",
+      "entrypoint": "api/index.ts",
       "buildCommand": "cd ../.. && pnpm --filter @holstein/api... build"
     }
   },
