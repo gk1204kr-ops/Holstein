@@ -10,12 +10,17 @@ import { HolsteinAdminLogo } from '@/components/HolsteinAdminLogo';
 export default function AdminLoginPage() {
   const router = useRouter();
   const setSession = useAdminAuthStore((s) => s.setSession);
-  const [email, setEmail] = useState('admin@holstein.in');
-  const [password, setPassword] = useState('Password@123');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [error, setError] = useState('');
 
   const loginMutation = useMutation({
-    mutationFn: () => adminApiClient.auth.login({ email, password, portal: 'EMPLOYEE' }),
+    mutationFn: () =>
+      adminApiClient.auth.login({
+        email: email.trim().toLowerCase(),
+        password,
+        portal: 'EMPLOYEE',
+      }),
     onSuccess: (res) => {
       setSession(res.data);
       router.replace('/');
@@ -45,8 +50,12 @@ export default function AdminLoginPage() {
             <input
               type="email"
               required
+              placeholder="employee@holstein.in"
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                if (error) setError('');
+              }}
               className="mt-1 w-full rounded-xl border border-[#E6DEC8] px-3.5 py-2.5 text-sm"
             />
           </div>
@@ -55,8 +64,12 @@ export default function AdminLoginPage() {
             <input
               type="password"
               required
+              placeholder="Enter your password"
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                if (error) setError('');
+              }}
               className="mt-1 w-full rounded-xl border border-[#E6DEC8] px-3.5 py-2.5 text-sm"
             />
           </div>
@@ -68,12 +81,6 @@ export default function AdminLoginPage() {
             {loginMutation.isPending ? 'Signing in...' : 'Sign In to Admin Panel'}
           </button>
         </form>
-
-        <div className="mt-6 rounded-xl bg-[#FAF8F3] p-3 text-[11px] text-gray-600">
-          Seeded accounts (Password: <code>Password@123</code>): <code>admin@holstein.in</code>,{' '}
-          <code>vet@holstein.in</code>, <code>farmmanager@holstein.in</code>,{' '}
-          <code>collector@holstein.in</code>
-        </div>
       </div>
     </div>
   );
