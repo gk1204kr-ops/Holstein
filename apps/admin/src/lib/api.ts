@@ -21,7 +21,25 @@ export const adminTokenStorage: TokenStorageAdapter = {
   },
 };
 
+function resolveAdminApiBaseUrl(): string {
+  if (typeof window === 'undefined') {
+    const boundOrigin = process.env.API_SERVICE_URL?.replace(/\/+$/, '');
+    if (boundOrigin) {
+      return `${boundOrigin}/api/v1`;
+    }
+    return (
+      process.env.API_SERVER_BASE_URL ||
+      process.env.NEXT_PUBLIC_API_BASE_URL ||
+      'http://localhost:5000/api/v1'
+    );
+  }
+  return (
+    process.env.NEXT_PUBLIC_API_BASE_URL ||
+    (process.env.NODE_ENV === 'production' ? '/api/v1' : 'http://localhost:5000/api/v1')
+  );
+}
+
 export const adminApiClient = createHolsteinApiClient({
-  baseUrl: process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:5000/api/v1',
+  baseUrl: resolveAdminApiBaseUrl(),
   tokenStorage: adminTokenStorage,
 });

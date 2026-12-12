@@ -21,15 +21,26 @@ const browserTokenStorage: TokenStorageAdapter = {
   },
 };
 
+function resolveServerApiBaseUrl(): string {
+  const boundOrigin = process.env.API_SERVICE_URL?.replace(/\/+$/, '');
+  if (boundOrigin) {
+    return `${boundOrigin}/api/v1`;
+  }
+  return (
+    process.env.API_SERVER_BASE_URL ||
+    process.env.NEXT_PUBLIC_API_BASE_URL ||
+    'http://localhost:5000/api/v1'
+  );
+}
+
 export function getWebsiteApiBaseUrl(): string {
   if (typeof window === 'undefined') {
-    return (
-      process.env.API_SERVER_BASE_URL ||
-      process.env.NEXT_PUBLIC_API_BASE_URL ||
-      'http://localhost:5000/api/v1'
-    );
+    return resolveServerApiBaseUrl();
   }
-  return process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:5000/api/v1';
+  return (
+    process.env.NEXT_PUBLIC_API_BASE_URL ||
+    (process.env.NODE_ENV === 'production' ? '/api/v1' : 'http://localhost:5000/api/v1')
+  );
 }
 
 export const webApiClient = createHolsteinApiClient({
@@ -39,10 +50,7 @@ export const webApiClient = createHolsteinApiClient({
 
 export function createServerApiClient() {
   return createHolsteinApiClient({
-    baseUrl:
-      process.env.API_SERVER_BASE_URL ||
-      process.env.NEXT_PUBLIC_API_BASE_URL ||
-      'http://localhost:5000/api/v1',
+    baseUrl: resolveServerApiBaseUrl(),
   });
 }
 

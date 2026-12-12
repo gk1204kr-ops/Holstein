@@ -14,6 +14,12 @@ function getRequiredOrDevFallback(key: string, devFallback: string): string {
   return devFallback;
 }
 
+const vercelPublicOrigin = process.env.VERCEL_PROJECT_PRODUCTION_URL
+  ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+  : process.env.VERCEL_URL
+    ? `https://${process.env.VERCEL_URL}`
+    : '';
+
 export const env = {
   nodeEnv: process.env.NODE_ENV || 'development',
   isProduction: isProd,
@@ -43,8 +49,8 @@ export const env = {
   firebaseClientEmail: process.env.FIREBASE_CLIENT_EMAIL || '',
   firebasePrivateKey: (process.env.FIREBASE_PRIVATE_KEY || '').replace(/\\n/g, '\n'),
 
-  webUrl: process.env.WEB_URL || 'http://localhost:3000',
-  adminUrl: process.env.ADMIN_URL || 'http://localhost:3001',
+  webUrl: process.env.WEB_URL || vercelPublicOrigin || 'http://localhost:3000',
+  adminUrl: process.env.ADMIN_URL || (vercelPublicOrigin ? `${vercelPublicOrigin}/admin` : 'http://localhost:3001'),
   corsOrigins: (process.env.CORS_ORIGINS || 'http://localhost:3000,http://localhost:3001,http://localhost:8081')
     .split(',')
     .map((s) => s.trim())
