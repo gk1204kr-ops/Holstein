@@ -86,8 +86,8 @@ export function HolsteinDifferenceTabs({
           />
         </div>
 
-        <div className="grid gap-6 lg:grid-cols-12">
-          <div className="space-y-2.5 lg:col-span-5">
+        <div className="grid items-center gap-6 lg:grid-cols-12">
+          <div className="space-y-3 lg:col-span-5">
             {tabs.map((tab, idx) => {
               const Icon = TAB_ICONS[idx % TAB_ICONS.length];
               const isActive = idx === activeIdx;
@@ -113,36 +113,24 @@ export function HolsteinDifferenceTabs({
             })}
           </div>
 
-          <div className="flex flex-col justify-between overflow-hidden rounded-3xl border border-[#C99C4D] bg-[#FAF6ED] p-6 shadow-lg lg:col-span-7 sm:p-8">
-            <div className="grid items-center gap-6 lg:grid-cols-2">
-              <div className="space-y-3">
-                <span className="inline-block rounded-full bg-[#E2B86B]/40 px-3 py-1 text-xs font-bold uppercase tracking-wider text-[#7A561E]">
-                  Holstein Standard
-                </span>
-                <h3 className="text-2xl font-extrabold text-[#2D210E]">{current.title}</h3>
-                <p className="text-sm leading-relaxed text-[#3B290F]">{current.description}</p>
-              </div>
-              <div className="hidden overflow-hidden rounded-2xl border border-[#E8D7B8] bg-white lg:block">
-                <img
-                  src={imageUrl}
-                  alt={current.title}
-                  className="block h-auto w-full object-contain"
-                />
-              </div>
+          {/* Mobile/Tablet: active tab detail card (unchanged) */}
+          <div className="flex flex-col justify-between overflow-hidden rounded-3xl border border-[#C99C4D] bg-[#FAF6ED] p-6 shadow-lg sm:p-8 lg:hidden">
+            <div className="space-y-3">
+              <span className="inline-block rounded-full bg-[#E2B86B]/40 px-3 py-1 text-xs font-bold uppercase tracking-wider text-[#7A561E]">
+                Holstein Standard
+              </span>
+              <h3 className="text-2xl font-extrabold text-[#2D210E]">{current.title}</h3>
+              <p className="text-sm leading-relaxed text-[#3B290F]">{current.description}</p>
             </div>
-            <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-[#E8D7B8] pt-5">
-              <div className="flex flex-wrap gap-2 text-xs font-semibold text-[#7A561E]">
-                <span className="rounded-lg bg-white px-3 py-1.5 shadow-sm">Registered Herd Focus</span>
-                <span className="rounded-lg bg-white px-3 py-1.5 shadow-sm">Science-Backed Ration</span>
-                <span className="rounded-lg bg-white px-3 py-1.5 shadow-sm">Superior Milk Solids</span>
-              </div>
-              <Link
-                href="/breed"
-                className="text-xs font-bold text-[#7A561E] hover:underline"
-              >
-                Learn Breed Standards →
-              </Link>
-            </div>
+          </div>
+
+          {/* Desktop: Full-area Holstein Difference banner */}
+          <div className="hidden overflow-hidden rounded-3xl border border-[#C99C4D] bg-[#FAF6ED] shadow-lg lg:col-span-7 lg:block">
+            <img
+              src={imageUrl}
+              alt={title}
+              className="block h-auto w-full object-contain"
+            />
           </div>
         </div>
       </div>
