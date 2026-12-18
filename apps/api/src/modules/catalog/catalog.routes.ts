@@ -1,6 +1,12 @@
 import { Router } from 'express';
 import { MODULES, PERMISSION_ACTIONS } from '@holstein/constants';
-import { categorySchema, productSchema, stockAdjustmentSchema } from '@holstein/shared-validation';
+import {
+  applyCouponSchema,
+  categorySchema,
+  productSchema,
+  promotionSchema,
+  stockAdjustmentSchema,
+} from '@holstein/shared-validation';
 import { slugify } from '@holstein/shared-utils';
 import {
   CategoryModel,
@@ -17,6 +23,7 @@ import { AppError } from '../../utils/AppError';
 import { buildPaginationMeta, parsePagination } from '../../utils/pagination';
 import { sendSuccess } from '../../utils/apiResponse';
 import { withTransaction } from '../../utils/transactions';
+import { computeCartBreakdown, evaluateCouponForCart } from '../commerce/commerce.service';
 
 export const catalogRouter: Router = Router();
 
@@ -125,6 +132,11 @@ catalogRouter.get('/products', optionalAuthenticate, async (req, res, next) => {
     if (req.query.includeInactive !== 'true') {
       filter.isActive = true;
     }
+    if (req.query.status === 'ACTIVE') filter.isActive = true;
+    if (req.query.status === 'INACTIVE') filter.isActive = false;
+    if (req.query.status === 'LOW_STOCK') {
+      filter.$expr = { $lte: ['$stockQuantity', '$reorderLevel'] };
+    }
     if (req.query.categoryId) {
       filter.categoryId = req.query.categoryId;
     }
@@ -133,6 +145,16 @@ catalogRouter.get('/products', optionalAuthenticate, async (req, res, next) => {
     }
     if (req.query.animalType) {
       filter.animalTypes = { $in: [String(req.query.animalType)] };
+    }
+    if (req.query.startDate || req.query.endDate) {
+      const dateFilter: Record<string, Date> = {};
+      if (req.query.startDate) dateFilter.$gte = new Date(String(req.query.startDate));
+      if (req.query.endDate) {
+        const end = new Date(String(req.query.endDate));
+        end.setHours(23, 59, 59, 999);
+        dateFilter.$lte = end;
+      }
+      filter.createdAt = dateFilter;
     }
     if (req.query.search) {
       const rx = new RegExp(String(req.query.search).trim(), 'i');
@@ -308,6 +330,17 @@ catalogRouter.get(
       const { page, limit, skip } = parsePagination(req.query as Record<string, unknown>);
       const filter: Record<string, unknown> = {};
       if (req.query.productId) filter.productId = req.query.productId;
+      if (req.query.movementType) filter.movementType = req.query.movementType;
+      if (req.query.startDate || req.query.endDate) {
+        const dateFilter: Record<string, Date> = {};
+        if (req.query.startDate) dateFilter.$gte = new Date(String(req.query.startDate));
+        if (req.query.endDate) {
+          const end = new Date(String(req.query.endDate));
+          end.setHours(23, 59, 59, 999);
+          dateFilter.$lte = end;
+        }
+        filter.createdAt = dateFilter;
+      }
       const [items, total] = await Promise.all([
         StockMovementModel.find(filter)
           .populate('productId', 'name sku')
@@ -419,11 +452,154 @@ catalogRouter.get(
   },
 );
 
-catalogRouter.get('/promotions', async (_req, res, next) => {
+catalogRouter.get('/promotions', optionalAuthenticate, async (req, res, next) => {
   try {
-    const promos = await PromotionModel.find({ isActive: true }).sort({ createdAt: -1 }).lean();
+    const includeInactive = req.query.includeInactive === 'true' && req.auth?.userType === 'EMPLOYEE';
+    const filter: Record<string, unknown> = { isDeleted: { $ne: true } };
+    if (!includeInactive) {
+      filter.isActive = true;
+    }
+    if (req.query.isPopup === 'true') filter.isPopup = true;
+    if (req.query.isPopup === 'false') filter.isPopup = false;
+    if (req.query.search) {
+      const rx = new RegExp(String(req.query.search).trim(), 'i');
+      filter.$or = [{ code: rx }, { title: rx }, { popupTitle: rx }];
+    }
+    const promos = await PromotionModel.find(filter).sort({ priority: -1, createdAt: -1 }).lean();
     return sendSuccess(res, promos);
   } catch (err) {
     return next(err);
   }
 });
+
+catalogRouter.get('/promotions/active-popup', async (_req, res, next) => {
+  try {
+    const now = new Date();
+    const popups = await PromotionModel.find({
+      isDeleted: { $ne: true },
+      isActive: true,
+      isPopup: true,
+      popupFrequency: { $ne: 'DISABLED' },
+      validFrom: { $lte: now },
+      validTo: { $gte: now },
+    })
+      .sort({ priority: -1, createdAt: -1 })
+      .lean();
+    return sendSuccess(res, popups);
+  } catch (err) {
+    return next(err);
+  }
+});
+
+catalogRouter.post(
+  '/promotions/validate',
+  authenticate,
+  validateBody(applyCouponSchema),
+  async (req, res, next) => {
+    try {
+      const ownerType = req.auth!.userType === 'DEALER' ? 'DEALER' : 'CUSTOMER';
+      const breakdown = await computeCartBreakdown(req.auth!.userId, ownerType);
+      const result = await evaluateCouponForCart({
+        ownerId: req.auth!.userId,
+        couponCode: req.body.code,
+        items: breakdown.items,
+        subtotal: breakdown.subtotal,
+      });
+      return sendSuccess(
+        res,
+        {
+          valid: result.valid,
+          code: result.valid ? result.code : req.body.code,
+          message: result.message,
+          discountAmount: result.discountAmount,
+          promotion: result.valid ? result.promotion : undefined,
+        },
+        result.message,
+      );
+    } catch (err) {
+      return next(err);
+    }
+  },
+);
+
+catalogRouter.post(
+  '/promotions',
+  authenticate,
+  requirePermission(MODULES.PROMOTIONS, PERMISSION_ACTIONS.CREATE),
+  validateBody(promotionSchema),
+  async (req, res, next) => {
+    try {
+      const existing = await PromotionModel.findOne({
+        code: String(req.body.code).toUpperCase(),
+        isDeleted: { $ne: true },
+      });
+      if (existing) {
+        return next(new AppError('A promotion with this coupon code already exists', 409, 'CODE_EXISTS'));
+      }
+      const created = await PromotionModel.create(req.body);
+      await recordAuditLog({
+        req,
+        action: 'CREATE_PROMOTION',
+        module: MODULES.PROMOTIONS,
+        entityType: 'Promotion',
+        entityId: String(created._id),
+      });
+      return sendSuccess(res, created, 'Promotion created', 201);
+    } catch (err) {
+      return next(err);
+    }
+  },
+);
+
+catalogRouter.patch(
+  '/promotions/:id',
+  authenticate,
+  requirePermission(MODULES.PROMOTIONS, PERMISSION_ACTIONS.UPDATE),
+  validateBody(promotionSchema.partial()),
+  async (req, res, next) => {
+    try {
+      const updated = await PromotionModel.findOneAndUpdate(
+        { _id: req.params.id, isDeleted: { $ne: true } },
+        req.body,
+        { new: true },
+      );
+      if (!updated) return next(new AppError('Promotion not found', 404, 'NOT_FOUND'));
+      await recordAuditLog({
+        req,
+        action: 'UPDATE_PROMOTION',
+        module: MODULES.PROMOTIONS,
+        entityType: 'Promotion',
+        entityId: String(updated._id),
+      });
+      return sendSuccess(res, updated, 'Promotion updated');
+    } catch (err) {
+      return next(err);
+    }
+  },
+);
+
+catalogRouter.delete(
+  '/promotions/:id',
+  authenticate,
+  requirePermission(MODULES.PROMOTIONS, PERMISSION_ACTIONS.DELETE),
+  async (req, res, next) => {
+    try {
+      const deleted = await PromotionModel.findOneAndUpdate(
+        { _id: req.params.id, isDeleted: { $ne: true } },
+        { isDeleted: true, isActive: false },
+        { new: true },
+      );
+      if (!deleted) return next(new AppError('Promotion not found', 404, 'NOT_FOUND'));
+      await recordAuditLog({
+        req,
+        action: 'DELETE_PROMOTION',
+        module: MODULES.PROMOTIONS,
+        entityType: 'Promotion',
+        entityId: String(deleted._id),
+      });
+      return sendSuccess(res, null, 'Promotion deleted');
+    } catch (err) {
+      return next(err);
+    }
+  },
+);

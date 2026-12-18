@@ -10,6 +10,7 @@ import type {
   OrderStatus,
   PaymentStatus,
   PermissionAction,
+  PopupFrequency,
   RoleCode,
   StockMovementType,
   UnitType,
@@ -71,6 +72,7 @@ export interface AuthUserDTO {
   _id: string;
   userType: AuthUserType;
   name: string;
+  username?: string;
   email: string;
   phone?: string;
   avatarUrl?: string;
@@ -157,6 +159,7 @@ export interface AddressDTO {
 export interface CustomerDTO {
   _id: string;
   name: string;
+  username?: string;
   email: string;
   phone: string;
   avatarUrl?: string;
@@ -513,6 +516,7 @@ export interface CmsSectionDTO {
   ctaLabel?: string;
   ctaHref?: string;
   imageUrl?: string;
+  images?: string[];
   items?: Array<Record<string, unknown>>;
   metadata?: Record<string, unknown>;
   isPublished: boolean;
@@ -523,12 +527,54 @@ export interface BannerDTO {
   _id: string;
   title: string;
   subtitle?: string;
+  description?: string;
   imageUrl: string;
+  mobileImageUrl?: string;
   ctaText?: string;
   ctaLink?: string;
   placement: 'HERO' | 'PROMO' | 'MOBILE_HOME';
   sortOrder: number;
   isActive: boolean;
+}
+
+export interface PromotionDTO {
+  _id: string;
+  code: string;
+  title: string;
+  description?: string;
+  discountType: 'PERCENT' | 'FLAT';
+  discountValue: number;
+  minOrderAmount: number;
+  maxDiscountAmount?: number;
+  validFrom: string;
+  validTo: string;
+  usageLimit?: number;
+  usedCount: number;
+  singleUsePerCustomer: boolean;
+  perCustomerLimit?: number;
+  applicableProductIds?: string[];
+  applicableCategoryIds?: string[];
+  isPopup: boolean;
+  popupTitle?: string;
+  popupSubtitle?: string;
+  popupDescription?: string;
+  popupImageUrl?: string;
+  popupCtaText?: string;
+  popupCtaLink?: string;
+  popupFrequency: PopupFrequency;
+  showAfterLogin: boolean;
+  priority?: number;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CouponValidationResultDTO {
+  valid: boolean;
+  code: string;
+  message: string;
+  discountAmount: number;
+  promotion?: PromotionDTO;
 }
 
 export interface TestimonialDTO {

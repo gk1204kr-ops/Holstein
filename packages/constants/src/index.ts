@@ -303,10 +303,12 @@ export const GST_SLABS = [0, 5, 12, 18, 28] as const;
 
 export const CMS_SECTION_KEYS = [
   'HERO_BANNER',
+  'WHY_CHOOSE_HOLSTEIN',
   'ABOUT_HOLSTEIN',
   'ANIMAL_HEALTH',
   'BREEDING_EXCELLENCE',
   'DAIRY_INTELLIGENCE',
+  'NUTRITIOUS_FEED',
   'PRODUCT_GALLERY',
   'HOLSTEIN_DIFFERENCE',
   'FEATURED_PRODUCTS',
@@ -323,6 +325,16 @@ export const CMS_SECTION_KEYS = [
 ] as const;
 
 export type CmsSectionKey = (typeof CMS_SECTION_KEYS)[number];
+
+export const POPUP_FREQUENCIES = [
+  'ONCE_PER_SESSION',
+  'ONCE_PER_DAY',
+  'ALWAYS_ON_VISIT',
+  'AFTER_LOGIN_ONLY',
+  'DISABLED',
+] as const;
+
+export type PopupFrequency = (typeof POPUP_FREQUENCIES)[number];
 
 export const COMPANY_DEFAULTS = {
   NAME: 'Holstein Nutrition Private Limited',

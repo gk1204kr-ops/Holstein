@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, MapPin, Plus, ShieldCheck } from 'lucide-react';
+import { CheckCircle2, MapPin, Plus, ShieldCheck, Tag, X } from 'lucide-react';
 import { formatCurrency, generateIdempotencyKey } from '@holstein/shared-utils';
 import { webApiClient } from '@/lib/api';
 import { useAuthStore } from '@/store/authStore';
@@ -22,6 +22,8 @@ export default function CheckoutPage() {
   const [selectedAddressId, setSelectedAddressId] = useState('');
   const [showAddAddress, setShowAddAddress] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<'RAZORPAY' | 'OFFLINE'>('RAZORPAY');
+  const [couponInput, setCouponInput] = useState('');
+  const [couponFeedback, setCouponFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [statusMessage, setStatusMessage] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
   const [idemKey] = useState(() => generateIdempotencyKey('web_order'));
@@ -66,6 +68,37 @@ export default function CheckoutPage() {
     enabled: Boolean(user),
   });
 
+  useEffect(() => {
+    if (quotation?.couponCode && !couponInput) {
+      setCouponInput(quotation.couponCode);
+    }
+  }, [quotation?.couponCode, couponInput]);
+
+  const applyCouponMutation = useMutation({
+    mutationFn: (code: string) => webApiClient.commerce.applyCoupon(code),
+    onSuccess: (res) => {
+      queryClient.invalidateQueries({ queryKey: ['quotation'] });
+      queryClient.invalidateQueries({ queryKey: ['cart'] });
+      setCouponFeedback({
+        type: 'success',
+        text: `Coupon ${res.data.couponCode} applied! You save ${formatCurrency(res.data.discountAmount)}.`,
+      });
+    },
+    onError: (err: Error) => {
+      setCouponFeedback({ type: 'error', text: err.message || 'Coupon is not valid for this order.' });
+    },
+  });
+
+  const removeCouponMutation = useMutation({
+    mutationFn: () => webApiClient.commerce.removeCoupon(),
+    onSuccess: () => {
+      setCouponInput('');
+      setCouponFeedback(null);
+      queryClient.invalidateQueries({ queryKey: ['quotation'] });
+      queryClient.invalidateQueries({ queryKey: ['cart'] });
+    },
+  });
+
   const addAddressMutation = useMutation({
     mutationFn: () => webApiClient.commerce.createAddress({ ...newAddress, isDefault: true }),
     onSuccess: (res) => {
@@ -81,6 +114,7 @@ export default function CheckoutPage() {
     mutationFn: () =>
       webApiClient.commerce.createOrder({
         addressId: selectedAddressId,
+        couponCode: quotation?.couponCode || undefined,
         idempotencyKey: idemKey,
         orderSource: 'WEBSITE',
         paymentMethod,
@@ -301,10 +335,62 @@ export default function CheckoutPage() {
                 ))}
               </div>
               <div className="mt-4 space-y-2 text-sm">
+                {/* Offer & Coupon Validation Box */}
+                <div className="mb-3 rounded-xl border border-[#E6DEC8] bg-[#FAF8F3] p-3">
+                  <label className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-gray-600">
+                    Have a Coupon or Offer Code?
+                  </label>
+                  <div className="flex gap-2">
+                    <div className="relative flex-1">
+                      <Tag className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-gray-400" />
+                      <input
+                        value={couponInput}
+                        onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+                        placeholder="e.g. HOLSTEIN10"
+                        className="w-full rounded-lg border border-[#E6DEC8] bg-white py-1.5 pl-8 pr-2 text-xs uppercase outline-none focus:border-[#1E5B32]"
+                      />
+                    </div>
+                    {quotation.couponCode ? (
+                      <button
+                        type="button"
+                        onClick={() => removeCouponMutation.mutate()}
+                        disabled={removeCouponMutation.isPending}
+                        className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-bold text-red-700"
+                      >
+                        <X className="h-3 w-3" /> Remove
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => couponInput.trim() && applyCouponMutation.mutate(couponInput.trim())}
+                        disabled={!couponInput.trim() || applyCouponMutation.isPending}
+                        className="rounded-lg bg-[#FDF3DB] px-3 py-1.5 text-xs font-bold text-[#8F6828] hover:bg-[#f6e3b3] disabled:opacity-50"
+                      >
+                        {applyCouponMutation.isPending ? 'Checking...' : 'Apply'}
+                      </button>
+                    )}
+                  </div>
+                  {couponFeedback && (
+                    <p
+                      className={`mt-1.5 text-[11px] font-semibold ${
+                        couponFeedback.type === 'success' ? 'text-[#1E5B32]' : 'text-red-600'
+                      }`}
+                    >
+                      {couponFeedback.text}
+                    </p>
+                  )}
+                </div>
+
                 <div className="flex justify-between text-gray-600">
                   <span>Subtotal</span>
                   <span>{formatCurrency(quotation.subtotal)}</span>
                 </div>
+                {quotation.discountAmount > 0 && (
+                  <div className="flex justify-between font-medium text-green-700">
+                    <span>Discount ({quotation.couponCode})</span>
+                    <span>-{formatCurrency(quotation.discountAmount)}</span>
+                  </div>
+                )}
                 <div className="flex justify-between text-gray-600">
                   <span>GST</span>
                   <span>{formatCurrency(quotation.taxAmount)}</span>

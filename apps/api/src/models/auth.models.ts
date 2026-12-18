@@ -117,6 +117,7 @@ const employeeSchema = new Schema<IEmployee>(
 
 export interface ICustomer extends Document {
   name: string;
+  username?: string;
   email: string;
   phone: string;
   passwordHash: string;
@@ -136,6 +137,7 @@ export interface ICustomer extends Document {
 const customerSchema = new Schema<ICustomer>(
   {
     name: { type: String, required: true, trim: true },
+    username: { type: String, trim: true, lowercase: true, unique: true, sparse: true },
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
     phone: { type: String, required: true, trim: true },
     passwordHash: { type: String, required: true, select: false },

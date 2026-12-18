@@ -5,15 +5,18 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMutation } from '@tanstack/react-query';
 import { Eye, EyeOff } from 'lucide-react';
-import { customerRegisterSchema } from '@holstein/shared-validation';
+import { websiteCustomerRegisterSchema } from '@holstein/shared-validation';
 import { webApiClient } from '@/lib/api';
 
-type FieldErrors = Partial<Record<'name' | 'email' | 'phone' | 'password' | 'confirmPassword', string>>;
+type FieldErrors = Partial<
+  Record<'name' | 'username' | 'email' | 'phone' | 'password' | 'confirmPassword', string>
+>;
 
 export default function RegisterPage() {
   const router = useRouter();
   const [form, setForm] = useState({
     name: '',
+    username: '',
     email: '',
     phone: '',
     password: '',
@@ -28,6 +31,7 @@ export default function RegisterPage() {
     mutationFn: () =>
       webApiClient.auth.registerCustomer({
         name: form.name.trim(),
+        username: form.username.trim().toLowerCase(),
         email: form.email.trim().toLowerCase(),
         phone: form.phone.trim(),
         password: form.password,
@@ -42,8 +46,9 @@ export default function RegisterPage() {
     e.preventDefault();
     setApiError('');
 
-    const parsed = customerRegisterSchema.safeParse({
+    const parsed = websiteCustomerRegisterSchema.safeParse({
       name: form.name,
+      username: form.username,
       email: form.email,
       phone: form.phone,
       password: form.password,
@@ -101,6 +106,20 @@ export default function RegisterPage() {
           </div>
 
           <div>
+            <label className="text-xs font-semibold text-gray-700">Username (min 6 characters)</label>
+            <input
+              placeholder="e.g. harpreet_dairy"
+              value={form.username}
+              onChange={(e) => {
+                setForm({ ...form, username: e.target.value });
+                if (fieldErrors.username) setFieldErrors((p) => ({ ...p, username: undefined }));
+              }}
+              className="mt-1 w-full rounded-xl border border-[#E6DEC8] px-3.5 py-2.5 text-sm outline-none focus:border-[#1E5B32]"
+            />
+            {fieldErrors.username && <p className="mt-1 text-xs text-red-600">{fieldErrors.username}</p>}
+          </div>
+
+          <div>
             <label className="text-xs font-semibold text-gray-700">Email Address</label>
             <input
               type="email"
@@ -136,7 +155,7 @@ export default function RegisterPage() {
             <div className="relative mt-1">
               <input
                 type={showPassword ? 'text' : 'password'}
-                placeholder="Min 8 chars, uppercase, lowercase & number"
+                placeholder="Letters, numbers & special char (min 8)"
                 value={form.password}
                 onChange={(e) => {
                   setForm({ ...form, password: e.target.value });
@@ -157,7 +176,7 @@ export default function RegisterPage() {
               <p className="mt-1 text-xs text-red-600">{fieldErrors.password}</p>
             ) : (
               <p className="mt-1 text-[11px] text-gray-500">
-                Use at least 8 characters with 1 uppercase, 1 lowercase, and 1 number.
+                Use at least 8 characters including letters, numbers, and one special character (e.g. @, #, $).
               </p>
             )}
           </div>

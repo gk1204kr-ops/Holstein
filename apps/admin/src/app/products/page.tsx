@@ -3,12 +3,13 @@
 import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ColumnDef } from '@tanstack/react-table';
-import { Edit2, FolderPlus, Plus, Trash2, Upload, X } from 'lucide-react';
-import type { CategoryDTO, ProductDTO } from '@holstein/shared-types';
-import { UNITS } from '@holstein/constants';
-import { formatCurrency } from '@holstein/shared-utils';
+import { Download, Edit2, FolderPlus, PackagePlus, Plus, Trash2, Upload, X } from 'lucide-react';
+import type { CategoryDTO, ProductDTO, StockMovementDTO } from '@holstein/shared-types';
+import { STOCK_MOVEMENT_TYPES, UNITS } from '@holstein/constants';
+import { formatCurrency, formatDate } from '@holstein/shared-utils';
 import { adminApiClient } from '@/lib/api';
 import { DataTable } from '@/components/DataTable';
+import { downloadCsvExport } from '@/lib/exportCsv';
 
 interface ProductFormState {
   sku: string;
@@ -55,6 +56,15 @@ export default function AdminProductsPage() {
   const [uploadingImage, setUploadingImage] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
+  // Filters for Products & Stock Movements
+  const [categoryFilter, setCategoryFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
+  const [movementTypeFilter, setMovementTypeFilter] = useState('');
+  const [movementStartDate, setMovementStartDate] = useState('');
+  const [movementEndDate, setMovementEndDate] = useState('');
+
   const [form, setForm] = useState<ProductFormState>(() => createInitialForm());
 
   // Category CRUD state
@@ -71,13 +81,27 @@ export default function AdminProductsPage() {
   });
 
   const { data: productsRes } = useQuery({
-    queryKey: ['admin-products'],
-    queryFn: async () => adminApiClient.catalog.getProducts({ includeInactive: true, limit: 100 }),
+    queryKey: ['admin-products', categoryFilter, statusFilter, startDate, endDate],
+    queryFn: async () =>
+      adminApiClient.catalog.getProducts({
+        includeInactive: true,
+        limit: 500,
+        categoryId: categoryFilter || undefined,
+        status: statusFilter || undefined,
+        startDate: startDate || undefined,
+        endDate: endDate || undefined,
+      }),
   });
 
   const { data: movementsRes } = useQuery({
-    queryKey: ['admin-stock-movements'],
-    queryFn: async () => adminApiClient.erp.getInventoryMovements({ limit: 30 }),
+    queryKey: ['admin-stock-movements', movementTypeFilter, movementStartDate, movementEndDate],
+    queryFn: async () =>
+      adminApiClient.erp.getInventoryMovements({
+        limit: 500,
+        movementType: movementTypeFilter || undefined,
+        startDate: movementStartDate || undefined,
+        endDate: movementEndDate || undefined,
+      }),
   });
 
   const resetProductEditor = () => {
@@ -312,39 +336,117 @@ export default function AdminProductsPage() {
     {
       id: 'actions',
       header: 'Actions',
+      enableSorting: false,
       cell: ({ row }) => (
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex items-center gap-1.5">
           <button
             type="button"
+            title="Edit Product"
+            aria-label={`Edit ${row.original.name}`}
             onClick={() => openEditForm(row.original)}
-            className="inline-flex items-center gap-1 rounded-lg bg-[#FDF3DB] px-2.5 py-1 text-[11px] font-semibold text-[#8F6828] hover:bg-[#F7E5B7]"
+            className="rounded-lg bg-[#FDF3DB] p-1.5 text-[#8F6828] transition hover:bg-[#F7E5B7]"
           >
-            <Edit2 className="h-3 w-3" /> Edit
+            <Edit2 className="h-3.5 w-3.5" />
           </button>
           <button
             type="button"
+            title="Adjust Inventory Stock"
+            aria-label={`Adjust stock for ${row.original.name}`}
             onClick={() => {
               setAdjustTarget(row.original);
               setDeleteTarget(null);
             }}
-            className="rounded-lg border border-[#E6DEC8] bg-white px-2.5 py-1 text-[11px] font-semibold text-gray-700 hover:bg-[#FAF8F3]"
+            className="rounded-lg border border-[#E6DEC8] bg-white p-1.5 text-gray-700 transition hover:bg-[#FAF8F3] dark:border-[#2D3844] dark:bg-[#192028] dark:text-slate-200"
           >
-            Adjust Stock
+            <PackagePlus className="h-3.5 w-3.5" />
           </button>
           <button
             type="button"
+            title="Delete / Archive Product"
+            aria-label={`Delete ${row.original.name}`}
             onClick={() => {
               setDeleteTarget(row.original);
               setAdjustTarget(null);
             }}
-            className="inline-flex items-center gap-1 rounded-lg bg-red-50 px-2.5 py-1 text-[11px] font-semibold text-red-700 hover:bg-red-100"
+            className="rounded-lg bg-red-50 p-1.5 text-red-700 transition hover:bg-red-100"
           >
-            <Trash2 className="h-3 w-3" /> Delete
+            <Trash2 className="h-3.5 w-3.5" />
           </button>
         </div>
       ),
     },
   ];
+
+  const movementColumns: ColumnDef<StockMovementDTO>[] = [
+    {
+      accessorKey: 'createdAt',
+      header: 'Timestamp',
+      cell: ({ row }) => formatDate(row.original.createdAt, true),
+    },
+    {
+      accessorKey: 'productName',
+      header: 'Product / SKU',
+      cell: ({ row }) => (
+        <div>
+          <div className="font-semibold text-gray-900 dark:text-white">{row.original.productName || 'Product'}</div>
+          {row.original.sku && <div className="text-[10px] text-gray-500">{row.original.sku}</div>}
+        </div>
+      ),
+    },
+    {
+      accessorKey: 'movementType',
+      header: 'Movement Type',
+      cell: ({ row }) => (
+        <span className="rounded-full bg-[#FDF3DB] px-2.5 py-0.5 text-[10px] font-bold text-[#8F6828]">
+          {row.original.movementType.replace(/_/g, ' ')}
+        </span>
+      ),
+    },
+    {
+      accessorKey: 'quantityDelta',
+      header: 'Change',
+      cell: ({ row }) => (
+        <span className={row.original.quantityDelta > 0 ? 'font-bold text-green-700' : 'font-bold text-red-700'}>
+          {row.original.quantityDelta > 0 ? `+${row.original.quantityDelta}` : row.original.quantityDelta}
+        </span>
+      ),
+    },
+    {
+      accessorKey: 'newStock',
+      header: 'Stock Balance',
+      cell: ({ row }) => `${row.original.previousStock} → ${row.original.newStock}`,
+    },
+    {
+      accessorKey: 'note',
+      header: 'Reference / Note',
+      cell: ({ row }) => row.original.note || row.original.referenceType || '—',
+    },
+  ];
+
+  const handleExportProducts = () => {
+    const rows = productsRes?.data || [];
+    downloadCsvExport(
+      `holstein-products-${new Date().toISOString().slice(0, 10)}.csv`,
+      [
+        { header: 'SKU', accessor: (r) => r.sku },
+        { header: 'Product Name', accessor: (r) => r.name },
+        { header: 'Category', accessor: (r) => r.categoryName || '' },
+        { header: 'Pack Size', accessor: (r) => r.packSize },
+        { header: 'Unit', accessor: (r) => r.unit },
+        { header: 'Selling Price (INR)', accessor: (r) => r.sellingPrice },
+        { header: 'MRP (INR)', accessor: (r) => r.mrp },
+        { header: 'GST (%)', accessor: (r) => r.gstPercent },
+        { header: 'HSN Code', accessor: (r) => r.hsnCode },
+        { header: 'Stock Quantity', accessor: (r) => r.stockQuantity },
+        { header: 'Reserved Stock', accessor: (r) => r.reservedQuantity },
+        { header: 'Reorder Level', accessor: (r) => r.reorderLevel },
+        { header: 'Featured', accessor: (r) => (r.isFeatured ? 'Yes' : 'No') },
+        { header: 'Status', accessor: (r) => (r.isActive ? 'Active' : 'Inactive') },
+        { header: 'Created Date', accessor: (r) => formatDate(r.createdAt, true) },
+      ],
+      rows,
+    );
+  };
 
   return (
     <div className="space-y-6">
@@ -695,7 +797,61 @@ export default function AdminProductsPage() {
             </div>
           )}
 
-          <DataTable columns={columns} data={productsRes?.data || []} />
+          <DataTable
+            columns={columns}
+            data={productsRes?.data || []}
+            searchPlaceholder="Search SKU or product name..."
+            toolbar={
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  aria-label="Filter by Category"
+                  value={categoryFilter}
+                  onChange={(e) => setCategoryFilter(e.target.value)}
+                  className="rounded-xl border border-[#E6DEC8] bg-[#FAF8F3] px-2.5 py-2 text-xs font-semibold"
+                >
+                  <option value="">All Categories</option>
+                  {categories.map((c) => (
+                    <option key={c._id} value={c._id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  aria-label="Filter by Product Status"
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value)}
+                  className="rounded-xl border border-[#E6DEC8] bg-[#FAF8F3] px-2.5 py-2 text-xs font-semibold"
+                >
+                  <option value="">All Statuses</option>
+                  <option value="ACTIVE">Active</option>
+                  <option value="INACTIVE">Inactive</option>
+                  <option value="LOW_STOCK">Low Stock</option>
+                </select>
+                <input
+                  type="date"
+                  aria-label="Created From"
+                  value={startDate}
+                  onChange={(e) => setStartDate(e.target.value)}
+                  className="rounded-xl border border-[#E6DEC8] bg-[#FAF8F3] px-2.5 py-1.5 text-xs"
+                />
+                <input
+                  type="date"
+                  aria-label="Created Until"
+                  value={endDate}
+                  onChange={(e) => setEndDate(e.target.value)}
+                  className="rounded-xl border border-[#E6DEC8] bg-[#FAF8F3] px-2.5 py-1.5 text-xs"
+                />
+                <button
+                  type="button"
+                  onClick={handleExportProducts}
+                  title="Export filtered products to CSV / Excel"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#1E5B32] bg-[#1E5B32] px-3 py-2 text-xs font-bold text-white hover:bg-[#174826]"
+                >
+                  <Download className="h-3.5 w-3.5" /> Export CSV
+                </button>
+              </div>
+            }
+          />
         </>
       )}
 
@@ -777,9 +933,11 @@ export default function AdminProductsPage() {
                     </div>
                     {cat.description && <p className="mt-1 text-gray-600">{cat.description}</p>}
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1.5">
                     <button
                       type="button"
+                      title="Edit Category"
+                      aria-label={`Edit category ${cat.name}`}
                       onClick={() => {
                         setEditingCategory(cat);
                         setCatForm({
@@ -788,16 +946,18 @@ export default function AdminProductsPage() {
                           sortOrder: cat.sortOrder,
                         });
                       }}
-                      className="inline-flex items-center gap-1 rounded-lg bg-[#FDF3DB] px-3 py-1.5 font-semibold text-[#A57C36]"
+                      className="rounded-lg bg-[#FDF3DB] p-1.5 text-[#A57C36] hover:bg-[#F7E5B7]"
                     >
-                      <Edit2 className="h-3.5 w-3.5" /> Edit
+                      <Edit2 className="h-3.5 w-3.5" />
                     </button>
                     <button
                       type="button"
+                      title="Delete Category"
+                      aria-label={`Delete category ${cat.name}`}
                       onClick={() => deleteCategory.mutate(cat._id)}
-                      className="inline-flex items-center gap-1 rounded-lg bg-red-50 px-3 py-1.5 font-semibold text-red-700 hover:bg-red-100"
+                      className="rounded-lg bg-red-50 p-1.5 text-red-700 hover:bg-red-100"
                     >
-                      <Trash2 className="h-3.5 w-3.5" /> Delete
+                      <Trash2 className="h-3.5 w-3.5" />
                     </button>
                   </div>
                 </div>
@@ -808,22 +968,64 @@ export default function AdminProductsPage() {
       )}
 
       {activeTab === 'MOVEMENTS' && (
-        <div className="rounded-2xl border border-[#E6DEC8] bg-white p-5">
-          <h2 className="mb-3 text-base font-bold">Recent Stock Movements Ledger</h2>
-          <div className="space-y-2 text-xs">
-            {(movementsRes?.data || []).map((m) => (
-              <div key={m._id} className="flex items-center justify-between border-b border-[#EFE9D8] py-2">
-                <span>
-                  <strong>{m.productName || m.sku}</strong> — {m.movementType}
-                </span>
-                <span className={m.quantityDelta > 0 ? 'font-bold text-green-700' : 'font-bold text-red-700'}>
-                  {m.quantityDelta > 0 ? `+${m.quantityDelta}` : m.quantityDelta} ({m.previousStock} →{' '}
-                  {m.newStock})
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
+        <DataTable
+          columns={movementColumns}
+          data={movementsRes?.data || []}
+          searchPlaceholder="Search product or SKU..."
+          toolbar={
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                aria-label="Filter by Movement Type"
+                value={movementTypeFilter}
+                onChange={(e) => setMovementTypeFilter(e.target.value)}
+                className="rounded-xl border border-[#E6DEC8] bg-[#FAF8F3] px-2.5 py-2 text-xs font-semibold"
+              >
+                <option value="">All Movement Types</option>
+                {STOCK_MOVEMENT_TYPES.map((mt) => (
+                  <option key={mt} value={mt}>
+                    {mt.replace(/_/g, ' ')}
+                  </option>
+                ))}
+              </select>
+              <input
+                type="date"
+                aria-label="Movements From"
+                value={movementStartDate}
+                onChange={(e) => setMovementStartDate(e.target.value)}
+                className="rounded-xl border border-[#E6DEC8] bg-[#FAF8F3] px-2.5 py-1.5 text-xs"
+              />
+              <input
+                type="date"
+                aria-label="Movements Until"
+                value={movementEndDate}
+                onChange={(e) => setMovementEndDate(e.target.value)}
+                className="rounded-xl border border-[#E6DEC8] bg-[#FAF8F3] px-2.5 py-1.5 text-xs"
+              />
+              <button
+                type="button"
+                onClick={() =>
+                  downloadCsvExport(
+                    `holstein-stock-movements-${new Date().toISOString().slice(0, 10)}.csv`,
+                    [
+                      { header: 'Timestamp', accessor: (m) => formatDate(m.createdAt, true) },
+                      { header: 'Product', accessor: (m) => m.productName || '' },
+                      { header: 'SKU', accessor: (m) => m.sku || '' },
+                      { header: 'Movement Type', accessor: (m) => m.movementType },
+                      { header: 'Delta', accessor: (m) => m.quantityDelta },
+                      { header: 'Previous Stock', accessor: (m) => m.previousStock },
+                      { header: 'New Stock', accessor: (m) => m.newStock },
+                      { header: 'Note', accessor: (m) => m.note || '' },
+                    ],
+                    movementsRes?.data || [],
+                  )
+                }
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#1E5B32] bg-[#1E5B32] px-3 py-2 text-xs font-bold text-white"
+              >
+                <Download className="h-3.5 w-3.5" /> Export Ledger
+              </button>
+            </div>
+          }
+        />
       )}
     </div>
   );

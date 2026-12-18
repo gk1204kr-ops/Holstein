@@ -67,16 +67,33 @@ async function issueSessionTokens(params: {
 }
 
 export const authService = {
-  async registerCustomer(input: { name: string; email: string; phone: string; password: string }) {
+  async registerCustomer(input: {
+    name: string;
+    username?: string;
+    email: string;
+    phone: string;
+    password: string;
+  }) {
     const existing = await CustomerModel.findOne({ email: input.email.toLowerCase(), isDeleted: false });
     if (existing) {
       throw new AppError('An account with this email already exists', 409, 'EMAIL_EXISTS');
+    }
+    const cleanUsername = input.username?.trim().toLowerCase() || undefined;
+    if (cleanUsername) {
+      const existingUsername = await CustomerModel.findOne({
+        username: cleanUsername,
+        isDeleted: false,
+      });
+      if (existingUsername) {
+        throw new AppError('This username is already taken', 409, 'USERNAME_EXISTS');
+      }
     }
 
     const passwordHash = await bcrypt.hash(input.password, 12);
     const verificationToken = generateRandomToken(24);
     const customer = await CustomerModel.create({
       name: input.name,
+      username: cleanUsername,
       email: input.email.toLowerCase(),
       phone: input.phone,
       passwordHash,
@@ -103,6 +120,7 @@ export const authService = {
         _id: String(customer._id),
         userType: 'CUSTOMER' as const,
         name: customer.name,
+        username: customer.username,
         email: customer.email,
         phone: customer.phone,
         roleCode: ROLES.CUSTOMER,
@@ -170,6 +188,7 @@ export const authService = {
         _id: String(customer._id),
         userType: 'CUSTOMER' as const,
         name: customer.name,
+        username: customer.username,
         email: customer.email,
         phone: customer.phone,
         avatarUrl: customer.avatarUrl,
@@ -273,6 +292,7 @@ export const authService = {
           _id: String(customer._id),
           userType: 'CUSTOMER' as const,
           name: customer.name,
+          username: customer.username,
           email: customer.email,
           phone: customer.phone,
           roleCode: ROLES.CUSTOMER,

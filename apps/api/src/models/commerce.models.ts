@@ -4,6 +4,8 @@ import {
   OrderStatus,
   PAYMENT_STATUSES,
   PaymentStatus,
+  POPUP_FREQUENCIES,
+  PopupFrequency,
   STOCK_MOVEMENT_TYPES,
   StockMovementType,
   UNITS,
@@ -169,6 +171,7 @@ const stockMovementSchema = new Schema<IStockMovement>(
 export interface IPromotion extends Document {
   code: string;
   title: string;
+  description?: string;
   discountType: 'PERCENT' | 'FLAT';
   discountValue: number;
   minOrderAmount: number;
@@ -177,13 +180,30 @@ export interface IPromotion extends Document {
   validTo: Date;
   usageLimit?: number;
   usedCount: number;
+  singleUsePerCustomer: boolean;
+  perCustomerLimit?: number;
+  applicableProductIds: mongoose.Types.ObjectId[];
+  applicableCategoryIds: mongoose.Types.ObjectId[];
+  redeemedByCustomerIds: mongoose.Types.ObjectId[];
+  isPopup: boolean;
+  popupTitle?: string;
+  popupSubtitle?: string;
+  popupDescription?: string;
+  popupImageUrl?: string;
+  popupCtaText?: string;
+  popupCtaLink?: string;
+  popupFrequency: PopupFrequency;
+  showAfterLogin: boolean;
+  priority: number;
   isActive: boolean;
+  isDeleted: boolean;
 }
 
 const promotionSchema = new Schema<IPromotion>(
   {
     code: { type: String, required: true, unique: true, uppercase: true, trim: true },
     title: { type: String, required: true, trim: true },
+    description: { type: String, trim: true },
     discountType: { type: String, enum: ['PERCENT', 'FLAT'], required: true },
     discountValue: { type: Number, required: true, min: 0 },
     minOrderAmount: { type: Number, default: 0 },
@@ -192,7 +212,23 @@ const promotionSchema = new Schema<IPromotion>(
     validTo: { type: Date, required: true },
     usageLimit: { type: Number },
     usedCount: { type: Number, default: 0 },
+    singleUsePerCustomer: { type: Boolean, default: false },
+    perCustomerLimit: { type: Number },
+    applicableProductIds: [{ type: Schema.Types.ObjectId, ref: 'Product' }],
+    applicableCategoryIds: [{ type: Schema.Types.ObjectId, ref: 'Category' }],
+    redeemedByCustomerIds: [{ type: Schema.Types.ObjectId }],
+    isPopup: { type: Boolean, default: false },
+    popupTitle: { type: String, trim: true },
+    popupSubtitle: { type: String, trim: true },
+    popupDescription: { type: String, trim: true },
+    popupImageUrl: { type: String, trim: true },
+    popupCtaText: { type: String, trim: true },
+    popupCtaLink: { type: String, trim: true },
+    popupFrequency: { type: String, enum: POPUP_FREQUENCIES, default: 'ONCE_PER_SESSION' },
+    showAfterLogin: { type: Boolean, default: true },
+    priority: { type: Number, default: 0 },
     isActive: { type: Boolean, default: true },
+    isDeleted: { type: Boolean, default: false },
   },
   { timestamps: true, collection: 'promotions' },
 );

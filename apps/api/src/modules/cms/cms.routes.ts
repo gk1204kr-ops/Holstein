@@ -131,11 +131,41 @@ cmsRouter.patch(
   '/banners/:id',
   authenticate,
   requirePermission(MODULES.BANNERS, PERMISSION_ACTIONS.UPDATE),
+  validateBody(bannerSchema.partial()),
   async (req, res, next) => {
     try {
       const updated = await BannerModel.findByIdAndUpdate(req.params.id, req.body, { new: true });
       if (!updated) return next(new AppError('Banner not found', 404, 'NOT_FOUND'));
+      await recordAuditLog({
+        req,
+        action: 'UPDATE_BANNER',
+        module: MODULES.BANNERS,
+        entityType: 'Banner',
+        entityId: String(updated._id),
+      });
       return sendSuccess(res, updated, 'Banner updated');
+    } catch (err) {
+      return next(err);
+    }
+  },
+);
+
+cmsRouter.delete(
+  '/banners/:id',
+  authenticate,
+  requirePermission(MODULES.BANNERS, PERMISSION_ACTIONS.DELETE),
+  async (req, res, next) => {
+    try {
+      const deleted = await BannerModel.findByIdAndDelete(req.params.id);
+      if (!deleted) return next(new AppError('Banner not found', 404, 'NOT_FOUND'));
+      await recordAuditLog({
+        req,
+        action: 'DELETE_BANNER',
+        module: MODULES.BANNERS,
+        entityType: 'Banner',
+        entityId: String(deleted._id),
+      });
+      return sendSuccess(res, null, 'Banner deleted');
     } catch (err) {
       return next(err);
     }
@@ -170,11 +200,41 @@ cmsRouter.patch(
   '/testimonials/:id',
   authenticate,
   requirePermission(MODULES.TESTIMONIALS, PERMISSION_ACTIONS.UPDATE),
+  validateBody(testimonialSchema.partial()),
   async (req, res, next) => {
     try {
       const updated = await TestimonialModel.findByIdAndUpdate(req.params.id, req.body, { new: true });
       if (!updated) return next(new AppError('Testimonial not found', 404, 'NOT_FOUND'));
+      await recordAuditLog({
+        req,
+        action: 'UPDATE_TESTIMONIAL',
+        module: MODULES.TESTIMONIALS,
+        entityType: 'Testimonial',
+        entityId: String(updated._id),
+      });
       return sendSuccess(res, updated, 'Testimonial updated');
+    } catch (err) {
+      return next(err);
+    }
+  },
+);
+
+cmsRouter.delete(
+  '/testimonials/:id',
+  authenticate,
+  requirePermission(MODULES.TESTIMONIALS, PERMISSION_ACTIONS.DELETE),
+  async (req, res, next) => {
+    try {
+      const deleted = await TestimonialModel.findByIdAndDelete(req.params.id);
+      if (!deleted) return next(new AppError('Testimonial not found', 404, 'NOT_FOUND'));
+      await recordAuditLog({
+        req,
+        action: 'DELETE_TESTIMONIAL',
+        module: MODULES.TESTIMONIALS,
+        entityType: 'Testimonial',
+        entityId: String(deleted._id),
+      });
+      return sendSuccess(res, null, 'Testimonial deleted');
     } catch (err) {
       return next(err);
     }

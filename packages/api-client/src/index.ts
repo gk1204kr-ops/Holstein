@@ -11,6 +11,7 @@ import type {
   CartDTO,
   CategoryDTO,
   CmsSectionDTO,
+  CouponValidationResultDTO,
   CustomerDTO,
   DealerDTO,
   EnquiryDTO,
@@ -24,6 +25,7 @@ import type {
   OrganizationDTO,
   PaymentDTO,
   ProductDTO,
+  PromotionDTO,
   QuotationDTO,
   RegionDTO,
   RoleDTO,
@@ -157,7 +159,7 @@ export class HolsteinApiClient {
   // Auth Endpoints
   // ==========================================================================
   public readonly auth = {
-    registerCustomer: (body: { name: string; email: string; phone: string; password: string }) =>
+    registerCustomer: (body: { name: string; username?: string; email: string; phone: string; password: string }) =>
       this.request<AuthSessionResponse>('/auth/customer/register', {
         method: 'POST',
         skipAuth: true,
@@ -226,6 +228,17 @@ export class HolsteinApiClient {
       this.request<CategoryDTO>(`/categories/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
     deleteCategory: (id: string) =>
       this.request<null>(`/categories/${id}`, { method: 'DELETE' }),
+
+    getPromotions: (params: Record<string, unknown> = {}) =>
+      this.request<PromotionDTO[]>(`/promotions${buildQueryString(params)}`),
+    getActivePopups: () =>
+      this.request<PromotionDTO[]>('/promotions/active-popup', { skipAuth: true }),
+    createPromotion: (body: Record<string, unknown>) =>
+      this.request<PromotionDTO>('/promotions', { method: 'POST', body: JSON.stringify(body) }),
+    updatePromotion: (id: string, body: Record<string, unknown>) =>
+      this.request<PromotionDTO>(`/promotions/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+    deletePromotion: (id: string) =>
+      this.request<null>(`/promotions/${id}`, { method: 'DELETE' }),
   };
 
   public readonly cms = {
@@ -246,11 +259,15 @@ export class HolsteinApiClient {
       this.request<BannerDTO>('/banners', { method: 'POST', body: JSON.stringify(body) }),
     updateBanner: (id: string, body: Record<string, unknown>) =>
       this.request<BannerDTO>(`/banners/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+    deleteBanner: (id: string) =>
+      this.request<null>(`/banners/${id}`, { method: 'DELETE' }),
     getTestimonials: () => this.request<TestimonialDTO[]>('/testimonials'),
     createTestimonial: (body: Record<string, unknown>) =>
       this.request<TestimonialDTO>('/testimonials', { method: 'POST', body: JSON.stringify(body) }),
     updateTestimonial: (id: string, body: Record<string, unknown>) =>
       this.request<TestimonialDTO>(`/testimonials/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+    deleteTestimonial: (id: string) =>
+      this.request<null>(`/testimonials/${id}`, { method: 'DELETE' }),
     uploadImage: (file: File | Blob, folder = 'holstein-banners') => {
       const formData = new FormData();
       formData.append('file', file);
@@ -276,6 +293,12 @@ export class HolsteinApiClient {
       this.request<CartDTO>(`/cart/items/${productId}`, { method: 'DELETE' }),
     applyCoupon: (code: string) =>
       this.request<CartDTO>('/cart/coupon', { method: 'POST', body: JSON.stringify({ code }) }),
+    removeCoupon: () => this.request<CartDTO>('/cart/coupon', { method: 'DELETE' }),
+    validateCoupon: (code: string) =>
+      this.request<CouponValidationResultDTO>('/promotions/validate', {
+        method: 'POST',
+        body: JSON.stringify({ code }),
+      }),
     clearCart: () => this.request<CartDTO>('/cart', { method: 'DELETE' }),
 
     getWishlist: () => this.request<ProductDTO[]>('/wishlist'),

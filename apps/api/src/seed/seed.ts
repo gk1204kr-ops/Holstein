@@ -684,19 +684,32 @@ export async function runSeed() {
     }
   }
 
-  // Promotion
+  // Promotion & Interactive Popup Offer
   await PromotionModel.findOneAndUpdate(
     { code: 'HOLSTEIN10' },
     {
       code: 'HOLSTEIN10',
       title: '10% Off Dairy Nutrition Orders Above ₹3,000',
+      description: 'Apply HOLSTEIN10 at checkout to get 10% instant discount (up to ₹1,500) on orders ₹3,000 and above.',
       discountType: 'PERCENT',
       discountValue: 10,
       minOrderAmount: 3000,
       maxDiscountAmount: 1500,
       validFrom: new Date('2025-01-01'),
       validTo: new Date('2028-12-31'),
+      singleUsePerCustomer: false,
+      isPopup: true,
+      popupTitle: 'Flat 10% Off Precision Dairy Nutrition',
+      popupSubtitle: 'FARMER PRIVILEGE OFFER',
+      popupDescription: 'Unlock 10% instant savings (up to ₹1,500) on Holstein cattle feed orders above ₹3,000. Valid across lactating cow, dry cow & calf formulations.',
+      popupImageUrl: 'https://hihello-iota.vercel.app/hb1.png',
+      popupCtaText: 'Shop Feed & Apply Code',
+      popupCtaLink: '/products',
+      popupFrequency: 'ONCE_PER_SESSION',
+      showAfterLogin: true,
+      priority: 10,
       isActive: true,
+      isDeleted: false,
     },
     { upsert: true },
   );
@@ -856,6 +869,36 @@ export async function runSeed() {
           'https://hihello-iota.vercel.app/images/feed/feed-12.png',
         ],
       },
+    },
+    {
+      sectionKey: 'WHY_CHOOSE_HOLSTEIN',
+      title: 'Why Vets & Farmers Choose Holstein',
+      subtitle: 'HOLISTIC DAIRY CARE',
+      body: '<p>Built on research-backed formulations, pedigree genetics, and on-farm dairy intelligence to safeguard cattle health and elevate milk solids across Indian farms.</p>',
+      items: [
+        { title: 'Animal Health', desc: 'Veterinary & herd health management formulations to avoid metabolic stress.', imageUrl: 'https://hihello-iota.vercel.app/images/pillars/animal-health.png', href: '/nutritious-feed#animal-health', isEnabled: true },
+        { title: 'Breeding Excellence', desc: 'Breeding & pedigree optimization to unlock genetic potential and peak lactation.', imageUrl: 'https://hihello-iota.vercel.app/images/pillars/breeding-excellence.jpg', href: '/breed', isEnabled: true },
+        { title: 'Dairy Intelligence', desc: 'Technology-driven dairy operations, ration balancing, and yield analytics.', imageUrl: 'https://hihello-iota.vercel.app/images/pillars/dairy-intelligence.jpg', href: '/nutritious-feed#dairy-intelligence', isEnabled: true },
+      ],
+    },
+    {
+      sectionKey: 'NUTRITIOUS_FEED',
+      title: 'Nutritious Feed - Healthy Cattle',
+      subtitle: 'BALANCED RATION PROGRAMS',
+      body: '<p>Stage-specific cattle nutrition engineered for high milk yield, rumen health, calf vigor, and optimal butterfat & SNF performance across every lactation phase.</p>',
+      ctaLabel: 'Explore Feed Programs',
+      ctaHref: '/nutritious-feed',
+      imageUrl: 'https://hihello-iota.vercel.app/images/feed/feed-2.png',
+      items: [
+        { title: 'High-Yield Lactation Ration', subtitle: 'Peak Milk Synthesis', desc: 'Balanced bypass protein, energy density, and chelated minerals supporting high-producing HF and crossbred cows.', imageUrl: 'https://hihello-iota.vercel.app/images/feed/feed-1.png', href: '/nutritious-feed#high-yield-lactation', isEnabled: true },
+        { title: 'Chelated Mineral & Rumen Buffer', subtitle: 'Metabolic Stability', desc: 'Bioavailable trace minerals and live yeast cultures to sustain rumen pH, hoof strength, and fertility.', imageUrl: 'https://hihello-iota.vercel.app/images/feed/feed-2.png', href: '/nutritious-feed#mineral-buffer', isEnabled: true },
+        { title: 'Calf Starter & Heifer Growth', subtitle: 'Early Rumen Development', desc: 'Highly digestible pelleted starter for rapid weaning weights and healthy future replacement heifers.', imageUrl: 'https://hihello-iota.vercel.app/images/feed/feed-4.png', href: '/nutritious-feed#calf-starter', isEnabled: true },
+        { title: 'Transition & Dry Cow Care', subtitle: 'Calving Readiness', desc: 'Controlled DCAD and immune-boosting antioxidants to prevent milk fever, ketosis, and retained placenta.', imageUrl: 'https://hihello-iota.vercel.app/images/feed/feed-6.png', href: '/nutritious-feed#transition-care', isEnabled: true },
+        { title: 'Buffalo & Rich Fat Formula', subtitle: 'Higher Fat & SNF', desc: 'Specially balanced energy-fiber profile to lift butterfat and SNF percentages without digestive upset.', imageUrl: 'https://hihello-iota.vercel.app/images/feed/feed-7.png', href: '/nutritious-feed#buffalo-formula', isEnabled: true },
+        { title: 'Summer Heat Stress Defense', subtitle: 'Electrolyte & NIACIN Support', desc: 'Keeps dry matter intake steady during peak North Indian summers while protecting milk solids.', imageUrl: 'https://hihello-iota.vercel.app/images/feed/feed-10.png', href: '/nutritious-feed#heat-stress', isEnabled: true },
+        { title: 'TMR & Silage Balancer', subtitle: 'Forage Consistency', desc: 'Concentrate balancer designed to pair with maize silage, green fodder, and wheat straw.', imageUrl: 'https://hihello-iota.vercel.app/images/feed/feed-11.png', href: '/nutritious-feed#tmr-balancer', isEnabled: true },
+        { title: 'Dairy Fertility & Udder Shield', subtitle: 'Reproductive Vigor', desc: 'Vitamin E, selenium, and organic zinc blend to improve conception rate and somatic cell counts.', imageUrl: 'https://hihello-iota.vercel.app/images/feed/feed-12.png', href: '/nutritious-feed#fertility-shield', isEnabled: true },
+      ],
     },
     {
       sectionKey: 'ABOUT_HOLSTEIN',

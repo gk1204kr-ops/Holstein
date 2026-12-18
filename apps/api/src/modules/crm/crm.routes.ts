@@ -33,9 +33,22 @@ crmRouter.get(
     try {
       const { page, limit, skip } = parsePagination(req.query as Record<string, unknown>);
       const filter: Record<string, unknown> = { isDeleted: false };
+      if (req.query.status === 'ACTIVE') filter.isActive = true;
+      if (req.query.status === 'INACTIVE') filter.isActive = false;
+      if (req.query.status === 'VERIFIED') filter.emailVerified = true;
+      if (req.query.startDate || req.query.endDate) {
+        const dateFilter: Record<string, Date> = {};
+        if (req.query.startDate) dateFilter.$gte = new Date(String(req.query.startDate));
+        if (req.query.endDate) {
+          const end = new Date(String(req.query.endDate));
+          end.setHours(23, 59, 59, 999);
+          dateFilter.$lte = end;
+        }
+        filter.createdAt = dateFilter;
+      }
       if (req.query.search) {
         const rx = new RegExp(String(req.query.search).trim(), 'i');
-        filter.$or = [{ name: rx }, { email: rx }, { phone: rx }];
+        filter.$or = [{ name: rx }, { username: rx }, { email: rx }, { phone: rx }];
       }
       const [customers, total] = await Promise.all([
         CustomerModel.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),

@@ -12,7 +12,7 @@ export default function CartPage() {
   const user = useAuthStore((s) => s.user);
   const queryClient = useQueryClient();
   const [coupon, setCoupon] = useState('');
-  const [message, setMessage] = useState('');
+  const [couponStatus, setCouponStatus] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   const { data: cart, isLoading } = useQuery({
     queryKey: ['cart', user?._id],
@@ -35,11 +35,25 @@ export default function CartPage() {
     mutationFn: (code: string) => webApiClient.commerce.applyCoupon(code),
     onSuccess: (res) => {
       queryClient.invalidateQueries({ queryKey: ['cart'] });
-      setMessage(
-        res.data.couponCode
-          ? `Coupon ${res.data.couponCode} applied! Saved ${formatCurrency(res.data.discountAmount)}.`
-          : 'Coupon is invalid or minimum order amount not met.',
-      );
+      setCouponStatus({
+        type: 'success',
+        text: `Coupon ${res.data.couponCode} applied! Saved ${formatCurrency(res.data.discountAmount)}.`,
+      });
+    },
+    onError: (err: Error) => {
+      setCouponStatus({
+        type: 'error',
+        text: err.message || 'Coupon is invalid or cannot be applied.',
+      });
+    },
+  });
+
+  const removeCoupon = useMutation({
+    mutationFn: () => webApiClient.commerce.removeCoupon(),
+    onSuccess: () => {
+      setCoupon('');
+      setCouponStatus(null);
+      queryClient.invalidateQueries({ queryKey: ['cart'] });
     },
   });
 
@@ -149,15 +163,34 @@ export default function CartPage() {
                   className="w-full rounded-xl border border-[#E6DEC8] py-2 pl-9 pr-3 text-xs uppercase outline-none focus:border-[#1E5B32]"
                 />
               </div>
-              <button
-                type="button"
-                onClick={() => coupon && applyCoupon.mutate(coupon)}
-                className="rounded-xl bg-[#FDF3DB] px-4 py-2 text-xs font-bold text-[#A57C36] hover:bg-[#f7e6bd]"
-              >
-                Apply
-              </button>
+              {cart.couponCode ? (
+                <button
+                  type="button"
+                  onClick={() => removeCoupon.mutate()}
+                  className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-bold text-red-700"
+                >
+                  Remove
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => coupon && applyCoupon.mutate(coupon)}
+                  disabled={applyCoupon.isPending}
+                  className="rounded-xl bg-[#FDF3DB] px-4 py-2 text-xs font-bold text-[#A57C36] hover:bg-[#f7e6bd]"
+                >
+                  {applyCoupon.isPending ? '...' : 'Apply'}
+                </button>
+              )}
             </div>
-            {message && <p className="mt-2 text-xs text-[#1E5B32]">{message}</p>}
+            {couponStatus && (
+              <p
+                className={`mt-2 text-xs font-medium ${
+                  couponStatus.type === 'success' ? 'text-[#1E5B32]' : 'text-red-600'
+                }`}
+              >
+                {couponStatus.text}
+              </p>
+            )}
 
             <div className="mt-6 space-y-2.5 border-t border-[#EFE9D8] pt-4 text-sm">
               <div className="flex justify-between text-gray-600">

@@ -5,6 +5,7 @@ import { Providers } from '@/components/Providers';
 import { Navbar } from '@/components/Navbar';
 import { Footer } from '@/components/Footer';
 import { SocialToggleButton } from '@/components/SocialToggleButton';
+import { PromoPopupModal } from '@/components/PromoPopupModal';
 
 export const metadata: Metadata = {
   title: 'Holstein Nutrition | Enterprise Dairy Feed & Herd Nutrition',
@@ -21,6 +22,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <main className="flex-1 overflow-x-hidden">{children}</main>
           <Footer />
           <SocialToggleButton />
+          <PromoPopupModal />
         </Providers>
       </body>
     </html>

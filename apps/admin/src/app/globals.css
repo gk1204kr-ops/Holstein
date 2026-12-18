@@ -19,16 +19,48 @@ body {
 }
 
 .dark .bg-\[\#FAF8F3\],
-.dark .bg-\[\#FAF7EE\] {
+.dark .bg-\[\#FAF7EE\],
+.dark .hover\:bg-\[\#FAF8F3\]:hover,
+.dark .hover\:bg-\[\#FAF8F3\]\/60:hover,
+.dark .hover\:bg-\[\#FAF7EE\]:hover,
+.dark .hover\:bg-gray-50:hover {
   background-color: #1A222A !important;
 }
 
-.dark .bg-\[\#FDF3DB\] {
+.dark .bg-\[\#FDF3DB\],
+.dark .hover\:bg-\[\#FDF3DB\]:hover {
   background-color: rgba(200, 159, 78, 0.16) !important;
 }
 
 .dark .bg-\[\#FDF3DB\]\/60 {
   background-color: rgba(200, 159, 78, 0.1) !important;
+}
+
+.dark .bg-red-50,
+.dark .hover\:bg-red-100:hover {
+  background-color: rgba(239, 68, 68, 0.16) !important;
+}
+
+.dark .text-red-700,
+.dark .text-red-800 {
+  color: #FCA5A5 !important;
+}
+
+.dark .bg-green-50 {
+  background-color: rgba(34, 197, 94, 0.15) !important;
+}
+
+.dark .text-green-700,
+.dark .text-green-800 {
+  color: #86EFAC !important;
+}
+
+.dark .bg-blue-50 {
+  background-color: rgba(59, 130, 246, 0.16) !important;
+}
+
+.dark .text-blue-700 {
+  color: #93C5FD !important;
 }
 
 .dark .border-\[\#E6DEC8\],

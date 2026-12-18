@@ -25,6 +25,7 @@ import {
   Sparkles,
   Stethoscope,
   Sun,
+  Tag,
   Tractor,
   X,
 } from 'lucide-react';
@@ -52,6 +53,7 @@ const NAV_ITEMS: NavItem[] = [
   { href: '/products', label: 'Products & Inventory', module: MODULES.PRODUCTS, icon: Package },
   { href: '/orders', label: 'Orders & Payments', module: MODULES.ORDERS, icon: ShoppingCart },
   { href: '/crm', label: 'CRM, Dealers & Leads', module: MODULES.LEADS, icon: ClipboardList },
+  { href: '/offers', label: 'Offers & Popups', module: MODULES.PROMOTIONS, icon: Tag },
   { href: '/cms', label: 'Website CMS', module: MODULES.CMS, icon: FileText },
   { href: '/users', label: 'Users, Roles & RBAC', module: MODULES.USERS, icon: Shield },
   { href: '/coming-soon/hrms', label: 'HRMS Suite', icon: Briefcase, badge: 'Soon' },

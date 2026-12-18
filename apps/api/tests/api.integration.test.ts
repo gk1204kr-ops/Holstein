@@ -298,4 +298,161 @@ describe('Holstein Centralized API Integration Suite', () => {
     expect(list.status).toBe(200);
     expect(list.body.data.some((c: { _id: string }) => c._id === catId)).toBe(false);
   });
+
+  it('validates registration username and special-character password rules', async () => {
+    const weakPw = await request(app).post('/api/v1/auth/customer/register').send({
+      name: 'Weak User',
+      username: 'validuser1',
+      email: 'weakpw@holstein.in',
+      phone: '9876543211',
+      password: 'Password123', // missing special char
+    });
+    expect(weakPw.status).toBe(422);
+
+    const shortUser = await request(app).post('/api/v1/auth/customer/register').send({
+      name: 'Short Username',
+      username: 'abc',
+      email: 'shortuser@holstein.in',
+      phone: '9876543212',
+      password: 'Password@123',
+    });
+    expect(shortUser.status).toBe(422);
+
+    const validReg = await request(app).post('/api/v1/auth/customer/register').send({
+      name: 'Harpreet Farm',
+      username: 'harpreet_farm',
+      email: 'harpreet_valid@holstein.in',
+      phone: '9876543213',
+      password: 'Password@123',
+    });
+    expect(validReg.status).toBe(201);
+    expect(validReg.body.data.user.username).toBe('harpreet_farm');
+  });
+
+  it('manages banners, testimonials, and multi-image nutritious feed CMS dynamically', async () => {
+    const bannerCreate = await request(app)
+      .post('/api/v1/banners')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        title: 'Monsoon Nutrition Campaign',
+        imageUrl: 'https://hihello-iota.vercel.app/hb1.png',
+        ctaText: 'Shop Now',
+        ctaLink: '/products',
+        placement: 'HERO',
+        sortOrder: 2,
+        isActive: true,
+      });
+    expect(bannerCreate.status).toBe(201);
+    const bannerId = bannerCreate.body.data._id;
+
+    const feedUpdate = await request(app)
+      .put('/api/v1/cms/sections')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        sectionKey: 'NUTRITIOUS_FEED',
+        title: 'Nutritious Feed - Healthy Cattle',
+        subtitle: 'DYNAMIC NUTRITION',
+        body: '<p><strong>Precision</strong> balanced feed stages.</p>',
+        images: ['https://hihello-iota.vercel.app/images/feed/feed-1.png'],
+        items: [{ title: 'Transition Care', href: '/nutritious-feed#transition-care', isEnabled: true }],
+        isPublished: true,
+      });
+    expect(feedUpdate.status).toBe(200);
+
+    const publicRes = await request(app).get('/api/v1/cms/public');
+    expect(publicRes.status).toBe(200);
+    expect(publicRes.body.data.sections.NUTRITIOUS_FEED.images).toHaveLength(1);
+    expect(publicRes.body.data.banners.some((b: { _id: string }) => b._id === bannerId)).toBe(true);
+
+    const delBanner = await request(app)
+      .delete(`/api/v1/banners/${bannerId}`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(delBanner.status).toBe(200);
+  });
+
+  it('creates popup promotion and enforces single-use coupon per customer on checkout', async () => {
+    const createPromo = await request(app)
+      .post('/api/v1/promotions')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        code: 'ONCEONLY20',
+        title: '₹200 Flat Off Single Use',
+        discountType: 'FLAT',
+        discountValue: 200,
+        minOrderAmount: 500,
+        validFrom: new Date(Date.now() - 86400000).toISOString(),
+        validTo: new Date(Date.now() + 86400000 * 30).toISOString(),
+        singleUsePerCustomer: true,
+        isPopup: true,
+        popupTitle: 'Flat ₹200 Welcome Discount',
+        popupFrequency: 'ONCE_PER_SESSION',
+        showAfterLogin: true,
+        isActive: true,
+      });
+    expect(createPromo.status).toBe(201);
+
+    const popupRes = await request(app).get('/api/v1/promotions/active-popup');
+    expect(popupRes.status).toBe(200);
+    expect(popupRes.body.data.some((p: { code: string }) => p.code === 'ONCEONLY20')).toBe(true);
+
+    const products = await ProductModel.find({ isDeleted: false, isActive: true });
+    const product = products[0];
+    expect(product).toBeDefined();
+
+    // Customer adds product and places order using single-use coupon
+    const addCart1 = await request(app)
+      .put('/api/v1/cart/items')
+      .set('Authorization', `Bearer ${customerToken}`)
+      .send({ productId: String(product._id), quantity: 1 });
+    expect(addCart1.status).toBe(200);
+
+    const apply1 = await request(app)
+      .post('/api/v1/cart/coupon')
+      .set('Authorization', `Bearer ${customerToken}`)
+      .send({ code: 'ONCEONLY20' });
+    expect(apply1.status).toBe(200);
+    expect(apply1.body.data.couponCode).toBe('ONCEONLY20');
+    expect(apply1.body.data.discountAmount).toBeGreaterThan(0);
+
+    const addrRes = await request(app)
+      .post('/api/v1/addresses')
+      .set('Authorization', `Bearer ${customerToken}`)
+      .send({
+        label: 'Dairy Barn',
+        recipientName: 'Harpreet',
+        phone: '9876543210',
+        line1: 'Plot 12, Model Town',
+        city: 'Ludhiana',
+        state: 'Punjab',
+        pincode: '141002',
+        isDefault: true,
+      });
+    expect(addrRes.status).toBe(201);
+
+    const order1 = await request(app)
+      .post('/api/v1/orders')
+      .set('Authorization', `Bearer ${customerToken}`)
+      .send({
+        addressId: addrRes.body.data._id,
+        couponCode: 'ONCEONLY20',
+        idempotencyKey: `once_order_${Date.now()}`,
+        orderSource: 'WEBSITE',
+        paymentMethod: 'OFFLINE',
+      });
+    expect(order1.status).toBe(201);
+    expect(order1.body.data.order.couponCode).toBe('ONCEONLY20');
+
+    // Second attempt by same customer must be rejected
+    await request(app)
+      .put('/api/v1/cart/items')
+      .set('Authorization', `Bearer ${customerToken}`)
+      .send({ productId: String(product._id), quantity: 1 });
+
+    const apply2 = await request(app)
+      .post('/api/v1/cart/coupon')
+      .set('Authorization', `Bearer ${customerToken}`)
+      .send({ code: 'ONCEONLY20' });
+    expect(apply2.status).toBe(400);
+    expect(apply2.body.code).toBe('COUPON_INVALID');
+  });
 });

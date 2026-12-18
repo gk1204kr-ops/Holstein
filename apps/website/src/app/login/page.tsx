@@ -40,6 +40,9 @@ function LoginFormContent() {
       }),
     onSuccess: (res) => {
       setSession(res.data);
+      if (typeof window !== 'undefined') {
+        window.sessionStorage.setItem('holstein_just_logged_in', '1');
+      }
       router.push(nextPath.startsWith('/') ? nextPath : '/');
     },
     onError: (err: Error) => setApiError(err.message || 'Invalid email or password'),

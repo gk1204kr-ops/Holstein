@@ -21,10 +21,117 @@ import { env } from '../../config/env';
 const FREE_SHIPPING_THRESHOLD = 5000;
 const STANDARD_SHIPPING_FEE = 150;
 
+export async function evaluateCouponForCart(params: {
+  ownerId: string;
+  couponCode: string;
+  items: Array<{ productId: string; categoryId?: string; lineSubtotal: number }>;
+  subtotal: number;
+}) {
+  const cleanCode = params.couponCode.trim().toUpperCase();
+  const promo = await PromotionModel.findOne({
+    code: cleanCode,
+    isDeleted: { $ne: true },
+  }).lean();
+
+  if (!promo) {
+    return { valid: false as const, message: 'Invalid coupon code', discountAmount: 0 };
+  }
+  if (!promo.isActive) {
+    return { valid: false as const, message: 'This offer is currently inactive', discountAmount: 0 };
+  }
+
+  const now = new Date();
+  if (now < new Date(promo.validFrom)) {
+    return { valid: false as const, message: 'This coupon is not active yet', discountAmount: 0 };
+  }
+  if (now > new Date(promo.validTo)) {
+    return { valid: false as const, message: 'This coupon has expired', discountAmount: 0 };
+  }
+  if (promo.usageLimit && promo.usedCount >= promo.usageLimit) {
+    return {
+      valid: false as const,
+      message: 'This coupon has reached its global redemption limit',
+      discountAmount: 0,
+    };
+  }
+
+  const perCustomerCap = promo.singleUsePerCustomer ? 1 : promo.perCustomerLimit;
+  if (perCustomerCap && params.ownerId) {
+    const recordedUses = (promo.redeemedByCustomerIds || []).filter(
+      (id) => String(id) === String(params.ownerId),
+    ).length;
+    const orderUses = await OrderModel.countDocuments({
+      customerId: params.ownerId,
+      couponCode: promo.code,
+      isDeleted: false,
+      orderStatus: { $nin: ['CANCELLED', 'REJECTED'] },
+    });
+    if (Math.max(recordedUses, orderUses) >= perCustomerCap) {
+      return {
+        valid: false as const,
+        message: promo.singleUsePerCustomer
+          ? 'This coupon can only be redeemed once per customer account'
+          : `You have reached the ${perCustomerCap}-use limit for this coupon`,
+        discountAmount: 0,
+      };
+    }
+  }
+
+  const prodIds = new Set((promo.applicableProductIds || []).map((id) => String(id)));
+  const catIds = new Set((promo.applicableCategoryIds || []).map((id) => String(id)));
+  const hasRestrictions = prodIds.size > 0 || catIds.size > 0;
+
+  let eligibleSubtotal = params.subtotal;
+  if (hasRestrictions) {
+    eligibleSubtotal = params.items
+      .filter(
+        (item) =>
+          (prodIds.size > 0 && prodIds.has(item.productId)) ||
+          (catIds.size > 0 && item.categoryId && catIds.has(item.categoryId)),
+      )
+      .reduce((acc, item) => roundMoney(acc + item.lineSubtotal), 0);
+
+    if (eligibleSubtotal <= 0) {
+      return {
+        valid: false as const,
+        message: 'This coupon is not applicable to the items in your cart',
+        discountAmount: 0,
+      };
+    }
+  }
+
+  if (eligibleSubtotal < (promo.minOrderAmount || 0)) {
+    return {
+      valid: false as const,
+      message: `Minimum order value of ₹${promo.minOrderAmount.toLocaleString('en-IN')} is required for ${promo.code}`,
+      discountAmount: 0,
+    };
+  }
+
+  let discountAmount =
+    promo.discountType === 'PERCENT'
+      ? roundMoney((eligibleSubtotal * promo.discountValue) / 100)
+      : promo.discountValue;
+
+  if (promo.maxDiscountAmount) {
+    discountAmount = Math.min(discountAmount, promo.maxDiscountAmount);
+  }
+  discountAmount = roundMoney(Math.min(discountAmount, eligibleSubtotal));
+
+  return {
+    valid: true as const,
+    code: promo.code,
+    message: `${promo.code} applied — you save ₹${discountAmount.toLocaleString('en-IN')}`,
+    discountAmount,
+    promotion: promo,
+  };
+}
+
 export async function computeCartBreakdown(
   ownerId: string,
   ownerType: 'CUSTOMER' | 'DEALER',
   explicitCouponCode?: string,
+  strictCoupon = false,
 ) {
   const cart = await CartModel.findOne({ ownerId });
   const rawItems = cart?.items || [];
@@ -51,6 +158,7 @@ export async function computeCartBreakdown(
       taxAmount = roundMoney(taxAmount + breakdown.lineTax);
       return {
         productId: String(prod._id),
+        categoryId: prod.categoryId ? String(prod.categoryId) : undefined,
         sku: prod.sku,
         name: prod.name,
         imageUrl: prod.images?.[0],
@@ -71,28 +179,23 @@ export async function computeCartBreakdown(
   const couponCode = explicitCouponCode || cart?.couponCode;
   let discountAmount = 0;
   let appliedCoupon: string | undefined;
+  let couponMessage: string | undefined;
 
   if (couponCode && subtotal > 0) {
-    const now = new Date();
-    const promo = await PromotionModel.findOne({
-      code: couponCode.toUpperCase(),
-      isActive: true,
-      validFrom: { $lte: now },
-      validTo: { $gte: now },
-    }).lean();
-
-    if (promo && subtotal >= promo.minOrderAmount) {
-      if (!promo.usageLimit || promo.usedCount < promo.usageLimit) {
-        discountAmount =
-          promo.discountType === 'PERCENT'
-            ? roundMoney((subtotal * promo.discountValue) / 100)
-            : promo.discountValue;
-        if (promo.maxDiscountAmount) {
-          discountAmount = Math.min(discountAmount, promo.maxDiscountAmount);
-        }
-        discountAmount = Math.min(discountAmount, subtotal);
-        appliedCoupon = promo.code;
-      }
+    const evalResult = await evaluateCouponForCart({
+      ownerId,
+      couponCode,
+      items: computedItems,
+      subtotal,
+    });
+    if (evalResult.valid) {
+      discountAmount = evalResult.discountAmount;
+      appliedCoupon = evalResult.code;
+      couponMessage = evalResult.message;
+    } else if (strictCoupon) {
+      throw new AppError(evalResult.message, 400, 'COUPON_INVALID');
+    } else {
+      couponMessage = evalResult.message;
     }
   }
 
@@ -106,6 +209,7 @@ export async function computeCartBreakdown(
     cartId: cart ? String(cart._id) : '',
     items: computedItems,
     couponCode: appliedCoupon,
+    couponMessage,
     discountAmount,
     subtotal,
     taxAmount,
@@ -153,6 +257,7 @@ export const commerceService = {
       params.customerId,
       params.customerType,
       params.couponCode,
+      Boolean(params.couponCode),
     );
 
     if (breakdown.items.length === 0) {
@@ -257,6 +362,26 @@ export const commerceService = {
         })),
         { session: session || undefined },
       );
+
+      // Record promotion usage if a coupon was applied
+      if (breakdown.couponCode) {
+        const promoDoc = await PromotionModel.findOneAndUpdate(
+          {
+            code: breakdown.couponCode,
+            isActive: true,
+            isDeleted: { $ne: true },
+            $or: [{ usageLimit: null }, { usageLimit: { $exists: false } }, { $expr: { $lt: ['$usedCount', '$usageLimit'] } }],
+          },
+          {
+            $inc: { usedCount: 1 },
+            $push: { redeemedByCustomerIds: params.customerId },
+          },
+          { new: true, session: session || undefined },
+        );
+        if (!promoDoc) {
+          throw new AppError('Coupon is no longer available or usage limit reached', 400, 'COUPON_INVALID');
+        }
+      }
 
       // Clear customer cart after order reservation
       await CartModel.updateOne(

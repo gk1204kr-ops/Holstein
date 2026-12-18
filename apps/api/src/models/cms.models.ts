@@ -9,6 +9,7 @@ export interface IWebsiteContent extends Document {
   ctaLabel?: string;
   ctaHref?: string;
   imageUrl?: string;
+  images?: string[];
   items?: Array<Record<string, unknown>>;
   metadata?: Record<string, unknown>;
   isPublished: boolean;
@@ -24,6 +25,7 @@ const websiteContentSchema = new Schema<IWebsiteContent>(
     ctaLabel: { type: String },
     ctaHref: { type: String },
     imageUrl: { type: String },
+    images: [{ type: String }],
     items: [{ type: Schema.Types.Mixed }],
     metadata: { type: Schema.Types.Mixed },
     isPublished: { type: Boolean, default: true },
@@ -35,7 +37,9 @@ const websiteContentSchema = new Schema<IWebsiteContent>(
 export interface IBanner extends Document {
   title: string;
   subtitle?: string;
+  description?: string;
   imageUrl: string;
+  mobileImageUrl?: string;
   ctaText?: string;
   ctaLink?: string;
   placement: 'HERO' | 'PROMO' | 'MOBILE_HOME';
@@ -47,7 +51,9 @@ const bannerSchema = new Schema<IBanner>(
   {
     title: { type: String, required: true },
     subtitle: { type: String },
+    description: { type: String },
     imageUrl: { type: String, required: true },
+    mobileImageUrl: { type: String },
     ctaText: { type: String },
     ctaLink: { type: String },
     placement: { type: String, enum: ['HERO', 'PROMO', 'MOBILE_HOME'], default: 'HERO' },

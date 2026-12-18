@@ -2,7 +2,7 @@ import type { PaginationMeta } from '@holstein/shared-types';
 
 export function parsePagination(query: Record<string, unknown>) {
   const page = Math.max(1, Number(query.page) || 1);
-  const limit = Math.min(100, Math.max(1, Number(query.limit) || 20));
+  const limit = Math.min(1000, Math.max(1, Number(query.limit) || 20));
   const skip = (page - 1) * limit;
   const sortBy = typeof query.sortBy === 'string' && query.sortBy ? query.sortBy : 'createdAt';
   const sortOrder = query.sortOrder === 'asc' ? 1 : -1;

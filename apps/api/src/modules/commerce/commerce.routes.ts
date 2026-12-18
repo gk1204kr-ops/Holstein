@@ -109,17 +109,35 @@ commerceRouter.post(
   async (req, res, next) => {
     try {
       const ownerType = req.auth!.userType === 'DEALER' ? 'DEALER' : 'CUSTOMER';
+      const breakdown = await computeCartBreakdown(req.auth!.userId, ownerType, req.body.code, true);
       await CartModel.updateOne(
         { ownerId: req.auth!.userId },
-        { $set: { couponCode: req.body.code } },
+        { $set: { couponCode: breakdown.couponCode } },
       );
-      const breakdown = await computeCartBreakdown(req.auth!.userId, ownerType, req.body.code);
-      return sendSuccess(res, { _id: breakdown.cartId, ...breakdown }, 'Coupon evaluated');
+      return sendSuccess(
+        res,
+        { _id: breakdown.cartId, ...breakdown },
+        breakdown.couponMessage || 'Coupon applied',
+      );
     } catch (err) {
       return next(err);
     }
   },
 );
+
+commerceRouter.delete('/cart/coupon', authenticate, requireCommerceActor, async (req, res, next) => {
+  try {
+    const ownerType = req.auth!.userType === 'DEALER' ? 'DEALER' : 'CUSTOMER';
+    await CartModel.updateOne(
+      { ownerId: req.auth!.userId },
+      { $unset: { couponCode: 1 } },
+    );
+    const breakdown = await computeCartBreakdown(req.auth!.userId, ownerType);
+    return sendSuccess(res, { _id: breakdown.cartId, ...breakdown }, 'Coupon removed');
+  } catch (err) {
+    return next(err);
+  }
+});
 
 commerceRouter.delete('/cart', authenticate, requireCommerceActor, async (req, res, next) => {
   try {
@@ -349,6 +367,17 @@ commerceRouter.get(
       const filter: Record<string, unknown> = { isDeleted: false };
       if (req.query.orderStatus) filter.orderStatus = req.query.orderStatus;
       if (req.query.paymentStatus) filter.paymentStatus = req.query.paymentStatus;
+      if (req.query.orderSource) filter.orderSource = req.query.orderSource;
+      if (req.query.startDate || req.query.endDate) {
+        const dateFilter: Record<string, Date> = {};
+        if (req.query.startDate) dateFilter.$gte = new Date(String(req.query.startDate));
+        if (req.query.endDate) {
+          const end = new Date(String(req.query.endDate));
+          end.setHours(23, 59, 59, 999);
+          dateFilter.$lte = end;
+        }
+        filter.createdAt = dateFilter;
+      }
       if (req.query.search) {
         const rx = new RegExp(String(req.query.search).trim(), 'i');
         filter.$or = [{ orderNumber: rx }, { customerName: rx }, { customerEmail: rx }];

@@ -8,6 +8,7 @@ import {
   LEAD_STAGES,
   MILK_SHIFTS,
   ORDER_STATUSES,
+  POPUP_FREQUENCIES,
   ROLES,
   STOCK_MOVEMENT_TYPES,
   UNITS,
@@ -31,15 +32,27 @@ export const strongPasswordSchema = z
   .string()
   .min(8, 'Password must be at least 8 characters')
   .max(128)
-  .regex(/[A-Z]/, 'Password must include at least one uppercase letter')
-  .regex(/[a-z]/, 'Password must include at least one lowercase letter')
-  .regex(/\d/, 'Password must include at least one number');
+  .regex(/[A-Za-z]/, 'Password must include letters')
+  .regex(/\d/, 'Password must include at least one number')
+  .regex(/[^A-Za-z0-9]/, 'Password must include at least one special character');
+
+export const usernameSchema = z
+  .string()
+  .trim()
+  .min(6, 'Username must be at least 6 characters')
+  .max(40, 'Username must be under 40 characters')
+  .regex(/^[a-zA-Z0-9._-]+$/, 'Username can contain letters, numbers, dots, hyphens, and underscores');
 
 export const customerRegisterSchema = z.object({
   name: z.string().trim().min(2, 'Name must be at least 2 characters').max(120),
-  email: z.string().trim().email('Valid email required').toLowerCase(),
+  username: usernameSchema.optional(),
+  email: z.string().trim().email('Valid email address required').toLowerCase(),
   phone: z.string().trim().regex(/^[6-9]\d{9}$/, 'Valid 10-digit Indian mobile number required'),
   password: strongPasswordSchema,
+});
+
+export const websiteCustomerRegisterSchema = customerRegisterSchema.extend({
+  username: usernameSchema,
 });
 
 export const loginSchema = z.object({
@@ -297,11 +310,12 @@ export const createUserSchema = z.object({
 export const cmsSectionUpdateSchema = z.object({
   sectionKey: z.enum(CMS_SECTION_KEYS),
   title: z.string().trim().min(1).max(200),
-  subtitle: z.string().trim().max(400).optional(),
-  body: z.string().trim().max(8000).optional(),
+  subtitle: z.string().trim().max(500).optional(),
+  body: z.string().trim().max(30000).optional(),
   ctaLabel: z.string().trim().max(80).optional(),
   ctaHref: z.string().trim().max(240).optional(),
   imageUrl: z.string().url().optional().or(z.literal('')),
+  images: z.array(z.string().url()).optional(),
   items: z.array(z.record(z.unknown())).optional(),
   metadata: z.record(z.unknown()).optional(),
   isPublished: z.boolean().default(true),
@@ -310,11 +324,41 @@ export const cmsSectionUpdateSchema = z.object({
 export const bannerSchema = z.object({
   title: z.string().trim().min(2).max(160),
   subtitle: z.string().trim().max(300).optional(),
+  description: z.string().trim().max(1000).optional(),
   imageUrl: z.string().url(),
+  mobileImageUrl: z.string().url().optional().or(z.literal('')),
   ctaText: z.string().trim().max(60).optional(),
   ctaLink: z.string().trim().max(240).optional(),
   placement: z.enum(['HERO', 'PROMO', 'MOBILE_HOME']).default('HERO'),
   sortOrder: z.coerce.number().int().default(0),
+  isActive: z.boolean().default(true),
+});
+
+export const promotionSchema = z.object({
+  code: z.string().trim().min(2, 'Coupon code must be at least 2 characters').max(40).toUpperCase(),
+  title: z.string().trim().min(2, 'Offer title is required').max(160),
+  description: z.string().trim().max(1000).optional(),
+  discountType: z.enum(['PERCENT', 'FLAT']),
+  discountValue: z.coerce.number().positive('Discount value must be greater than 0'),
+  minOrderAmount: z.coerce.number().nonnegative().default(0),
+  maxDiscountAmount: z.coerce.number().nonnegative().optional().nullable(),
+  validFrom: z.coerce.date(),
+  validTo: z.coerce.date(),
+  usageLimit: z.coerce.number().int().positive().optional().nullable(),
+  singleUsePerCustomer: z.boolean().default(false),
+  perCustomerLimit: z.coerce.number().int().positive().optional().nullable(),
+  applicableProductIds: z.array(objectIdSchema).default([]),
+  applicableCategoryIds: z.array(objectIdSchema).default([]),
+  isPopup: z.boolean().default(false),
+  popupTitle: z.string().trim().max(200).optional(),
+  popupSubtitle: z.string().trim().max(240).optional(),
+  popupDescription: z.string().trim().max(2000).optional(),
+  popupImageUrl: z.string().url().optional().or(z.literal('')),
+  popupCtaText: z.string().trim().max(60).optional(),
+  popupCtaLink: z.string().trim().max(240).optional(),
+  popupFrequency: z.enum(POPUP_FREQUENCIES).default('ONCE_PER_SESSION'),
+  showAfterLogin: z.boolean().default(true),
+  priority: z.coerce.number().int().default(0),
   isActive: z.boolean().default(true),
 });
 
