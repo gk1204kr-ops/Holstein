@@ -3,12 +3,14 @@
 import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ColumnDef } from '@tanstack/react-table';
-import { Download, Edit2, FolderPlus, PackagePlus, Plus, Trash2, Upload, X } from 'lucide-react';
+import { Download, Edit2, FolderPlus, PackagePlus, Plus, Trash2, X } from 'lucide-react';
 import type { CategoryDTO, ProductDTO, StockMovementDTO } from '@holstein/shared-types';
 import { STOCK_MOVEMENT_TYPES, UNITS } from '@holstein/constants';
 import { formatCurrency, formatDate } from '@holstein/shared-utils';
 import { adminApiClient } from '@/lib/api';
 import { DataTable } from '@/components/DataTable';
+import { ImageUploadField } from '@/components/ImageUploadField';
+import { RichTextEditor } from '@/components/RichTextEditor';
 import { downloadCsvExport } from '@/lib/exportCsv';
 
 interface ProductFormState {
@@ -647,53 +649,26 @@ export default function AdminProductsPage() {
                   />
                 </div>
                 <div className="sm:col-span-2 lg:col-span-3">
-                  <label className="mb-1 block font-semibold text-gray-600">
-                    Product Image (Paste URL or Upload File)
-                  </label>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <input
-                      placeholder="https://..."
-                      value={form.imageUrl}
-                      onChange={(e) => setForm({ ...form, imageUrl: e.target.value })}
-                      className="min-w-[220px] flex-1 rounded-xl border px-3 py-2"
-                    />
-                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#A57C36] bg-[#FAF8F3] px-3.5 py-2 font-semibold text-[#A57C36] hover:bg-[#FDF3DB]">
-                      <Upload className="h-3.5 w-3.5" />
-                      {uploadingImage ? 'Uploading...' : 'Upload Image'}
-                      <input
-                        type="file"
-                        accept="image/*"
-                        className="hidden"
-                        disabled={uploadingImage}
-                        onChange={(e) => {
-                          const file = e.target.files?.[0];
-                          if (file) handleProductImageUpload(file);
-                          e.target.value = '';
-                        }}
-                      />
-                    </label>
-                    {form.imageUrl && (
-                      <img
-                        src={form.imageUrl}
-                        alt="Preview"
-                        className="h-10 w-10 rounded-lg border border-[#E6DEC8] object-contain p-0.5"
-                      />
-                    )}
-                  </div>
-                </div>
-                <div className="sm:col-span-2">
-                  <label className="mb-1 block font-semibold text-gray-600">
-                    Description <span className="font-normal text-gray-400">(min 10 characters)</span>
-                  </label>
-                  <textarea
-                    rows={2}
-                    placeholder="Product description (min 10 chars)"
-                    value={form.description}
-                    onChange={(e) => setForm({ ...form, description: e.target.value })}
-                    className="w-full rounded-xl border px-3 py-2"
+                  <ImageUploadField
+                    label="Product Card Image"
+                    value={form.imageUrl}
+                    onChange={(url) => setForm({ ...form, imageUrl: url })}
+                    guideKey="PRODUCT_CARD"
+                    folder="holstein-products"
                   />
                 </div>
-                <div className="flex flex-col justify-between gap-3">
+                <div className="sm:col-span-2 lg:col-span-3">
+                  <label className="mb-1.5 block font-semibold text-gray-600 dark:text-slate-300">
+                    Formatted Product Description <span className="font-normal text-gray-400">(min 10 characters)</span>
+                  </label>
+                  <RichTextEditor
+                    value={form.description}
+                    onChange={(html) => setForm({ ...form, description: html })}
+                    placeholder="Detailed product features, nutrition highlights, and feeding benefits..."
+                    minHeight="140px"
+                  />
+                </div>
+                <div className="flex flex-col justify-between gap-3 sm:col-span-2 lg:col-span-3">
                   <div className="flex flex-wrap items-center gap-4 pt-1">
                     <label className="inline-flex cursor-pointer items-center gap-2 font-semibold text-gray-700">
                       <input

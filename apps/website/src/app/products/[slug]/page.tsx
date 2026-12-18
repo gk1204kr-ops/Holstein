@@ -18,6 +18,7 @@ import { formatCurrency } from '@holstein/shared-utils';
 import { webApiClient } from '@/lib/api';
 import { useAuthStore } from '@/store/authStore';
 import { ProductCard } from '@/components/ProductCard';
+import { RichHtmlContent } from '@/components/RichHtmlContent';
 
 export default function ProductDetailPage() {
   const { slug } = useParams<{ slug: string }>();
@@ -413,7 +414,7 @@ export default function ProductDetailPage() {
                 </button>
                 {isOpen && (
                   <div className="border-t border-gray-100 px-6 py-4 text-sm leading-relaxed text-gray-600">
-                    <p>{acc.body}</p>
+                    <RichHtmlContent content={acc.body} />
                     {acc.extra}
                   </div>
                 )}

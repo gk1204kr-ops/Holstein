@@ -1025,23 +1025,85 @@ export async function runSeed() {
     await WebsiteContentModel.findOneAndUpdate({ sectionKey: sec.sectionKey }, { ...sec, isPublished: true }, { upsert: true });
   }
 
-  if ((await BannerModel.countDocuments()) === 0) {
-    await BannerModel.create({
-      title: 'Xtra Milk 8000 — Built for High-Yield Dairy Herds',
-      subtitle: 'Order online with verified GST invoicing and pan-region dealer fulfillment.',
-      imageUrl: 'https://images.unsplash.com/photo-1500595046743-cd271d694d30?auto=format&fit=crop&w=1400&q=80',
-      ctaText: 'Shop Xtra Milk Range',
-      ctaLink: '/products',
-      placement: 'HERO',
+  const heroDefaults = [
+    {
+      title: 'Feed The Future — Precision Dairy Nutrition',
+      subtitle: 'MMC GROUP SISTER CONCERN • EST. 2001',
+      description:
+        'Scientifically balanced cattle & buffalo feeds engineered for peak milk yield, herd fertility, and metabolic health.',
+      imageUrl: 'https://hihello-iota.vercel.app/hb1.png',
+      imageFit: 'COVER' as const,
+      imagePosition: 'center' as const,
+      ctaText: 'Explore Holstein India',
+      ctaLink: '/about',
+      placement: 'HERO' as const,
       sortOrder: 1,
       isActive: true,
-    });
+    },
+    {
+      title: 'Xtra Milk 8000 — Built for High-Yield Dairy Herds',
+      subtitle: 'HIGH LACTATION PERFORMANCE FORMULA',
+      description:
+        'Enriched with bypass protein, live yeast probiotics, and chelated trace minerals. Order online with GST invoicing.',
+      imageUrl: 'https://images.unsplash.com/photo-1500595046743-cd271d694d30?auto=format&fit=crop&w=1920&q=80',
+      imageFit: 'COVER' as const,
+      imagePosition: 'center' as const,
+      ctaText: 'Shop Xtra Milk Range',
+      ctaLink: '/products',
+      placement: 'HERO' as const,
+      sortOrder: 2,
+      isActive: true,
+    },
+    {
+      title: 'Stage-Specific Cattle Ration & Calf Growth Care',
+      subtitle: 'NUTRITIOUS FEED • HEALTHY CATTLE',
+      description:
+        'Dedicated nutritional programs covering calves, transition dry cows, high-yielding HF cows, and Murrah buffaloes.',
+      imageUrl: 'https://hihello-iota.vercel.app/ab3.png',
+      imageFit: 'COVER' as const,
+      imagePosition: 'center' as const,
+      ctaText: 'View Feed Programs',
+      ctaLink: '/nutritious-feed',
+      placement: 'HERO' as const,
+      sortOrder: 3,
+      isActive: true,
+    },
+    {
+      title: 'Partner With Holstein Across North India',
+      subtitle: 'DEALERSHIP & INSTITUTIONAL SUPPLY',
+      description:
+        'Join 200+ progressive dairy farms and authorized dealers receiving reliable mill-fresh cattle feed logistics.',
+      imageUrl: 'https://hihello-iota.vercel.app/ab1.png',
+      imageFit: 'COVER' as const,
+      imagePosition: 'center' as const,
+      ctaText: 'Apply for Dealership',
+      ctaLink: '/dealer-enquiry',
+      placement: 'HERO' as const,
+      sortOrder: 4,
+      isActive: true,
+    },
+  ];
+
+  const existingHeroBanners = await BannerModel.find({ placement: 'HERO' }).sort({ sortOrder: 1 });
+  if (existingHeroBanners.length < 4) {
+    for (const def of heroDefaults) {
+      const existsAtOrder = existingHeroBanners.some((b) => b.sortOrder === def.sortOrder);
+      if (!existsAtOrder) {
+        await BannerModel.create(def);
+      }
+    }
   }
+
+  // Remove deprecated Haryana Dairy Farmers entry cleanly
+  await TestimonialModel.deleteMany({
+    $or: [{ videoUrl: /Lkdp34kR5_U/i }, { authorRole: 'Haryana Dairy Farmers' }],
+  });
 
   const videoTestimonials = [
     {
       authorName: 'Best Cattle Feed Company in Punjab India | Know About Holstein Feeds',
       authorRole: 'Holstein Nutrition Overview',
+      sortOrder: 1,
       rating: 5,
       videoUrl: 'https://youtu.be/ay6Cvy_Xj1k?si=cty3ALnjqhnMJ4MZ',
       quote: 'Overview of Holstein Feeds manufacturing quality, balanced nutrition, and dairy solutions.',
@@ -1051,6 +1113,7 @@ export async function runSeed() {
     {
       authorName: 'Holstein Feeds का असली अनुभव, सुनिए Dr. Amrit Chaudhary से!',
       authorRole: 'Dr. Amrit Chaudhary • Dairy Veterinary Expert',
+      sortOrder: 2,
       rating: 5,
       videoUrl: 'https://youtu.be/A3cpf_lbleQ?si=xuwU1UjHQWCzcONb',
       quote: 'Real field experience with Holstein Feeds shared by Dr. Amrit Chaudhary.',
@@ -1060,6 +1123,7 @@ export async function runSeed() {
     {
       authorName: 'Success Story of Dairy Farmer Mr. Simranjeet Singh | Ambala | Holstein Feed',
       authorRole: 'Mr. Simranjeet Singh • Ambala Dairy Farmer',
+      sortOrder: 3,
       rating: 5,
       videoUrl: 'https://youtu.be/do1-tNMZU3A?si=iJ08lkCZ-778KFiR',
       quote: 'Dairy farm productivity and herd health results in Ambala with Holstein Feed.',
@@ -1069,6 +1133,7 @@ export async function runSeed() {
     {
       authorName: 'जब किसान बोले, तभी भरोसा बनता है! Holstein Feeds',
       authorRole: 'Farmer Testimonial • North India',
+      sortOrder: 4,
       rating: 5,
       videoUrl: 'https://youtu.be/iBFXDF1F-4A?si=wBKaV7udKgb6B5aj',
       quote: 'Farmers sharing real trust and milk output improvements with Holstein Feeds.',
@@ -1076,17 +1141,9 @@ export async function runSeed() {
       isActive: true,
     },
     {
-      authorName: 'हरियाणा के किसान बता रहे हैं असली सच्चाई! - Holstein Feeds',
-      authorRole: 'Haryana Dairy Farmers',
-      rating: 5,
-      videoUrl: 'https://youtu.be/Lkdp34kR5_U?si=yMtukG_SSrN19ltV',
-      quote: 'Dairy producers across Haryana sharing their results on milk yield and animal health.',
-      isFeatured: true,
-      isActive: true,
-    },
-    {
       authorName: 'दूध बढ़ाने का असली समाधान है – Holstein Feeds',
       authorRole: 'Holstein Customer Story',
+      sortOrder: 5,
       rating: 5,
       videoUrl: 'https://youtu.be/TNKHpp6EY8U?si=d-a6Mzra7irXnzTa',
       quote: 'How balanced cattle nutrition drives higher milk yield and sustained lactation.',

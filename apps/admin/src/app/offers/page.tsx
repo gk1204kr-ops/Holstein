@@ -3,12 +3,13 @@
 import React, { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ColumnDef } from '@tanstack/react-table';
-import { Edit2, Eye, EyeOff, Plus, Sparkles, Tag, Trash2, Upload, X } from 'lucide-react';
-import { POPUP_FREQUENCIES } from '@holstein/constants';
+import { Edit2, Eye, EyeOff, Plus, Sparkles, Tag, Trash2, X } from 'lucide-react';
+import { ImageDisplayMode, ImageFocalPosition, POPUP_FREQUENCIES } from '@holstein/constants';
 import type { PromotionDTO } from '@holstein/shared-types';
 import { formatCurrency, formatDate } from '@holstein/shared-utils';
 import { adminApiClient } from '@/lib/api';
 import { DataTable } from '@/components/DataTable';
+import { ImageUploadField } from '@/components/ImageUploadField';
 
 interface OfferFormState {
   code: string;
@@ -30,6 +31,8 @@ interface OfferFormState {
   popupSubtitle: string;
   popupDescription: string;
   popupImageUrl: string;
+  popupImageFit: ImageDisplayMode;
+  popupImagePosition: ImageFocalPosition;
   popupCtaText: string;
   popupCtaLink: string;
   popupFrequency: string;
@@ -58,6 +61,8 @@ const createEmptyOffer = (): OfferFormState => ({
   popupSubtitle: 'LIMITED TIME OFFER',
   popupDescription: '',
   popupImageUrl: '',
+  popupImageFit: 'CONTAIN',
+  popupImagePosition: 'center',
   popupCtaText: 'Shop Now & Apply Code',
   popupCtaLink: '/products',
   popupFrequency: 'ONCE_PER_SESSION',
@@ -131,6 +136,8 @@ export default function AdminOffersPage() {
       popupSubtitle: offer.popupSubtitle || '',
       popupDescription: offer.popupDescription || offer.description || '',
       popupImageUrl: offer.popupImageUrl || '',
+      popupImageFit: offer.popupImageFit || 'CONTAIN',
+      popupImagePosition: offer.popupImagePosition || 'center',
       popupCtaText: offer.popupCtaText || 'Shop & Redeem Offer',
       popupCtaLink: offer.popupCtaLink || '/products',
       popupFrequency: offer.popupFrequency || 'ONCE_PER_SESSION',
@@ -164,6 +171,8 @@ export default function AdminOffersPage() {
         popupSubtitle: form.popupSubtitle.trim() || undefined,
         popupDescription: form.popupDescription.trim() || form.description.trim() || undefined,
         popupImageUrl: form.popupImageUrl.trim() || '',
+        popupImageFit: form.popupImageFit,
+        popupImagePosition: form.popupImagePosition,
         popupCtaText: form.popupCtaText.trim() || 'Shop Now',
         popupCtaLink: form.popupCtaLink.trim() || '/products',
         popupFrequency: form.popupFrequency,
@@ -597,40 +606,17 @@ export default function AdminOffersPage() {
                   </select>
                 </div>
                 <div className="sm:col-span-2 lg:col-span-3">
-                  <label className="mb-1 block font-semibold">Popup Image (Upload or URL)</label>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <input
-                      value={form.popupImageUrl}
-                      onChange={(e) => setForm((p) => ({ ...p, popupImageUrl: e.target.value }))}
-                      placeholder="https://..."
-                      className="min-w-[200px] flex-1 rounded-xl border px-3 py-2"
-                    />
-                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#A57C36] px-3.5 py-2 font-bold text-white">
-                      <Upload className="h-3.5 w-3.5" />
-                      {uploadingImage ? 'Uploading...' : 'Upload Popup Image'}
-                      <input
-                        type="file"
-                        accept="image/*"
-                        className="hidden"
-                        disabled={uploadingImage}
-                        onChange={async (e) => {
-                          const file = e.target.files?.[0];
-                          if (!file) return;
-                          setUploadingImage(true);
-                          try {
-                            const res = await adminApiClient.cms.uploadImage(file, 'holstein-popups');
-                            setForm((p) => ({ ...p, popupImageUrl: res.data.secure_url }));
-                          } finally {
-                            setUploadingImage(false);
-                            e.target.value = '';
-                          }
-                        }}
-                      />
-                    </label>
-                    {form.popupImageUrl && (
-                      <img src={form.popupImageUrl} alt="Popup" className="h-10 w-16 rounded-lg border object-cover" />
-                    )}
-                  </div>
+                  <ImageUploadField
+                    label="Promotional Popup Banner"
+                    value={form.popupImageUrl}
+                    onChange={(url) => setForm((p) => ({ ...p, popupImageUrl: url }))}
+                    guideKey="POPUP_BANNER"
+                    folder="holstein-popups"
+                    imageFit={form.popupImageFit}
+                    onImageFitChange={(fit) => setForm((p) => ({ ...p, popupImageFit: fit }))}
+                    imagePosition={form.popupImagePosition}
+                    onImagePositionChange={(pos) => setForm((p) => ({ ...p, popupImagePosition: pos }))}
+                  />
                 </div>
                 <div className="sm:col-span-2 lg:col-span-3">
                   <label className="mb-1 block font-semibold">Popup Description</label>

@@ -10,6 +10,7 @@ import {
   Eye,
   EyeOff,
   Image as ImageIcon,
+  Info,
   Layers,
   Plus,
   Sparkles,
@@ -18,9 +19,15 @@ import {
   Video,
   X,
 } from 'lucide-react';
-import { CMS_SECTION_KEYS } from '@holstein/constants';
+import {
+  CMS_IMAGE_GUIDES,
+  CMS_SECTION_KEYS,
+  ImageDisplayMode,
+  ImageFocalPosition,
+} from '@holstein/constants';
 import type { BannerDTO, CmsSectionDTO, TestimonialDTO } from '@holstein/shared-types';
 import { adminApiClient } from '@/lib/api';
+import { ImageUploadField } from '@/components/ImageUploadField';
 import { RichTextEditor } from '@/components/RichTextEditor';
 
 interface SectionItemDraft {
@@ -35,7 +42,7 @@ interface SectionItemDraft {
 }
 
 const SECTION_DESCRIPTIONS: Record<string, string> = {
-  HERO_BANNER: 'Main homepage hero headline, primary banner, CTA buttons, and hero quick cards.',
+  HERO_BANNER: 'Main homepage hero fallback content, quick-action cards, and hero metadata.',
   WHY_CHOOSE_HOLSTEIN: '3-pillar Dairy Care grid (Animal Health, Breeding Excellence, Dairy Intelligence).',
   ABOUT_HOLSTEIN: 'About Holstein company narrative, images, and dedicated /about subpage banner.',
   ANIMAL_HEALTH: 'Animal Health pillar details and nutrition highlights.',
@@ -43,7 +50,7 @@ const SECTION_DESCRIPTIONS: Record<string, string> = {
   DAIRY_INTELLIGENCE: 'Dairy Intelligence & technology analytics section.',
   NUTRITIOUS_FEED: 'Homepage Nutritious Feed – Healthy Cattle carousel cards & dedicated /nutritious-feed page content.',
   PRODUCT_GALLERY: 'Product showcase gallery images and messaging.',
-  HOLSTEIN_DIFFERENCE: 'Holstein Standard visual banner & breed characteristic highlights.',
+  HOLSTEIN_DIFFERENCE: 'Holstein Standard visual banner & balanced interactive characteristic cards.',
   FEATURED_PRODUCTS: 'Heading, subheading, and promotional framing for Featured Products.',
   PRODUCT_BENEFITS: '4-column Product Benefits cards (milk yield, rumen stability, fertility, etc.).',
   PARTNER_FARMS: 'Partner dairy farms spotlight cards and farm partnership highlights.',
@@ -57,16 +64,36 @@ const SECTION_DESCRIPTIONS: Record<string, string> = {
   POLICIES: 'Privacy policy, shipping, return, and terms content.',
 };
 
+function getGuideKeyForSection(sectionKey: string): string {
+  switch (sectionKey) {
+    case 'HERO_BANNER':
+      return 'HERO_BANNER';
+    case 'HOLSTEIN_DIFFERENCE':
+      return 'HOLSTEIN_DIFFERENCE';
+    case 'PRODUCT_GALLERY':
+      return 'PRODUCT_GALLERY';
+    case 'NUTRITIOUS_FEED':
+      return 'NUTRITIOUS_FEED';
+    case 'PARTNER_FARMS':
+    case 'REGISTERED_ANIMALS':
+      return 'PARTNER_FARM';
+    default:
+      return 'SECTION_WIDE_BANNER';
+  }
+}
+
 const EMPTY_BANNER = {
   title: '',
   subtitle: '',
   description: '',
   imageUrl: '',
   mobileImageUrl: '',
+  imageFit: 'COVER' as ImageDisplayMode,
+  imagePosition: 'center' as ImageFocalPosition,
   ctaText: 'Shop Products',
   ctaLink: '/products',
   placement: 'HERO' as 'HERO' | 'PROMO' | 'MOBILE_HOME',
-  sortOrder: 0,
+  sortOrder: 1,
   isActive: true,
 };
 
@@ -78,6 +105,7 @@ const EMPTY_TESTIMONIAL = {
   quote: '',
   videoUrl: '',
   avatarUrl: '',
+  sortOrder: 1,
   isFeatured: true,
   isActive: true,
 };
@@ -95,6 +123,8 @@ export default function AdminCmsPage() {
     ctaLabel: '',
     ctaHref: '',
     imageUrl: '',
+    imageFit: 'COVER' as ImageDisplayMode,
+    imagePosition: 'center' as ImageFocalPosition,
     images: [] as string[],
     items: [] as SectionItemDraft[],
     heroBannerUrl: '',
@@ -107,12 +137,10 @@ export default function AdminCmsPage() {
   const [uploadingTarget, setUploadingTarget] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
-  // Banner CRUD state
   const [editingBannerId, setEditingBannerId] = useState<string | null>(null);
   const [bannerForm, setBannerForm] = useState(EMPTY_BANNER);
   const [deleteBannerTarget, setDeleteBannerTarget] = useState<BannerDTO | null>(null);
 
-  // Testimonial CRUD state
   const [editingTestimonialId, setEditingTestimonialId] = useState<string | null>(null);
   const [testimonialForm, setTestimonialForm] = useState(EMPTY_TESTIMONIAL);
   const [deleteTestimonialTarget, setDeleteTestimonialTarget] = useState<TestimonialDTO | null>(null);
@@ -171,6 +199,8 @@ export default function AdminCmsPage() {
         ? [existing.imageUrl]
         : [];
 
+    const defaultGuide = CMS_IMAGE_GUIDES[getGuideKeyForSection(key)];
+
     setSectionForm({
       title: existing?.title || key.replace(/_/g, ' '),
       subtitle: existing?.subtitle || '',
@@ -178,6 +208,14 @@ export default function AdminCmsPage() {
       ctaLabel: existing?.ctaLabel || '',
       ctaHref: existing?.ctaHref || '',
       imageUrl: existing?.imageUrl || '',
+      imageFit:
+        meta.imageFit === 'CONTAIN' || meta.imageFit === 'COVER'
+          ? (meta.imageFit as ImageDisplayMode)
+          : defaultGuide.defaultFit,
+      imagePosition:
+        typeof meta.imagePosition === 'string'
+          ? (meta.imagePosition as ImageFocalPosition)
+          : 'center',
       images: existingImages,
       items: effectiveItems,
       heroBannerUrl: typeof meta.heroBannerUrl === 'string' ? meta.heroBannerUrl : '',
@@ -230,6 +268,9 @@ export default function AdminCmsPage() {
         delete existingMeta.heroBannerUrl;
       }
 
+      existingMeta.imageFit = sectionForm.imageFit;
+      existingMeta.imagePosition = sectionForm.imagePosition;
+
       if (selectedKey === 'HERO_BANNER') {
         if (sectionForm.badge.trim()) existingMeta.badge = sectionForm.badge.trim();
         if (sectionForm.secondaryCtaLabel.trim()) existingMeta.secondaryCtaLabel = sectionForm.secondaryCtaLabel.trim();
@@ -250,7 +291,7 @@ export default function AdminCmsPage() {
         imageUrl: primaryImage,
         images: cleanImages,
         items: sectionForm.items,
-        metadata: Object.keys(existingMeta).length > 0 ? existingMeta : undefined,
+        metadata: existingMeta,
         isPublished: sectionForm.isPublished,
       });
     },
@@ -263,7 +304,6 @@ export default function AdminCmsPage() {
     },
   });
 
-  // Banner mutations
   const saveBannerMutation = useMutation({
     mutationFn: () => {
       const payload = {
@@ -306,12 +346,12 @@ export default function AdminCmsPage() {
     },
   });
 
-  // Testimonial mutations
   const saveTestimonialMutation = useMutation({
     mutationFn: () => {
       const payload = {
         ...testimonialForm,
         rating: Number(testimonialForm.rating) || 5,
+        sortOrder: Number(testimonialForm.sortOrder) || 0,
         videoUrl: testimonialForm.videoUrl.trim() || undefined,
         avatarUrl: testimonialForm.avatarUrl.trim() || undefined,
       };
@@ -357,15 +397,18 @@ export default function AdminCmsPage() {
     setSectionForm((prev) => ({ ...prev, items: copy }));
   };
 
+  const sectionGuideKey = getGuideKeyForSection(selectedKey);
+  const heroBanners = banners.filter((b) => b.placement === 'HERO').sort((a, b) => a.sortOrder - b.sortOrder);
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
-            Website CMS, Multi-Banners &amp; Video Testimonials
+            Website CMS, 4-Banner Hero &amp; Video Testimonials
           </h1>
           <p className="text-xs text-gray-600 dark:text-slate-400">
-            Manage rich text copy, multi-image galleries, dynamic homepage cards, hero banners, and video stories live.
+            Manage rich text formatting, image upload specs &amp; display modes, dynamic cards, 4 hero banners, and testimonials live.
           </p>
         </div>
 
@@ -412,11 +455,10 @@ export default function AdminCmsPage() {
       )}
 
       {/* ===================================================================== */}
-      {/* TAB 1: DYNAMIC CMS SECTIONS WITH RICH TEXT, MULTI-IMAGE & CARD ITEMS */}
+      {/* TAB 1: DYNAMIC CMS SECTIONS WITH RICH TEXT, IMAGE SPECS & CARD ITEMS  */}
       {/* ===================================================================== */}
       {activeTab === 'SECTIONS' && (
         <div className="grid gap-6 lg:grid-cols-12">
-          {/* Sidebar with fixed dark-theme hover contrast + mobile dropdown */}
           <div className="lg:col-span-4 xl:col-span-3">
             <div className="rounded-2xl border border-[#E6DEC8] bg-white p-4 shadow-sm dark:border-[#242E38] dark:bg-[#141A20]">
               <div className="mb-3 flex items-center justify-between gap-2">
@@ -436,7 +478,6 @@ export default function AdminCmsPage() {
                 className="mb-3 w-full rounded-xl border border-[#E6DEC8] bg-[#FAF8F3] px-3 py-2 text-xs outline-none focus:border-[#A57C36] dark:border-[#2D3844] dark:bg-[#192028] dark:text-slate-100"
               />
 
-              {/* Mobile Quick Selector */}
               <div className="mb-2 lg:hidden">
                 <select
                   aria-label="Select Website Section"
@@ -452,8 +493,7 @@ export default function AdminCmsPage() {
                 </select>
               </div>
 
-              {/* Desktop Sidebar Navigation List (High contrast in both Light & Dark theme) */}
-              <div className="hidden max-h-[620px] space-y-1 overflow-y-auto pr-1 lg:block">
+              <div className="hidden max-h-[640px] space-y-1 overflow-y-auto pr-1 lg:block">
                 {filteredSectionKeys.map((key) => {
                   const isActive = selectedKey === key;
                   const savedDoc = sections.find((s) => s.sectionKey === key);
@@ -490,7 +530,6 @@ export default function AdminCmsPage() {
             </div>
           </div>
 
-          {/* Section Editor Panel */}
           <div className="space-y-5 rounded-2xl border border-[#E6DEC8] bg-white p-5 text-xs shadow-sm dark:border-[#242E38] dark:bg-[#141A20] lg:col-span-8 xl:col-span-9">
             <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#EFE9D8] pb-4 dark:border-[#242E38]">
               <div>
@@ -562,47 +601,61 @@ export default function AdminCmsPage() {
             </div>
 
             {selectedKey === 'HERO_BANNER' && (
-              <div className="grid gap-4 rounded-xl border border-[#E6DEC8] bg-[#FAF8F3]/60 p-4 dark:border-[#242E38] dark:bg-[#192028]/60 sm:grid-cols-3">
-                <div>
-                  <label className="mb-1 block font-semibold text-gray-700 dark:text-slate-300">
-                    Hero Eyebrow Badge
-                  </label>
-                  <input
-                    value={sectionForm.badge}
-                    onChange={(e) => setSectionForm((p) => ({ ...p, badge: e.target.value }))}
-                    placeholder="MMC GROUP • EST. 2001"
-                    className="w-full rounded-xl border border-[#E6DEC8] px-3 py-2"
-                  />
+              <div className="space-y-3 rounded-xl border border-[#E6DEC8] bg-[#FAF8F3]/60 p-4 dark:border-[#242E38] dark:bg-[#192028]/60">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-bold text-gray-800 dark:text-slate-100">
+                    4-Slide Hero Carousel Management
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('BANNERS')}
+                    className="rounded-lg bg-[#A57C36] px-3 py-1.5 text-[11px] font-bold text-white"
+                  >
+                    Manage All 4 Hero Banners →
+                  </button>
                 </div>
-                <div>
-                  <label className="mb-1 block font-semibold text-gray-700 dark:text-slate-300">
-                    Secondary CTA Label
-                  </label>
-                  <input
-                    value={sectionForm.secondaryCtaLabel}
-                    onChange={(e) => setSectionForm((p) => ({ ...p, secondaryCtaLabel: e.target.value }))}
-                    placeholder="Shop Products →"
-                    className="w-full rounded-xl border border-[#E6DEC8] px-3 py-2"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block font-semibold text-gray-700 dark:text-slate-300">
-                    Secondary CTA Link
-                  </label>
-                  <input
-                    value={sectionForm.secondaryCtaHref}
-                    onChange={(e) => setSectionForm((p) => ({ ...p, secondaryCtaHref: e.target.value }))}
-                    placeholder="/products"
-                    className="w-full rounded-xl border border-[#E6DEC8] px-3 py-2"
-                  />
+                <div className="grid gap-4 sm:grid-cols-3">
+                  <div>
+                    <label className="mb-1 block font-semibold text-gray-700 dark:text-slate-300">
+                      Hero Eyebrow Badge
+                    </label>
+                    <input
+                      value={sectionForm.badge}
+                      onChange={(e) => setSectionForm((p) => ({ ...p, badge: e.target.value }))}
+                      placeholder="MMC GROUP • EST. 2001"
+                      className="w-full rounded-xl border border-[#E6DEC8] px-3 py-2"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block font-semibold text-gray-700 dark:text-slate-300">
+                      Secondary CTA Label
+                    </label>
+                    <input
+                      value={sectionForm.secondaryCtaLabel}
+                      onChange={(e) => setSectionForm((p) => ({ ...p, secondaryCtaLabel: e.target.value }))}
+                      placeholder="Shop Products →"
+                      className="w-full rounded-xl border border-[#E6DEC8] px-3 py-2"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block font-semibold text-gray-700 dark:text-slate-300">
+                      Secondary CTA Link
+                    </label>
+                    <input
+                      value={sectionForm.secondaryCtaHref}
+                      onChange={(e) => setSectionForm((p) => ({ ...p, secondaryCtaHref: e.target.value }))}
+                      placeholder="/products"
+                      className="w-full rounded-xl border border-[#E6DEC8] px-3 py-2"
+                    />
+                  </div>
                 </div>
               </div>
             )}
 
-            {/* Rich Text Editor for Section Body */}
+            {/* Full Rich Text Editor */}
             <div>
               <label className="mb-1.5 block font-semibold text-gray-700 dark:text-slate-300">
-                Rich Text Body Content (supports formatting, headings, lists &amp; links)
+                Rich Text Body Content (Font size, Colors, Highlighting, Spacing, Lists &amp; Secure HTML)
               </label>
               <RichTextEditor
                 value={sectionForm.body}
@@ -611,23 +664,46 @@ export default function AdminCmsPage() {
               />
             </div>
 
-            {/* Primary & Multiple Images Manager */}
-            <div className="space-y-3 rounded-xl border border-[#E6DEC8] bg-[#FAF8F3]/60 p-4 dark:border-[#242E38] dark:bg-[#192028]/60">
+            {/* Section Primary Image + Upload Specs + Contain/Cover Mode */}
+            <ImageUploadField
+              label="Primary Section Banner / Image"
+              value={sectionForm.imageUrl}
+              onChange={(url) => setSectionForm((p) => ({ ...p, imageUrl: url }))}
+              guideKey={sectionGuideKey}
+              folder="holstein-sections"
+              imageFit={sectionForm.imageFit}
+              onImageFitChange={(fit) => setSectionForm((p) => ({ ...p, imageFit: fit }))}
+              imagePosition={sectionForm.imagePosition}
+              onImagePositionChange={(pos) => setSectionForm((p) => ({ ...p, imagePosition: pos }))}
+            />
+
+            {/* Optional Subpage Wide Hero Banner */}
+            <ImageUploadField
+              label="Dedicated Subpage Wide Banner (optional)"
+              value={sectionForm.heroBannerUrl}
+              onChange={(url) => setSectionForm((p) => ({ ...p, heroBannerUrl: url }))}
+              guideKey="SECTION_WIDE_BANNER"
+              folder="holstein-subpages"
+            />
+
+            {/* Multi-Image Gallery Manager */}
+            <div className="space-y-3 rounded-2xl border border-[#E6DEC8] bg-[#FAF8F3]/60 p-4 dark:border-[#242E38] dark:bg-[#192028]/60">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <div className="font-bold text-gray-800 dark:text-slate-100">
-                    Section Primary Image &amp; Multi-Image Gallery
+                    Multi-Image Gallery ({sectionForm.images.length})
                   </div>
                   <div className="text-[11px] text-gray-500 dark:text-slate-400">
-                    Upload one or multiple images at once, paste URLs, reorder, or remove.
+                    Recommended: {CMS_IMAGE_GUIDES.PRODUCT_GALLERY.recommendedDimensions} (
+                    {CMS_IMAGE_GUIDES.PRODUCT_GALLERY.aspectRatio}) • PNG/JPG/WEBP up to 5 MB each.
                   </div>
                 </div>
-                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#A57C36] px-3.5 py-2 font-bold text-white shadow-sm transition hover:bg-[#8E682B]">
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#A57C36] px-3.5 py-2 font-bold text-white shadow-sm hover:bg-[#8E682B]">
                   <Upload className="h-3.5 w-3.5" />
-                  {uploadingTarget === 'SECTION_GALLERY' ? 'Uploading...' : 'Upload Image(s)'}
+                  {uploadingTarget === 'SECTION_GALLERY' ? 'Uploading...' : 'Upload Multiple Images'}
                   <input
                     type="file"
-                    accept="image/*"
+                    accept="image/png,image/jpeg,image/webp"
                     multiple
                     className="hidden"
                     disabled={uploadingTarget === 'SECTION_GALLERY'}
@@ -639,64 +715,17 @@ export default function AdminCmsPage() {
                 </label>
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div>
-                  <label className="mb-1 block text-[11px] font-semibold text-gray-600 dark:text-slate-300">
-                    Primary Section Image URL
-                  </label>
-                  <input
-                    placeholder="https://..."
-                    value={sectionForm.imageUrl}
-                    onChange={(e) => setSectionForm((p) => ({ ...p, imageUrl: e.target.value }))}
-                    className="w-full rounded-xl border border-[#E6DEC8] px-3 py-2"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-[11px] font-semibold text-gray-600 dark:text-slate-300">
-                    Subpage Hero Banner Image URL (optional)
-                  </label>
-                  <div className="flex gap-2">
-                    <input
-                      placeholder="https://..."
-                      value={sectionForm.heroBannerUrl}
-                      onChange={(e) => setSectionForm((p) => ({ ...p, heroBannerUrl: e.target.value }))}
-                      className="flex-1 rounded-xl border border-[#E6DEC8] px-3 py-2"
-                    />
-                    <label className="inline-flex cursor-pointer items-center gap-1 rounded-xl bg-[#1E5B32] px-3 py-2 font-bold text-white">
-                      <Upload className="h-3.5 w-3.5" />
-                      <input
-                        type="file"
-                        accept="image/*"
-                        className="hidden"
-                        onChange={async (e) => {
-                          const file = e.target.files?.[0];
-                          if (!file) return;
-                          setUploadingTarget('SUBPAGE_BANNER');
-                          try {
-                            const url = await uploadSingleImage(file, 'holstein-subpages');
-                            setSectionForm((p) => ({ ...p, heroBannerUrl: url }));
-                          } finally {
-                            setUploadingTarget(null);
-                            e.target.value = '';
-                          }
-                        }}
-                      />
-                    </label>
-                  </div>
-                </div>
-              </div>
-
               {sectionForm.images.length > 0 && (
                 <div className="grid gap-3 pt-2 sm:grid-cols-2 md:grid-cols-3">
                   {sectionForm.images.map((imgUrl, idx) => (
                     <div
                       key={`${imgUrl}-${idx}`}
-                      className="group relative overflow-hidden rounded-xl border border-[#E6DEC8] bg-white p-2 dark:border-[#2D3844] dark:bg-[#141A20]"
+                      className="overflow-hidden rounded-xl border border-[#E6DEC8] bg-white p-2 dark:border-[#2D3844] dark:bg-[#141A20]"
                     >
                       <img
                         src={imgUrl}
                         alt={`Section asset ${idx + 1}`}
-                        className="h-28 w-full rounded-lg object-cover"
+                        className="aspect-[4/3] w-full rounded-lg object-cover"
                       />
                       <div className="mt-2 flex items-center justify-between gap-1">
                         <button
@@ -730,15 +759,21 @@ export default function AdminCmsPage() {
               )}
             </div>
 
-            {/* Dynamic Section Cards / Items Manager */}
-            <div className="space-y-3 rounded-xl border border-[#E6DEC8] bg-[#FAF8F3]/60 p-4 dark:border-[#242E38] dark:bg-[#192028]/60">
+            {/* Dynamic Section Cards / Carousel Builder */}
+            <div className="space-y-3 rounded-2xl border border-[#E6DEC8] bg-[#FAF8F3]/60 p-4 dark:border-[#242E38] dark:bg-[#192028]/60">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <div className="font-bold text-gray-800 dark:text-slate-100">
                     Section Cards / Carousel / Highlights ({sectionForm.items.length})
                   </div>
                   <div className="text-[11px] text-gray-500 dark:text-slate-400">
-                    Add, edit, upload thumbnails, reorder, hide, or delete cards for {selectedKey.replace(/_/g, ' ')}.
+                    Card Thumbnail Guide:{' '}
+                    {
+                      (CMS_IMAGE_GUIDES[sectionGuideKey] || CMS_IMAGE_GUIDES.NUTRITIOUS_FEED)
+                        .recommendedDimensions
+                    }{' '}
+                    ({(CMS_IMAGE_GUIDES[sectionGuideKey] || CMS_IMAGE_GUIDES.NUTRITIOUS_FEED).aspectRatio}) •
+                    PNG/JPG/WEBP max 5 MB.
                   </div>
                 </div>
                 <button
@@ -874,7 +909,7 @@ export default function AdminCmsPage() {
                             Upload
                             <input
                               type="file"
-                              accept="image/*"
+                              accept="image/png,image/jpeg,image/webp"
                               className="hidden"
                               onChange={async (e) => {
                                 const file = e.target.files?.[0];
@@ -896,7 +931,7 @@ export default function AdminCmsPage() {
                             <img
                               src={item.imageUrl}
                               alt={item.title || 'Card'}
-                              className="h-9 w-9 shrink-0 rounded-lg border object-cover"
+                              className="h-9 w-12 shrink-0 rounded-lg border object-cover"
                             />
                           )}
                         </div>
@@ -934,274 +969,343 @@ export default function AdminCmsPage() {
       )}
 
       {/* ===================================================================== */}
-      {/* TAB 2: MULTIPLE HERO & PROMOTIONAL BANNERS MANAGER                     */}
+      {/* TAB 2: 4-BANNER HOMEPAGE HERO CAROUSEL & PROMO BANNERS MANAGER        */}
       {/* ===================================================================== */}
       {activeTab === 'BANNERS' && (
-        <div className="grid gap-6 lg:grid-cols-12">
-          <div className="h-fit space-y-4 rounded-2xl border border-[#E6DEC8] bg-white p-5 text-xs shadow-sm dark:border-[#242E38] dark:bg-[#141A20] lg:col-span-5">
-            <h2 className="text-base font-bold text-gray-900 dark:text-white">
-              {editingBannerId ? 'Edit Hero / Promo Banner' : 'Add New Hero Banner'}
-            </h2>
-            <div className="space-y-3">
+        <div className="space-y-6">
+          {/* 4-Slot Quick Overview Bar */}
+          <div className="rounded-2xl border border-[#E6DEC8] bg-white p-4 shadow-sm dark:border-[#242E38] dark:bg-[#141A20]">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <div>
-                <label className="mb-1 block font-semibold text-gray-700 dark:text-slate-300">
-                  Banner Heading
-                </label>
-                <input
-                  value={bannerForm.title}
-                  onChange={(e) => setBannerForm((p) => ({ ...p, title: e.target.value }))}
-                  placeholder="e.g. Precision Dairy Nutrition — MMC Group"
-                  className="w-full rounded-xl border px-3 py-2"
-                />
+                <h2 className="text-sm font-bold text-gray-900 dark:text-white">
+                  Homepage Hero Carousel Slots (Up to 4 Active Banners)
+                </h2>
+                <p className="text-[11px] text-gray-500 dark:text-slate-400">
+                  The website hero carousel displays the top 4 active HERO banners in ascending Sort Order (1 → 4).
+                </p>
               </div>
-              <div>
-                <label className="mb-1 block font-semibold text-gray-700 dark:text-slate-300">
-                  Subtitle / Badge Text
-                </label>
-                <input
-                  value={bannerForm.subtitle}
-                  onChange={(e) => setBannerForm((p) => ({ ...p, subtitle: e.target.value }))}
-                  placeholder="e.g. Balanced high-yield formulas for peak lactation"
-                  className="w-full rounded-xl border px-3 py-2"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block font-semibold text-gray-700 dark:text-slate-300">
-                  Desktop Banner Image (Upload or URL)
-                </label>
-                <div className="flex gap-2">
-                  <input
-                    value={bannerForm.imageUrl}
-                    onChange={(e) => setBannerForm((p) => ({ ...p, imageUrl: e.target.value }))}
-                    placeholder="https://..."
-                    className="flex-1 rounded-xl border px-3 py-2"
-                  />
-                  <label className="inline-flex cursor-pointer items-center gap-1 rounded-xl bg-[#A57C36] px-3 py-2 font-bold text-white">
-                    <Upload className="h-3.5 w-3.5" />
-                    <input
-                      type="file"
-                      accept="image/*"
-                      className="hidden"
-                      onChange={async (e) => {
-                        const file = e.target.files?.[0];
-                        if (!file) return;
-                        const url = await uploadSingleImage(file, 'holstein-banners');
-                        setBannerForm((p) => ({ ...p, imageUrl: url }));
-                        e.target.value = '';
-                      }}
-                    />
-                  </label>
-                </div>
-                {bannerForm.imageUrl && (
-                  <img
-                    src={bannerForm.imageUrl}
-                    alt="Banner preview"
-                    className="mt-2 h-28 w-full rounded-xl border object-cover"
-                  />
-                )}
-              </div>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div>
-                  <label className="mb-1 block font-semibold text-gray-700 dark:text-slate-300">
-                    CTA Label
-                  </label>
-                  <input
-                    value={bannerForm.ctaText}
-                    onChange={(e) => setBannerForm((p) => ({ ...p, ctaText: e.target.value }))}
-                    className="w-full rounded-xl border px-3 py-2"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block font-semibold text-gray-700 dark:text-slate-300">
-                    CTA Link
-                  </label>
-                  <input
-                    value={bannerForm.ctaLink}
-                    onChange={(e) => setBannerForm((p) => ({ ...p, ctaLink: e.target.value }))}
-                    className="w-full rounded-xl border px-3 py-2"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block font-semibold text-gray-700 dark:text-slate-300">
-                    Placement
-                  </label>
-                  <select
-                    value={bannerForm.placement}
-                    onChange={(e) =>
-                      setBannerForm((p) => ({ ...p, placement: e.target.value as 'HERO' | 'PROMO' | 'MOBILE_HOME' }))
-                    }
-                    className="w-full rounded-xl border px-3 py-2"
-                  >
-                    <option value="HERO">HERO</option>
-                    <option value="PROMO">PROMO</option>
-                    <option value="MOBILE_HOME">MOBILE HOME</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="mb-1 block font-semibold text-gray-700 dark:text-slate-300">
-                    Sort Order
-                  </label>
-                  <input
-                    type="number"
-                    value={bannerForm.sortOrder}
-                    onChange={(e) => setBannerForm((p) => ({ ...p, sortOrder: Number(e.target.value) }))}
-                    className="w-full rounded-xl border px-3 py-2"
-                  />
-                </div>
-              </div>
-              <label className="inline-flex cursor-pointer items-center gap-2 font-semibold">
-                <input
-                  type="checkbox"
-                  checked={bannerForm.isActive}
-                  onChange={(e) => setBannerForm((p) => ({ ...p, isActive: e.target.checked }))}
-                />
-                Visible / Active
-              </label>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => saveBannerMutation.mutate()}
-                  disabled={!bannerForm.title.trim() || !bannerForm.imageUrl.trim() || saveBannerMutation.isPending}
-                  className="flex-1 rounded-xl bg-[#1E5B32] py-2.5 font-bold text-white disabled:opacity-50"
-                >
-                  {saveBannerMutation.isPending ? 'Saving...' : editingBannerId ? 'Update Banner' : 'Add Banner'}
-                </button>
-                {editingBannerId && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#FDF3DB] px-3 py-1 text-[11px] font-bold text-[#8F6828]">
+                <Info className="h-3.5 w-3.5" /> Recommended: 1920 × 700 px (2.74:1)
+              </span>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {[1, 2, 3, 4].map((slotNum) => {
+                const slotBanner = heroBanners[slotNum - 1];
+                return (
                   <button
+                    key={slotNum}
                     type="button"
                     onClick={() => {
-                      setEditingBannerId(null);
-                      setBannerForm(EMPTY_BANNER);
+                      if (slotBanner) {
+                        setEditingBannerId(slotBanner._id);
+                        setBannerForm({
+                          title: slotBanner.title,
+                          subtitle: slotBanner.subtitle || '',
+                          description: slotBanner.description || '',
+                          imageUrl: slotBanner.imageUrl,
+                          mobileImageUrl: slotBanner.mobileImageUrl || '',
+                          imageFit: slotBanner.imageFit || 'COVER',
+                          imagePosition: slotBanner.imagePosition || 'center',
+                          ctaText: slotBanner.ctaText || '',
+                          ctaLink: slotBanner.ctaLink || '',
+                          placement: slotBanner.placement,
+                          sortOrder: slotBanner.sortOrder,
+                          isActive: slotBanner.isActive,
+                        });
+                      } else {
+                        setEditingBannerId(null);
+                        setBannerForm({ ...EMPTY_BANNER, placement: 'HERO', sortOrder: slotNum });
+                      }
                     }}
-                    className="rounded-xl border px-4 py-2.5 font-semibold"
+                    className="flex items-center gap-3 rounded-xl border border-[#E6DEC8] bg-[#FAF8F3] p-3 text-left transition hover:border-[#A57C36] dark:border-[#2D3844] dark:bg-[#192028]"
                   >
-                    Cancel
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#A57C36] text-xs font-extrabold text-white">
+                      #{slotNum}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-xs font-bold text-gray-900 dark:text-white">
+                        {slotBanner ? slotBanner.title : `Empty Hero Slot #${slotNum}`}
+                      </div>
+                      <div className="text-[10px] text-gray-500">
+                        {slotBanner
+                          ? `${slotBanner.isActive ? 'Active' : 'Hidden'} • Click to Edit`
+                          : 'Click to configure banner'}
+                      </div>
+                    </div>
                   </button>
-                )}
-              </div>
+                );
+              })}
             </div>
           </div>
 
-          <div className="space-y-4 lg:col-span-7">
-            {deleteBannerTarget && (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 text-xs">
-                <span className="font-bold text-red-800">
-                  Delete banner &ldquo;{deleteBannerTarget.title}&rdquo;?
-                </span>
+          <div className="grid gap-6 lg:grid-cols-12">
+            <div className="h-fit space-y-4 rounded-2xl border border-[#E6DEC8] bg-white p-5 text-xs shadow-sm dark:border-[#242E38] dark:bg-[#141A20] lg:col-span-5">
+              <h2 className="text-base font-bold text-gray-900 dark:text-white">
+                {editingBannerId ? 'Edit Hero / Promo Banner' : 'Add New Hero Banner'}
+              </h2>
+              <div className="space-y-3">
+                <div>
+                  <label className="mb-1 block font-semibold text-gray-700 dark:text-slate-300">
+                    Banner Heading *
+                  </label>
+                  <input
+                    value={bannerForm.title}
+                    onChange={(e) => setBannerForm((p) => ({ ...p, title: e.target.value }))}
+                    placeholder="e.g. Precision Dairy Nutrition — MMC Group"
+                    className="w-full rounded-xl border px-3 py-2"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block font-semibold text-gray-700 dark:text-slate-300">
+                    Subtitle / Eyebrow Tag
+                  </label>
+                  <input
+                    value={bannerForm.subtitle}
+                    onChange={(e) => setBannerForm((p) => ({ ...p, subtitle: e.target.value }))}
+                    placeholder="e.g. MMC GROUP SISTER CONCERN • EST. 2001"
+                    className="w-full rounded-xl border px-3 py-2"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block font-semibold text-gray-700 dark:text-slate-300">
+                    Supporting Description
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={bannerForm.description}
+                    onChange={(e) => setBannerForm((p) => ({ ...p, description: e.target.value }))}
+                    placeholder="Supporting value proposition shown over/below the hero banner..."
+                    className="w-full rounded-xl border px-3 py-2"
+                  />
+                </div>
+
+                <ImageUploadField
+                  label="Desktop Banner Image *"
+                  value={bannerForm.imageUrl}
+                  onChange={(url) => setBannerForm((p) => ({ ...p, imageUrl: url }))}
+                  guideKey="HERO_BANNER"
+                  folder="holstein-banners"
+                  imageFit={bannerForm.imageFit}
+                  onImageFitChange={(fit) => setBannerForm((p) => ({ ...p, imageFit: fit }))}
+                  imagePosition={bannerForm.imagePosition}
+                  onImagePositionChange={(pos) => setBannerForm((p) => ({ ...p, imagePosition: pos }))}
+                />
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1 block font-semibold text-gray-700 dark:text-slate-300">
+                      CTA Label
+                    </label>
+                    <input
+                      value={bannerForm.ctaText}
+                      onChange={(e) => setBannerForm((p) => ({ ...p, ctaText: e.target.value }))}
+                      className="w-full rounded-xl border px-3 py-2"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block font-semibold text-gray-700 dark:text-slate-300">
+                      CTA Destination URL
+                    </label>
+                    <input
+                      value={bannerForm.ctaLink}
+                      onChange={(e) => setBannerForm((p) => ({ ...p, ctaLink: e.target.value }))}
+                      className="w-full rounded-xl border px-3 py-2"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block font-semibold text-gray-700 dark:text-slate-300">
+                      Placement
+                    </label>
+                    <select
+                      value={bannerForm.placement}
+                      onChange={(e) =>
+                        setBannerForm((p) => ({
+                          ...p,
+                          placement: e.target.value as 'HERO' | 'PROMO' | 'MOBILE_HOME',
+                        }))
+                      }
+                      className="w-full rounded-xl border px-3 py-2"
+                    >
+                      <option value="HERO">HERO</option>
+                      <option value="PROMO">PROMO</option>
+                      <option value="MOBILE_HOME">MOBILE HOME</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="mb-1 block font-semibold text-gray-700 dark:text-slate-300">
+                      Display Order
+                    </label>
+                    <input
+                      type="number"
+                      value={bannerForm.sortOrder}
+                      onChange={(e) => setBannerForm((p) => ({ ...p, sortOrder: Number(e.target.value) }))}
+                      className="w-full rounded-xl border px-3 py-2"
+                    />
+                  </div>
+                </div>
+                <label className="inline-flex cursor-pointer items-center gap-2 font-semibold">
+                  <input
+                    type="checkbox"
+                    checked={bannerForm.isActive}
+                    onChange={(e) => setBannerForm((p) => ({ ...p, isActive: e.target.checked }))}
+                  />
+                  Visible / Active
+                </label>
                 <div className="flex gap-2">
                   <button
                     type="button"
-                    onClick={() => deleteBannerMutation.mutate(deleteBannerTarget._id)}
-                    className="rounded-xl bg-red-700 px-3 py-1.5 font-bold text-white"
+                    onClick={() => saveBannerMutation.mutate()}
+                    disabled={!bannerForm.title.trim() || !bannerForm.imageUrl.trim() || saveBannerMutation.isPending}
+                    className="flex-1 rounded-xl bg-[#1E5B32] py-2.5 font-bold text-white disabled:opacity-50"
                   >
-                    Confirm Delete
+                    {saveBannerMutation.isPending ? 'Saving...' : editingBannerId ? 'Update Banner' : 'Add Banner'}
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => setDeleteBannerTarget(null)}
-                    className="rounded-xl border bg-white px-3 py-1.5 font-semibold text-gray-700"
-                  >
-                    Cancel
-                  </button>
+                  {editingBannerId && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingBannerId(null);
+                        setBannerForm(EMPTY_BANNER);
+                      }}
+                      className="rounded-xl border px-4 py-2.5 font-semibold"
+                    >
+                      Cancel
+                    </button>
+                  )}
                 </div>
               </div>
-            )}
+            </div>
 
-            <div className="space-y-3">
-              {banners.map((b, idx) => (
-                <div
-                  key={b._id}
-                  className="flex flex-col gap-4 rounded-2xl border border-[#E6DEC8] bg-white p-4 text-xs shadow-sm dark:border-[#242E38] dark:bg-[#141A20] sm:flex-row sm:items-center"
-                >
-                  <img
-                    src={b.imageUrl}
-                    alt={b.title}
-                    className="h-24 w-full shrink-0 rounded-xl border object-cover sm:w-40"
-                  />
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded bg-[#FDF3DB] px-2 py-0.5 text-[10px] font-bold text-[#8F6828]">
-                        {b.placement} • #{b.sortOrder}
-                      </span>
-                      <span
-                        className={`rounded px-2 py-0.5 text-[10px] font-bold ${
-                          b.isActive ? 'bg-green-50 text-green-700' : 'bg-gray-100 text-gray-600'
-                        }`}
-                      >
-                        {b.isActive ? 'Visible' : 'Disabled'}
-                      </span>
-                    </div>
-                    <div className="truncate text-sm font-bold text-gray-900 dark:text-white">{b.title}</div>
-                    {b.subtitle && <div className="truncate text-gray-500">{b.subtitle}</div>}
-                    <div className="text-[11px] text-gray-500">
-                      CTA: {b.ctaText || 'None'} → <code>{b.ctaLink || '/'}</code>
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-1.5">
+            <div className="space-y-4 lg:col-span-7">
+              {deleteBannerTarget && (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 text-xs">
+                  <span className="font-bold text-red-800">
+                    Delete banner &ldquo;{deleteBannerTarget.title}&rdquo;?
+                  </span>
+                  <div className="flex gap-2">
                     <button
                       type="button"
-                      title="Move Order Up"
-                      onClick={() => reorderBannerMutation.mutate({ id: b._id, sortOrder: Math.max(0, b.sortOrder - 1) })}
-                      className="rounded-lg border p-1.5 hover:bg-[#FAF8F3]"
+                      onClick={() => deleteBannerMutation.mutate(deleteBannerTarget._id)}
+                      className="rounded-xl bg-red-700 px-3 py-1.5 font-bold text-white"
                     >
-                      <ArrowUp className="h-3.5 w-3.5" />
+                      Confirm Delete
                     </button>
                     <button
                       type="button"
-                      title="Move Order Down"
-                      onClick={() => reorderBannerMutation.mutate({ id: b._id, sortOrder: idx + 1 })}
-                      className="rounded-lg border p-1.5 hover:bg-[#FAF8F3]"
+                      onClick={() => setDeleteBannerTarget(null)}
+                      className="rounded-xl border bg-white px-3 py-1.5 font-semibold text-gray-700"
                     >
-                      <ArrowDown className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      title={b.isActive ? 'Hide Banner' : 'Show Banner'}
-                      onClick={() => toggleBannerMutation.mutate(b)}
-                      className="rounded-lg border p-1.5 hover:bg-[#FAF8F3]"
-                    >
-                      {b.isActive ? <Eye className="h-3.5 w-3.5 text-green-600" /> : <EyeOff className="h-3.5 w-3.5" />}
-                    </button>
-                    <button
-                      type="button"
-                      title="Edit Banner"
-                      onClick={() => {
-                        setEditingBannerId(b._id);
-                        setBannerForm({
-                          title: b.title,
-                          subtitle: b.subtitle || '',
-                          description: b.description || '',
-                          imageUrl: b.imageUrl,
-                          mobileImageUrl: b.mobileImageUrl || '',
-                          ctaText: b.ctaText || '',
-                          ctaLink: b.ctaLink || '',
-                          placement: b.placement,
-                          sortOrder: b.sortOrder,
-                          isActive: b.isActive,
-                        });
-                      }}
-                      className="rounded-lg bg-[#FDF3DB] p-1.5 text-[#8F6828]"
-                    >
-                      <Edit2 className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      title="Delete Banner"
-                      onClick={() => setDeleteBannerTarget(b)}
-                      className="rounded-lg bg-red-50 p-1.5 text-red-600 hover:bg-red-100"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
+                      Cancel
                     </button>
                   </div>
                 </div>
-              ))}
+              )}
+
+              <div className="space-y-3">
+                {banners.map((b, idx) => (
+                  <div
+                    key={b._id}
+                    className="flex flex-col gap-4 rounded-2xl border border-[#E6DEC8] bg-white p-4 text-xs shadow-sm dark:border-[#242E38] dark:bg-[#141A20] sm:flex-row sm:items-center"
+                  >
+                    <img
+                      src={b.imageUrl}
+                      alt={b.title}
+                      className={`h-24 w-full shrink-0 rounded-xl border bg-[#FAF8F3] sm:w-44 ${
+                        b.imageFit === 'CONTAIN' ? 'object-contain' : 'object-cover'
+                      }`}
+                    />
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="rounded bg-[#FDF3DB] px-2 py-0.5 text-[10px] font-bold text-[#8F6828]">
+                          {b.placement} • Order #{b.sortOrder}
+                        </span>
+                        <span
+                          className={`rounded px-2 py-0.5 text-[10px] font-bold ${
+                            b.isActive ? 'bg-green-50 text-green-700' : 'bg-gray-100 text-gray-600'
+                          }`}
+                        >
+                          {b.isActive ? 'Active' : 'Disabled'}
+                        </span>
+                        <span className="rounded bg-gray-100 px-2 py-0.5 text-[10px] font-semibold text-gray-700 dark:bg-white/10 dark:text-slate-300">
+                          {b.imageFit === 'CONTAIN' ? 'Contain' : 'Cover'}
+                        </span>
+                      </div>
+                      <div className="truncate text-sm font-bold text-gray-900 dark:text-white">{b.title}</div>
+                      {b.subtitle && <div className="truncate text-gray-500">{b.subtitle}</div>}
+                      {b.description && <p className="line-clamp-2 text-[11px] text-gray-600 dark:text-slate-300">{b.description}</p>}
+                      <div className="text-[11px] text-gray-500">
+                        CTA: {b.ctaText || 'None'} → <code>{b.ctaLink || '/'}</code>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        title="Move Order Up"
+                        onClick={() => reorderBannerMutation.mutate({ id: b._id, sortOrder: Math.max(1, b.sortOrder - 1) })}
+                        className="rounded-lg border p-1.5 hover:bg-[#FAF8F3]"
+                      >
+                        <ArrowUp className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        title="Move Order Down"
+                        onClick={() => reorderBannerMutation.mutate({ id: b._id, sortOrder: Math.max(1, idx + 2) })}
+                        className="rounded-lg border p-1.5 hover:bg-[#FAF8F3]"
+                      >
+                        <ArrowDown className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        title={b.isActive ? 'Hide Banner' : 'Show Banner'}
+                        onClick={() => toggleBannerMutation.mutate(b)}
+                        className="rounded-lg border p-1.5 hover:bg-[#FAF8F3]"
+                      >
+                        {b.isActive ? <Eye className="h-3.5 w-3.5 text-green-600" /> : <EyeOff className="h-3.5 w-3.5" />}
+                      </button>
+                      <button
+                        type="button"
+                        title="Edit Banner"
+                        onClick={() => {
+                          setEditingBannerId(b._id);
+                          setBannerForm({
+                            title: b.title,
+                            subtitle: b.subtitle || '',
+                            description: b.description || '',
+                            imageUrl: b.imageUrl,
+                            mobileImageUrl: b.mobileImageUrl || '',
+                            imageFit: b.imageFit || 'COVER',
+                            imagePosition: b.imagePosition || 'center',
+                            ctaText: b.ctaText || '',
+                            ctaLink: b.ctaLink || '',
+                            placement: b.placement,
+                            sortOrder: b.sortOrder,
+                            isActive: b.isActive,
+                          });
+                        }}
+                        className="rounded-lg bg-[#FDF3DB] p-1.5 text-[#8F6828]"
+                      >
+                        <Edit2 className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        title="Delete Banner"
+                        onClick={() => setDeleteBannerTarget(b)}
+                        className="rounded-lg bg-red-50 p-1.5 text-red-600 hover:bg-red-100"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
         </div>
       )}
 
       {/* ===================================================================== */}
-      {/* TAB 3: VIDEO & FARMER TESTIMONIALS MANAGER                            */}
+      {/* TAB 3: VIDEO TESTIMONIALS MANAGER WITH 16:9 THUMBNAIL GUIDE           */}
       {/* ===================================================================== */}
       {activeTab === 'TESTIMONIALS' && (
         <div className="grid gap-6 lg:grid-cols-12">
@@ -1210,12 +1314,12 @@ export default function AdminCmsPage() {
               {editingTestimonialId ? 'Edit Testimonial' : 'Add Farmer / Vet Testimonial'}
             </h2>
             <input
-              placeholder="Author Name"
+              placeholder="Video Title / Author Name"
               value={testimonialForm.authorName}
               onChange={(e) => setTestimonialForm((p) => ({ ...p, authorName: e.target.value }))}
               className="w-full rounded-xl border px-3 py-2"
             />
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-3 sm:grid-cols-3">
               <input
                 placeholder="Role (e.g. Dairy Farmer)"
                 value={testimonialForm.authorRole}
@@ -1223,9 +1327,16 @@ export default function AdminCmsPage() {
                 className="rounded-xl border px-3 py-2"
               />
               <input
-                placeholder="Location (e.g. Ludhiana, Punjab)"
+                placeholder="Location"
                 value={testimonialForm.location}
                 onChange={(e) => setTestimonialForm((p) => ({ ...p, location: e.target.value }))}
+                className="rounded-xl border px-3 py-2"
+              />
+              <input
+                type="number"
+                placeholder="Sort Order"
+                value={testimonialForm.sortOrder}
+                onChange={(e) => setTestimonialForm((p) => ({ ...p, sortOrder: Number(e.target.value) }))}
                 className="rounded-xl border px-3 py-2"
               />
             </div>
@@ -1235,9 +1346,16 @@ export default function AdminCmsPage() {
               onChange={(e) => setTestimonialForm((p) => ({ ...p, videoUrl: e.target.value }))}
               className="w-full rounded-xl border px-3 py-2"
             />
+            <ImageUploadField
+              label="Custom Video Thumbnail Image (optional)"
+              value={testimonialForm.avatarUrl}
+              onChange={(url) => setTestimonialForm((p) => ({ ...p, avatarUrl: url }))}
+              guideKey="TESTIMONIAL_THUMBNAIL"
+              folder="holstein-testimonials"
+            />
             <textarea
-              rows={3}
-              placeholder="Written Testimonial Quote"
+              rows={2}
+              placeholder="Written Testimonial Description / Quote"
               value={testimonialForm.quote}
               onChange={(e) => setTestimonialForm((p) => ({ ...p, quote: e.target.value }))}
               className="w-full rounded-xl border px-3 py-2"
@@ -1320,6 +1438,9 @@ export default function AdminCmsPage() {
               >
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
+                    <span className="rounded bg-[#FDF3DB] px-2 py-0.5 text-[10px] font-bold text-[#8F6828]">
+                      #{t.sortOrder ?? 0}
+                    </span>
                     <span className="text-sm font-bold text-gray-900 dark:text-white">{t.authorName}</span>
                     <span className="text-gray-500">
                       • {t.authorRole}
@@ -1334,9 +1455,7 @@ export default function AdminCmsPage() {
                     </span>
                   </div>
                   {t.quote && <p className="mt-1 line-clamp-2 text-gray-600 dark:text-slate-300">{t.quote}</p>}
-                  {t.videoUrl && (
-                    <div className="mt-1 truncate text-[11px] text-[#A57C36]">{t.videoUrl}</div>
-                  )}
+                  {t.videoUrl && <div className="mt-1 truncate text-[11px] text-[#A57C36]">{t.videoUrl}</div>}
                 </div>
                 <div className="flex items-center gap-1.5">
                   <button
@@ -1360,6 +1479,7 @@ export default function AdminCmsPage() {
                         quote: t.quote || '',
                         videoUrl: t.videoUrl || '',
                         avatarUrl: t.avatarUrl || '',
+                        sortOrder: t.sortOrder ?? 0,
                         isFeatured: t.isFeatured,
                         isActive: t.isActive,
                       });

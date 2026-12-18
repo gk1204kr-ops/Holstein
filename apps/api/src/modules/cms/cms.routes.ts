@@ -40,8 +40,14 @@ cmsRouter.get('/cms/public', async (_req, res, next) => {
       productsCount,
     ] = await Promise.all([
       WebsiteContentModel.find({ isPublished: true }).lean(),
-      BannerModel.find({ isActive: true }).sort({ sortOrder: 1 }).lean(),
-      TestimonialModel.find({ isActive: true }).sort({ isFeatured: -1, createdAt: -1 }).lean(),
+      BannerModel.find({ isActive: true }).sort({ sortOrder: 1, createdAt: 1 }).lean(),
+      TestimonialModel.find({
+        isActive: true,
+        videoUrl: { $not: /Lkdp34kR5_U/i },
+        authorRole: { $ne: 'Haryana Dairy Farmers' },
+      })
+        .sort({ sortOrder: 1, isFeatured: -1, createdAt: -1 })
+        .lean(),
       ProductModel.find({ isDeleted: false, isActive: true, isFeatured: true }).limit(8).lean(),
       CategoryModel.find({ isDeleted: false, isActive: true }).sort({ sortOrder: 1 }).lean(),
       FarmModel.countDocuments({ isDeleted: false }),
@@ -174,7 +180,12 @@ cmsRouter.delete(
 
 cmsRouter.get('/testimonials', async (_req, res, next) => {
   try {
-    const items = await TestimonialModel.find().sort({ createdAt: -1 }).lean();
+    const items = await TestimonialModel.find({
+      videoUrl: { $not: /Lkdp34kR5_U/i },
+      authorRole: { $ne: 'Haryana Dairy Farmers' },
+    })
+      .sort({ sortOrder: 1, createdAt: -1 })
+      .lean();
     return sendSuccess(res, items);
   } catch (err) {
     return next(err);

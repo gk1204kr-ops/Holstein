@@ -336,6 +336,115 @@ export const POPUP_FREQUENCIES = [
 
 export type PopupFrequency = (typeof POPUP_FREQUENCIES)[number];
 
+export const IMAGE_DISPLAY_MODES = ['COVER', 'CONTAIN'] as const;
+export type ImageDisplayMode = (typeof IMAGE_DISPLAY_MODES)[number];
+
+export const IMAGE_FOCAL_POSITIONS = ['center', 'top', 'bottom', 'left', 'right'] as const;
+export type ImageFocalPosition = (typeof IMAGE_FOCAL_POSITIONS)[number];
+
+export interface ImageUploadGuideSpec {
+  label: string;
+  recommendedDimensions: string;
+  aspectRatio: string;
+  formats: string;
+  maxFileSize: string;
+  defaultFit: ImageDisplayMode;
+  guidance: string;
+}
+
+export const CMS_IMAGE_GUIDES: Record<string, ImageUploadGuideSpec> = {
+  HERO_BANNER: {
+    label: 'Homepage Hero Banner',
+    recommendedDimensions: '1920 × 700 px',
+    aspectRatio: '2.74:1',
+    formats: 'PNG, JPG, WEBP',
+    maxFileSize: '5 MB',
+    defaultFit: 'COVER',
+    guidance:
+      'Desktop displays wide 1920×700 banner; tablet and mobile scale proportionally. Keep key subjects centered and use Contain if full graphic text must stay uncropped.',
+  },
+  HOLSTEIN_DIFFERENCE: {
+    label: 'Holstein Difference Banner',
+    recommendedDimensions: '1200 × 800 px',
+    aspectRatio: '3:2',
+    formats: 'PNG, JPG, WEBP',
+    maxFileSize: '5 MB',
+    defaultFit: 'CONTAIN',
+    guidance:
+      'Desktop shows this beside the Difference cards; tablet and mobile render full-width above cards. Use Contain so embedded infographic labels remain visible.',
+  },
+  SECTION_WIDE_BANNER: {
+    label: 'Section Wide Banner',
+    recommendedDimensions: '1920 × 600 px',
+    aspectRatio: '3.2:1',
+    formats: 'PNG, JPG, WEBP',
+    maxFileSize: '5 MB',
+    defaultFit: 'COVER',
+    guidance:
+      'Spans full width across subpage headers and wide section headers. Avoid critical text near top/bottom edges on mobile.',
+  },
+  PRODUCT_CARD: {
+    label: 'Product Card Image',
+    recommendedDimensions: '800 × 800 px',
+    aspectRatio: '1:1',
+    formats: 'PNG, JPG, WEBP',
+    maxFileSize: '5 MB',
+    defaultFit: 'CONTAIN',
+    guidance:
+      'Square canvas ensures feed bags render cleanly in 4-column desktop, 2-column tablet, and single-column mobile grids without cutting pack corners.',
+  },
+  PRODUCT_GALLERY: {
+    label: 'Product Gallery Image',
+    recommendedDimensions: '1200 × 900 px',
+    aspectRatio: '4:3',
+    formats: 'PNG, JPG, WEBP',
+    maxFileSize: '5 MB',
+    defaultFit: 'CONTAIN',
+    guidance:
+      'Rendered in responsive 4-column desktop and 2-column tablet grids. Select Contain if displaying full packaging shots.',
+  },
+  NUTRITIOUS_FEED: {
+    label: 'Nutritious Feed Carousel',
+    recommendedDimensions: '1000 × 750 px',
+    aspectRatio: '4:3',
+    formats: 'PNG, JPG, WEBP',
+    maxFileSize: '5 MB',
+    defaultFit: 'COVER',
+    guidance:
+      'Cards scroll horizontally on mobile and display 3–4 across on desktop. Frame cattle and ration visuals in the center.',
+  },
+  TESTIMONIAL_THUMBNAIL: {
+    label: 'Testimonial Video Thumbnail',
+    recommendedDimensions: '1280 × 720 px',
+    aspectRatio: '16:9',
+    formats: 'PNG, JPG, WEBP',
+    maxFileSize: '5 MB',
+    defaultFit: 'COVER',
+    guidance:
+      'Matches the 16:9 widescreen video player and thumbnail cards on desktop, tablet, and mobile without letterbox bars.',
+  },
+  PARTNER_FARM: {
+    label: 'Partner Farm Image',
+    recommendedDimensions: '1000 × 750 px',
+    aspectRatio: '4:3',
+    formats: 'PNG, JPG, WEBP',
+    maxFileSize: '5 MB',
+    defaultFit: 'COVER',
+    guidance:
+      'Displayed inside uniform 4:3 cards across partner farm & cattle highlights on all viewports.',
+  },
+  POPUP_BANNER: {
+    label: 'Promotional Popup Banner',
+    recommendedDimensions: '1000 × 1200 px',
+    aspectRatio: '5:6',
+    formats: 'PNG, JPG, WEBP',
+    maxFileSize: '5 MB',
+    defaultFit: 'CONTAIN',
+    guidance:
+      'Displays in the top artwork header of the offer popup modal across mobile & desktop. Use Contain to show full promotional graphics cleanly.',
+  },
+};
+
 export const COMPANY_DEFAULTS = {
   NAME: 'Holstein Nutrition Private Limited',
   SHORT_NAME: 'Holstein',

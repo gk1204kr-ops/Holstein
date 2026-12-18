@@ -11,12 +11,18 @@ function extractYouTubeId(url?: string): string | null {
 }
 
 function getThumbnailUrl(t: TestimonialDTO, ytId: string | null): string | null {
+  if (t.avatarUrl) return t.avatarUrl;
   if (ytId) return `https://img.youtube.com/vi/${ytId}/hqdefault.jpg`;
-  return t.avatarUrl || null;
+  return null;
 }
 
 export function VideoTestimonialsCarousel({ testimonials }: { testimonials: TestimonialDTO[] }) {
   const videoItems = testimonials
+    .filter(
+      (t) =>
+        t.authorRole !== 'Haryana Dairy Farmers' &&
+        !String(t.videoUrl || '').includes('Lkdp34kR5_U'),
+    )
     .map((t) => ({ ...t, youtubeId: extractYouTubeId(t.videoUrl) }))
     .filter((t) => Boolean(t.youtubeId || t.videoUrl));
 
@@ -42,7 +48,8 @@ export function VideoTestimonialsCarousel({ testimonials }: { testimonials: Test
 
   if (videoItems.length === 0) return null;
 
-  const current = videoItems[activeIndex % videoItems.length];
+  const safeIdx = activeIndex % videoItems.length;
+  const current = videoItems[safeIdx];
   const goPrev = () => setActiveIndex((i) => (i - 1 + videoItems.length) % videoItems.length);
   const goNext = () => setActiveIndex((i) => (i + 1) % videoItems.length);
 
@@ -51,10 +58,10 @@ export function VideoTestimonialsCarousel({ testimonials }: { testimonials: Test
   const thumb = getThumbnailUrl(current, current.youtubeId);
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6">
-      {/* Main Featured Large Video Card */}
+    <div className="mx-auto max-w-4xl space-y-5 overflow-hidden">
+      {/* Compact, Well-Sized Video Player Stage */}
       <div
-        className="relative overflow-hidden rounded-3xl bg-[#0F172A] shadow-2xl ring-1 ring-[#E8D7B8]"
+        className="overflow-hidden rounded-3xl border border-[#E8D7B8] bg-[#0F172A] shadow-xl"
         onMouseEnter={() => {
           if (supportsHover && !explicitPlay) {
             setHoveredPlay(true);
@@ -68,7 +75,7 @@ export function VideoTestimonialsCarousel({ testimonials }: { testimonials: Test
           }
         }}
       >
-        <div className="relative aspect-[16/9] min-h-[260px] w-full sm:min-h-[380px] lg:min-h-[480px]">
+        <div className="relative aspect-video w-full overflow-hidden">
           {current.youtubeId ? (
             isPlaying ? (
               <iframe
@@ -90,18 +97,18 @@ export function VideoTestimonialsCarousel({ testimonials }: { testimonials: Test
                     className="h-full w-full object-cover"
                   />
                 )}
-                <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-black/30" />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-black/20" />
                 <button
                   type="button"
                   onClick={() => setExplicitPlay(true)}
                   aria-label={`Play video: ${current.authorName}`}
-                  className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-white transition hover:scale-105"
+                  className="absolute inset-0 flex flex-col items-center justify-center gap-2.5 text-white transition hover:scale-105"
                 >
-                  <span className="flex h-16 w-16 items-center justify-center rounded-full bg-red-600 shadow-2xl ring-4 ring-white/30 sm:h-20 sm:w-20">
-                    <Play className="ml-1 h-7 w-7 fill-white text-white sm:h-8 sm:w-8" />
+                  <span className="flex h-14 w-14 items-center justify-center rounded-full bg-red-600 shadow-2xl ring-4 ring-white/30 sm:h-16 sm:w-16">
+                    <Play className="ml-0.5 h-6 w-6 fill-white text-white" />
                   </span>
-                  <span className="rounded-full bg-black/65 px-4 py-1 text-xs font-semibold backdrop-blur">
-                    {supportsHover ? 'Hover to preview • Click to watch with sound' : 'Tap to play testimonial video'}
+                  <span className="rounded-full bg-black/65 px-3.5 py-1 text-[11px] font-semibold backdrop-blur">
+                    {supportsHover ? 'Hover to preview • Click to watch with sound' : 'Tap to play video'}
                   </span>
                 </button>
               </div>
@@ -123,87 +130,90 @@ export function VideoTestimonialsCarousel({ testimonials }: { testimonials: Test
             <button
               type="button"
               onClick={() => setExplicitPlay(true)}
-              className="absolute bottom-4 right-4 z-20 inline-flex items-center gap-1.5 rounded-full bg-black/75 px-3.5 py-1.5 text-xs font-bold text-white backdrop-blur transition hover:bg-[#1E5B32]"
+              className="absolute bottom-3 right-3 z-20 inline-flex items-center gap-1.5 rounded-full bg-black/80 px-3 py-1.5 text-[11px] font-bold text-white backdrop-blur transition hover:bg-[#1E5B32]"
             >
-              <Volume2 className="h-3.5 w-3.5" /> Unmute &amp; Watch Full Video
+              <Volume2 className="h-3.5 w-3.5" /> Unmute Audio
             </button>
           )}
+
+          <button
+            type="button"
+            onClick={goPrev}
+            aria-label="Previous Video"
+            className="absolute left-2.5 top-1/2 z-20 -translate-y-1/2 rounded-full bg-white/95 p-2 text-gray-900 shadow-lg transition hover:bg-white sm:left-3 sm:p-2.5"
+          >
+            <ChevronLeft className="h-4 w-4 sm:h-5 sm:w-5" />
+          </button>
+
+          <button
+            type="button"
+            onClick={goNext}
+            aria-label="Next Video"
+            className="absolute right-2.5 top-1/2 z-20 -translate-y-1/2 rounded-full bg-white/95 p-2 text-gray-900 shadow-lg transition hover:bg-white sm:right-3 sm:p-2.5"
+          >
+            <ChevronRight className="h-4 w-4 sm:h-5 sm:w-5" />
+          </button>
         </div>
 
-        <button
-          type="button"
-          onClick={goPrev}
-          aria-label="Previous Video"
-          className="absolute left-3 top-1/2 z-20 -translate-y-1/2 rounded-full bg-white/95 p-2.5 text-gray-900 shadow-lg transition hover:bg-white sm:left-4 sm:p-3"
-        >
-          <ChevronLeft className="h-5 w-5" />
-        </button>
-
-        <button
-          type="button"
-          onClick={goNext}
-          aria-label="Next Video"
-          className="absolute right-3 top-1/2 z-20 -translate-y-1/2 rounded-full bg-white/95 p-2.5 text-gray-900 shadow-lg transition hover:bg-white sm:right-4 sm:p-3"
-        >
-          <ChevronRight className="h-5 w-5" />
-        </button>
+        {/* Integrated Compact Video Details Bar (never duplicates a floating section title) */}
+        <div className="flex flex-wrap items-center justify-between gap-2 bg-[#FAF6ED] px-4 py-3 text-left sm:px-5">
+          <div className="min-w-0 flex-1">
+            <h3 className="truncate text-sm font-bold text-[#111827] sm:text-base">
+              {current.authorName}
+            </h3>
+            <p className="truncate text-xs font-medium text-[#A37835]">
+              {current.authorRole}
+              {current.location ? ` • ${current.location}` : ''}
+            </p>
+          </div>
+          <span className="shrink-0 rounded-full border border-[#E8D7B8] bg-white px-2.5 py-0.5 text-[11px] font-bold text-[#7A561E]">
+            {safeIdx + 1} / {videoItems.length}
+          </span>
+        </div>
       </div>
 
-      {/* Caption & Responsive Card Thumbnails Strip */}
-      <div className="space-y-4">
-        <div className="text-center">
-          <h3 className="text-lg font-bold text-gray-900 sm:text-xl">{current.authorName}</h3>
-          <p className="text-xs font-semibold text-[#A37835] sm:text-sm">
-            {current.authorRole}
-            {current.location ? ` • ${current.location}` : ''}
-          </p>
-          {current.quote && (
-            <p className="mx-auto mt-2 max-w-2xl text-xs text-gray-600 sm:text-sm">{current.quote}</p>
-          )}
-        </div>
-
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {videoItems.map((item, idx) => {
-            const itemThumb = getThumbnailUrl(item, item.youtubeId);
-            const active = idx === activeIndex;
-            return (
-              <button
-                key={item._id}
-                type="button"
-                onClick={() => {
-                  setActiveIndex(idx);
-                  setExplicitPlay(true);
-                }}
-                className={`group flex items-center gap-3 rounded-2xl border p-3 text-left transition ${
-                  active
-                    ? 'border-[#A37835] bg-[#FAF6ED] shadow-md'
-                    : 'border-[#E8D7B8] bg-white hover:border-[#A37835]/60 hover:bg-[#FAF6ED]/60'
-                }`}
-              >
-                <div className="relative h-16 w-24 shrink-0 overflow-hidden rounded-xl bg-gray-900">
-                  {itemThumb ? (
-                    <img
-                      src={itemThumb}
-                      alt={item.authorName}
-                      className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
-                    />
-                  ) : null}
-                  <span className="absolute inset-0 flex items-center justify-center bg-black/25">
-                    <Play className="h-5 w-5 fill-white text-white" />
-                  </span>
+      {/* Balanced Thumbnail Grid Selector */}
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+        {videoItems.map((item, idx) => {
+          const itemThumb = getThumbnailUrl(item, item.youtubeId);
+          const active = idx === safeIdx;
+          return (
+            <button
+              key={item._id}
+              type="button"
+              onClick={() => {
+                setActiveIndex(idx);
+                setExplicitPlay(true);
+              }}
+              className={`group flex items-center gap-3 overflow-hidden rounded-2xl border p-2.5 text-left transition ${
+                active
+                  ? 'border-[#A37835] bg-[#FAF6ED] shadow-sm'
+                  : 'border-[#E8D7B8] bg-white hover:border-[#A37835]/60 hover:bg-[#FAF6ED]/60'
+              }`}
+            >
+              <div className="relative aspect-video w-24 shrink-0 overflow-hidden rounded-xl bg-gray-900">
+                {itemThumb && (
+                  <img
+                    src={itemThumb}
+                    alt={item.authorName}
+                    className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                  />
+                )}
+                <span className="absolute inset-0 flex items-center justify-center bg-black/25">
+                  <Play className="h-4 w-4 fill-white text-white" />
+                </span>
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="line-clamp-2 text-xs font-bold leading-snug text-gray-900">
+                  {item.authorName}
                 </div>
-                <div className="min-w-0 flex-1">
-                  <div className="line-clamp-2 text-xs font-bold text-gray-900 sm:text-sm">
-                    {item.authorName}
-                  </div>
-                  <div className="mt-0.5 truncate text-[11px] font-medium text-[#A37835]">
-                    {item.authorRole}
-                  </div>
+                <div className="mt-0.5 truncate text-[11px] font-medium text-[#A37835]">
+                  {item.authorRole}
                 </div>
-              </button>
-            );
-          })}
-        </div>
+              </div>
+            </button>
+          );
+        })}
       </div>
     </div>
   );

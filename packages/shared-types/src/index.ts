@@ -11,6 +11,8 @@ import type {
   PaymentStatus,
   PermissionAction,
   PopupFrequency,
+  ImageDisplayMode,
+  ImageFocalPosition,
   RoleCode,
   StockMovementType,
   UnitType,
@@ -530,6 +532,8 @@ export interface BannerDTO {
   description?: string;
   imageUrl: string;
   mobileImageUrl?: string;
+  imageFit?: ImageDisplayMode;
+  imagePosition?: ImageFocalPosition;
   ctaText?: string;
   ctaLink?: string;
   placement: 'HERO' | 'PROMO' | 'MOBILE_HOME';
@@ -559,6 +563,8 @@ export interface PromotionDTO {
   popupSubtitle?: string;
   popupDescription?: string;
   popupImageUrl?: string;
+  popupImageFit?: ImageDisplayMode;
+  popupImagePosition?: ImageFocalPosition;
   popupCtaText?: string;
   popupCtaLink?: string;
   popupFrequency: PopupFrequency;
@@ -586,6 +592,7 @@ export interface TestimonialDTO {
   quote?: string;
   videoUrl?: string;
   avatarUrl?: string;
+  sortOrder?: number;
   isFeatured: boolean;
   isActive: boolean;
 }

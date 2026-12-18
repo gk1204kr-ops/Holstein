@@ -128,11 +128,13 @@ export function PromoPopupModal() {
         </button>
 
         {activeOffer.popupImageUrl && (
-          <div className="relative h-44 w-full overflow-hidden bg-[#1E5B32] sm:h-52">
+          <div className="relative flex aspect-[16/10] w-full items-center justify-center overflow-hidden bg-[#1E5B32]">
             <img
               src={activeOffer.popupImageUrl}
               alt={activeOffer.popupTitle || activeOffer.title}
-              className="h-full w-full object-cover"
+              className={`h-full w-full ${
+                activeOffer.popupImageFit === 'COVER' ? 'object-cover' : 'object-contain bg-[#FAF6ED]'
+              }`}
             />
             <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-transparent" />
             <div className="absolute bottom-3 left-5 right-5 flex flex-wrap items-center gap-2">

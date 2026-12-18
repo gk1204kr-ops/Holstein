@@ -1,5 +1,12 @@
 import mongoose, { Schema, Document } from 'mongoose';
-import { CMS_SECTION_KEYS, CmsSectionKey } from '@holstein/constants';
+import {
+  CMS_SECTION_KEYS,
+  CmsSectionKey,
+  IMAGE_DISPLAY_MODES,
+  IMAGE_FOCAL_POSITIONS,
+  ImageDisplayMode,
+  ImageFocalPosition,
+} from '@holstein/constants';
 
 export interface IWebsiteContent extends Document {
   sectionKey: CmsSectionKey;
@@ -40,6 +47,8 @@ export interface IBanner extends Document {
   description?: string;
   imageUrl: string;
   mobileImageUrl?: string;
+  imageFit?: ImageDisplayMode;
+  imagePosition?: ImageFocalPosition;
   ctaText?: string;
   ctaLink?: string;
   placement: 'HERO' | 'PROMO' | 'MOBILE_HOME';
@@ -54,6 +63,8 @@ const bannerSchema = new Schema<IBanner>(
     description: { type: String },
     imageUrl: { type: String, required: true },
     mobileImageUrl: { type: String },
+    imageFit: { type: String, enum: IMAGE_DISPLAY_MODES, default: 'COVER' },
+    imagePosition: { type: String, enum: IMAGE_FOCAL_POSITIONS, default: 'center' },
     ctaText: { type: String },
     ctaLink: { type: String },
     placement: { type: String, enum: ['HERO', 'PROMO', 'MOBILE_HOME'], default: 'HERO' },
@@ -71,6 +82,7 @@ export interface ITestimonial extends Document {
   quote?: string;
   videoUrl?: string;
   avatarUrl?: string;
+  sortOrder?: number;
   isFeatured: boolean;
   isActive: boolean;
 }
@@ -84,6 +96,7 @@ const testimonialSchema = new Schema<ITestimonial>(
     quote: { type: String },
     videoUrl: { type: String },
     avatarUrl: { type: String },
+    sortOrder: { type: Number, default: 0 },
     isFeatured: { type: Boolean, default: true },
     isActive: { type: Boolean, default: true },
   },

@@ -107,15 +107,6 @@ const FALLBACK_TESTIMONIALS: TestimonialDTO[] = [
     isActive: true,
   },
   {
-    _id: 'yt-5',
-    authorName: 'हरियाणा के किसान बता रहे हैं असली सच्चाई! - Holstein Feeds',
-    authorRole: 'Haryana Dairy Farmers',
-    rating: 5,
-    videoUrl: 'https://youtu.be/Lkdp34kR5_U?si=yMtukG_SSrN19ltV',
-    isFeatured: true,
-    isActive: true,
-  },
-  {
     _id: 'yt-6',
     authorName: 'दूध बढ़ाने का असली समाधान है – Holstein Feeds',
     authorRole: 'Holstein Customer Story',
@@ -497,6 +488,16 @@ export default async function HomePage() {
           title={difference?.title}
           subtitle={difference?.subtitle}
           imageUrl={difference?.imageUrl || 'https://hihello-iota.vercel.app/d.png'}
+          imageFit={
+            difference?.metadata?.imageFit === 'COVER' || difference?.metadata?.imageFit === 'CONTAIN'
+              ? difference.metadata.imageFit
+              : 'CONTAIN'
+          }
+          imagePosition={
+            typeof difference?.metadata?.imagePosition === 'string'
+              ? (difference.metadata.imagePosition as 'center' | 'top' | 'bottom' | 'left' | 'right')
+              : 'center'
+          }
           items={difference?.items as DifferenceTabItem[] | undefined}
         />
       )}

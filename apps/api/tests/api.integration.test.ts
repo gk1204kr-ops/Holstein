@@ -335,14 +335,18 @@ describe('Holstein Centralized API Integration Suite', () => {
       .set('Authorization', `Bearer ${adminToken}`)
       .send({
         title: 'Monsoon Nutrition Campaign',
+        description: 'Minerals and buffers for humid monsoon lactation.',
         imageUrl: 'https://hihello-iota.vercel.app/hb1.png',
+        imageFit: 'CONTAIN',
+        imagePosition: 'center',
         ctaText: 'Shop Now',
         ctaLink: '/products',
         placement: 'HERO',
-        sortOrder: 2,
+        sortOrder: 5,
         isActive: true,
       });
     expect(bannerCreate.status).toBe(201);
+    expect(bannerCreate.body.data.imageFit).toBe('CONTAIN');
     const bannerId = bannerCreate.body.data._id;
 
     const feedUpdate = await request(app)
@@ -362,6 +366,13 @@ describe('Holstein Centralized API Integration Suite', () => {
     const publicRes = await request(app).get('/api/v1/cms/public');
     expect(publicRes.status).toBe(200);
     expect(publicRes.body.data.sections.NUTRITIOUS_FEED.images).toHaveLength(1);
+    expect(publicRes.body.data.banners.filter((b: { placement: string }) => b.placement === 'HERO').length).toBeGreaterThanOrEqual(4);
+    expect(
+      publicRes.body.data.testimonials.some(
+        (t: { authorRole?: string; videoUrl?: string }) =>
+          t.authorRole === 'Haryana Dairy Farmers' || String(t.videoUrl || '').includes('Lkdp34kR5_U'),
+      ),
+    ).toBe(false);
     expect(publicRes.body.data.banners.some((b: { _id: string }) => b._id === bannerId)).toBe(true);
 
     const delBanner = await request(app)

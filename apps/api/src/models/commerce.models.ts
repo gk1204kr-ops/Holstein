@@ -1,5 +1,9 @@
 import mongoose, { Schema, Document } from 'mongoose';
 import {
+  IMAGE_DISPLAY_MODES,
+  IMAGE_FOCAL_POSITIONS,
+  ImageDisplayMode,
+  ImageFocalPosition,
   ORDER_STATUSES,
   OrderStatus,
   PAYMENT_STATUSES,
@@ -190,6 +194,8 @@ export interface IPromotion extends Document {
   popupSubtitle?: string;
   popupDescription?: string;
   popupImageUrl?: string;
+  popupImageFit?: ImageDisplayMode;
+  popupImagePosition?: ImageFocalPosition;
   popupCtaText?: string;
   popupCtaLink?: string;
   popupFrequency: PopupFrequency;
@@ -222,6 +228,8 @@ const promotionSchema = new Schema<IPromotion>(
     popupSubtitle: { type: String, trim: true },
     popupDescription: { type: String, trim: true },
     popupImageUrl: { type: String, trim: true },
+    popupImageFit: { type: String, enum: IMAGE_DISPLAY_MODES, default: 'CONTAIN' },
+    popupImagePosition: { type: String, enum: IMAGE_FOCAL_POSITIONS, default: 'center' },
     popupCtaText: { type: String, trim: true },
     popupCtaLink: { type: String, trim: true },
     popupFrequency: { type: String, enum: POPUP_FREQUENCIES, default: 'ONCE_PER_SESSION' },
