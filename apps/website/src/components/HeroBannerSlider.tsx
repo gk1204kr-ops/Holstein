@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react';
 import type { ImageDisplayMode, ImageFocalPosition } from '@holstein/constants';
 import type { BannerDTO } from '@holstein/shared-types';
 
@@ -32,7 +32,7 @@ export function HeroBannerSlider({
   cmsSlides,
   banners,
   fallback,
-  autoPlayMs = 6000,
+  autoPlayMs = 5000,
 }: {
   cmsSlides?: DynamicHeroSlide[];
   banners: BannerDTO[];
@@ -91,10 +91,12 @@ export function HeroBannerSlider({
           ];
 
   const [index, setIndex] = useState(0);
-  const [paused, setPaused] = useState(false);
+  const [hoverPaused, setHoverPaused] = useState(false);
+  const [manualPaused, setManualPaused] = useState(false);
   const touchStartX = useRef<number | null>(null);
 
   const isMultiSlide = slides.length > 1;
+  const paused = hoverPaused || manualPaused;
 
   useEffect(() => {
     if (!isMultiSlide || paused) return;
@@ -106,11 +108,6 @@ export function HeroBannerSlider({
 
   const safeIndex = index % slides.length;
   const current = slides[safeIndex];
-  const effectiveFit = current.imageFit || 'CONTAIN';
-  const desktopImgCls =
-    effectiveFit === 'COVER'
-      ? `max-h-[540px] object-cover ${POSITION_CLS[current.imagePosition || 'center'] || 'object-center'}`
-      : 'max-h-[580px] object-contain bg-white';
 
   const handlePrev = () => setIndex((i) => (i - 1 + slides.length) % slides.length);
   const handleNext = () => setIndex((i) => (i + 1) % slides.length);
@@ -118,8 +115,8 @@ export function HeroBannerSlider({
   return (
     <section
       className="relative w-full overflow-hidden border-b border-[#E8D7B8] bg-[#FAF6ED]"
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
+      onMouseEnter={() => setHoverPaused(true)}
+      onMouseLeave={() => setHoverPaused(false)}
       onTouchStart={(e) => {
         touchStartX.current = e.touches[0]?.clientX ?? null;
       }}
@@ -134,40 +131,63 @@ export function HeroBannerSlider({
         touchStartX.current = null;
       }}
     >
-      {/* Unobstructed Full-Image Stage (defaults to contain so zero edges/faces/products crop) */}
-      <div className="relative w-full bg-white">
-        {current.mobileImageUrl ? (
-          <>
-            <img
-              key={`${current.id}-desktop`}
-              src={current.imageUrl}
-              alt={current.title}
-              className={`hidden w-full transition-opacity duration-500 md:block ${desktopImgCls}`}
-            />
-            <img
-              key={`${current.id}-mobile`}
-              src={current.mobileImageUrl}
-              alt={current.title}
-              className="block max-h-[420px] w-full object-contain transition-opacity duration-500 md:hidden"
-            />
-          </>
-        ) : (
-          <img
-            key={current.id}
-            src={current.imageUrl}
-            alt={current.title}
-            className={`block h-auto w-full transition-opacity duration-500 ${desktopImgCls}`}
-          />
-        )}
+      {/* Animated Horizontal Sliding Carousel Track (Uncropped & Responsive) */}
+      <div className="relative w-full overflow-hidden bg-white">
+        <div
+          className="flex w-full transition-transform duration-700 ease-out will-change-transform"
+          style={{ transform: `translateX(-${safeIndex * 100}%)` }}
+        >
+          {slides.map((slide) => {
+            const fit = slide.imageFit || 'CONTAIN';
+            const posCls = POSITION_CLS[slide.imagePosition || 'center'] || 'object-center';
+            const desktopImgCls =
+              fit === 'COVER'
+                ? `h-[240px] sm:h-[380px] lg:h-[500px] w-full object-cover ${posCls}`
+                : 'mx-auto h-auto max-h-[540px] w-full object-contain bg-white';
 
-        {/* Carousel Prev/Next Controls shown ONLY when multiple banners are active */}
+            const slideVisual = slide.mobileImageUrl ? (
+              <>
+                <img
+                  src={slide.imageUrl}
+                  alt={slide.title}
+                  className={`hidden md:block ${desktopImgCls}`}
+                />
+                <img
+                  src={slide.mobileImageUrl}
+                  alt={slide.title}
+                  className="block max-h-[420px] w-full object-contain md:hidden"
+                />
+              </>
+            ) : (
+              <img
+                src={slide.imageUrl}
+                alt={slide.title}
+                className={`block ${desktopImgCls}`}
+              />
+            );
+
+            return (
+              <div key={slide.id} className="w-full shrink-0 bg-white">
+                {slide.ctaLink ? (
+                  <Link href={slide.ctaLink} className="block w-full focus:outline-none">
+                    {slideVisual}
+                  </Link>
+                ) : (
+                  slideVisual
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Floating Carousel Controls + Overlay Pagination Pill (visible whenever >1 banner) */}
         {isMultiSlide && (
           <>
             <button
               type="button"
               onClick={handlePrev}
               aria-label="Previous Hero Banner"
-              className="absolute left-3 top-1/2 z-20 -translate-y-1/2 rounded-full bg-white/90 p-2 text-gray-900 shadow-lg backdrop-blur transition hover:bg-white sm:left-4 sm:p-2.5"
+              className="absolute left-2.5 top-1/2 z-20 -translate-y-1/2 rounded-full border border-[#E8D7B8] bg-white/95 p-2 text-gray-900 shadow-lg backdrop-blur transition hover:scale-105 hover:bg-white sm:left-5 sm:p-3"
             >
               <ChevronLeft className="h-5 w-5" />
             </button>
@@ -176,20 +196,53 @@ export function HeroBannerSlider({
               type="button"
               onClick={handleNext}
               aria-label="Next Hero Banner"
-              className="absolute right-3 top-1/2 z-20 -translate-y-1/2 rounded-full bg-white/90 p-2 text-gray-900 shadow-lg backdrop-blur transition hover:bg-white sm:right-4 sm:p-2.5"
+              className="absolute right-2.5 top-1/2 z-20 -translate-y-1/2 rounded-full border border-[#E8D7B8] bg-white/95 p-2 text-gray-900 shadow-lg backdrop-blur transition hover:scale-105 hover:bg-white sm:right-5 sm:p-3"
             >
               <ChevronRight className="h-5 w-5" />
             </button>
+
+            {/* Bottom-center Carousel Progress Dots + Counter Badge over Stage Bottom */}
+            <div className="pointer-events-none absolute inset-x-0 bottom-3 z-20 flex justify-center px-4">
+              <div className="pointer-events-auto inline-flex items-center gap-2 rounded-full border border-white/25 bg-gray-900/75 px-3 py-1.5 text-white shadow-lg backdrop-blur-md">
+                <span className="text-[11px] font-bold tracking-wider text-[#F4D58D]">
+                  0{safeIndex + 1} / 0{slides.length}
+                </span>
+                <div className="flex items-center gap-1.5">
+                  {slides.map((s, idx) => (
+                    <button
+                      key={`dot-${s.id}`}
+                      type="button"
+                      onClick={() => setIndex(idx)}
+                      aria-label={`Go to banner ${idx + 1}: ${s.title}`}
+                      className={`h-2 rounded-full transition-all duration-300 ${
+                        idx === safeIndex
+                          ? 'w-7 bg-[#E5BD6B]'
+                          : 'w-2 bg-white/50 hover:bg-white/80'
+                      }`}
+                    />
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setManualPaused((p) => !p)}
+                  aria-label={manualPaused ? 'Play hero slider' : 'Pause hero slider'}
+                  className="ml-0.5 rounded-full bg-white/15 p-1 text-white transition hover:bg-white/25"
+                >
+                  {manualPaused ? <Play className="h-3 w-3" /> : <Pause className="h-3 w-3" />}
+                </button>
+              </div>
+            </div>
           </>
         )}
       </div>
 
-      {/* Structured Readable Hero Text & CTA Strip Below Artwork (never clips/overlaps banner imagery) */}
-      <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:py-7">
+      {/* Readable Hero Caption, CTAs & Named Slide Tabs Below Banner Image */}
+      <div className="mx-auto max-w-7xl px-4 py-5 sm:px-6 lg:py-6">
         <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
           <div className="max-w-3xl space-y-1.5">
             {current.subtitle && (
-              <span className="inline-flex items-center rounded-full border border-[#E8D7B8] bg-white px-3.5 py-1 text-[11px] font-bold uppercase tracking-widest text-[#A37835]">
+              <span className="inline-flex items-center gap-2 rounded-full border border-[#E8D7B8] bg-white px-3.5 py-1 text-xs font-bold uppercase tracking-[0.14em] text-[#8F6526]">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#B4843D]" />
                 {current.subtitle}
               </span>
             )}
@@ -203,7 +256,7 @@ export function HeroBannerSlider({
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 shrink-0">
+          <div className="flex shrink-0 flex-wrap items-center gap-3">
             {current.ctaText && (
               <Link
                 href={current.ctaLink || '/products'}
@@ -223,23 +276,29 @@ export function HeroBannerSlider({
           </div>
         </div>
 
-        {/* Slide Indicators shown ONLY when multiple banners are active */}
+        {/* Named Banner Quick-Switcher Tabs shown ONLY when multiple banners are active */}
         {isMultiSlide && (
-          <div className="mt-5 flex flex-wrap items-center justify-center gap-2 border-t border-[#E8D7B8]/70 pt-4">
+          <div className="mt-4 grid grid-cols-2 gap-2 border-t border-[#E8D7B8]/70 pt-3.5 sm:grid-cols-4">
             {slides.map((s, idx) => (
               <button
-                key={s.id}
+                key={`tab-${s.id}`}
                 type="button"
                 onClick={() => setIndex(idx)}
                 aria-label={`Hero banner ${idx + 1}: ${s.title}`}
-                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold transition ${
+                className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-left text-xs font-bold transition ${
                   idx === safeIndex
-                    ? 'bg-[#A37835] text-white shadow-sm'
-                    : 'border border-[#E8D7B8] bg-white text-gray-700 hover:bg-[#FDF3DB]'
+                    ? 'border-[#A37835] bg-[#A37835] text-white shadow-sm'
+                    : 'border-[#E8D7B8] bg-white text-gray-700 hover:bg-[#FDF3DB]'
                 }`}
               >
-                <span>0{idx + 1}</span>
-                <span className="hidden max-w-[160px] truncate sm:inline">{s.title}</span>
+                <span
+                  className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-black ${
+                    idx === safeIndex ? 'bg-white text-[#A37835]' : 'bg-[#FAF6ED] text-[#A37835]'
+                  }`}
+                >
+                  {idx + 1}
+                </span>
+                <span className="truncate">{s.title}</span>
               </button>
             ))}
           </div>

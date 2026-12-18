@@ -570,6 +570,7 @@ export default function AdminCmsPage() {
         if (sectionForm.secondaryCtaHref.trim()) existingMeta.secondaryCtaHref = sectionForm.secondaryCtaHref.trim();
         existingMeta.quickCards = sectionForm.items;
         existingMeta.heroBanners = sectionForm.heroBanners.slice(0, 4);
+        existingMeta.heroSlidesCustomized = true;
 
         const firstActiveHero =
           sectionForm.heroBanners.find((b) => b.isActive && b.imageUrl.trim()) || sectionForm.heroBanners[0];
@@ -1176,13 +1177,23 @@ export default function AdminCmsPage() {
                   </div>
                   <div>
                     <label className="mb-1 block font-semibold text-gray-700 dark:text-slate-300">
-                      Section Eyebrow Label / Subtitle <span className="font-normal text-gray-400">(e.g. WHO WE ARE)</span>
+                      Section Eyebrow Label / Subtitle{' '}
+                      <span className="font-normal text-gray-400">
+                        (Shown above section title, e.g. HOLISTIC DAIRY CARE, BALANCED RATION PROGRAMS)
+                      </span>
                     </label>
                     <input
                       value={sectionForm.subtitle}
                       onChange={(e) => updateSectionForm((p) => ({ ...p, subtitle: e.target.value }))}
+                      placeholder="e.g. HOLISTIC DAIRY CARE"
                       className="w-full rounded-xl border border-[#E6DEC8] px-3 py-2"
                     />
+                    {sectionForm.subtitle.trim() && (
+                      <div className="mt-1.5 inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.14em] text-[#A37835] dark:text-[#E5BD6B]">
+                        <span className="h-0.5 w-4 bg-[#C99C4D]" />
+                        {sectionForm.subtitle}
+                      </div>
+                    )}
                   </div>
                   <div>
                     <label className="mb-1 block font-semibold text-gray-700 dark:text-slate-300">

@@ -263,9 +263,32 @@ describe('Holstein Centralized API Integration Suite', () => {
         sectionKey: 'HERO_BANNER',
         title: 'Enterprise Dairy Nutrition Updated Live',
         subtitle: 'Managed directly via Admin CMS',
+        metadata: {
+          heroBanners: [
+            {
+              id: 'hero-primary',
+              title: 'Enterprise Dairy Nutrition Updated Live',
+              imageUrl: 'https://hihello-iota.vercel.app/hb1.png',
+              isActive: true,
+            },
+          ],
+        },
         isPublished: true,
       });
     expect(updateCms.status).toBe(200);
+
+    const adminSections = await request(app)
+      .get('/api/v1/cms/sections')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(adminSections.status).toBe(200);
+    const whyChooseAdmin = adminSections.body.data.find(
+      (s: { sectionKey: string }) => s.sectionKey === 'WHY_CHOOSE_HOLSTEIN',
+    );
+    const feedAdmin = adminSections.body.data.find(
+      (s: { sectionKey: string }) => s.sectionKey === 'NUTRITIOUS_FEED',
+    );
+    expect(whyChooseAdmin.subtitle).toBe('HOLISTIC DAIRY CARE');
+    expect(feedAdmin.subtitle).toBe('BALANCED RATION PROGRAMS');
 
     const publicCms = await request(app).get('/api/v1/cms/public');
     expect(publicCms.status).toBe(200);
@@ -273,6 +296,8 @@ describe('Holstein Centralized API Integration Suite', () => {
       'Enterprise Dairy Nutrition Updated Live',
     );
     expect(publicCms.body.data.sections.HERO_BANNER.metadata.heroBanners).toHaveLength(4);
+    expect(publicCms.body.data.sections.WHY_CHOOSE_HOLSTEIN.subtitle).toBe('HOLISTIC DAIRY CARE');
+    expect(publicCms.body.data.sections.NUTRITIOUS_FEED.subtitle).toBe('BALANCED RATION PROGRAMS');
   });
 
   it('creates, updates, lists, and deletes a category dynamically via Admin API', async () => {

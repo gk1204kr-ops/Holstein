@@ -21,64 +21,10 @@ import { recordAuditLog } from '../../middleware/audit';
 import { getCloudinaryClient } from '../../config/integrations';
 import { AppError } from '../../utils/AppError';
 import { sendSuccess } from '../../utils/apiResponse';
+import { DEFAULT_CMS_SECTIONS, DEFAULT_HERO_SLIDES } from './cms.defaults';
 
 export const cmsRouter: Router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 } });
-
-const DEFAULT_HERO_SLIDES = [
-  {
-    id: 'hero-1',
-    title: 'Feed The Future — Precision Dairy Nutrition',
-    subtitle: 'MMC GROUP SISTER CONCERN • EST. 2001',
-    description:
-      'Scientifically balanced cattle & buffalo feeds engineered for peak milk yield, herd fertility, and metabolic health.',
-    imageUrl: 'https://hihello-iota.vercel.app/hb1.png',
-    imageFit: 'CONTAIN',
-    imagePosition: 'center',
-    ctaText: 'Explore Holstein India',
-    ctaLink: '/about',
-    isActive: true,
-  },
-  {
-    id: 'hero-2',
-    title: 'Xtra Milk 8000 — Built for High-Yield Dairy Herds',
-    subtitle: 'HIGH LACTATION PERFORMANCE FORMULA',
-    description:
-      'Enriched with bypass protein, live yeast probiotics, and chelated trace minerals. Order online with GST invoicing.',
-    imageUrl: 'https://hihello-iota.vercel.app/ab3.png',
-    imageFit: 'CONTAIN',
-    imagePosition: 'center',
-    ctaText: 'Shop Xtra Milk Range',
-    ctaLink: '/products',
-    isActive: true,
-  },
-  {
-    id: 'hero-3',
-    title: 'Stage-Specific Cattle Ration & Calf Growth Care',
-    subtitle: 'NUTRITIOUS FEED • HEALTHY CATTLE',
-    description:
-      'Dedicated nutritional programs covering calves, transition dry cows, high-yielding HF cows, and Murrah buffaloes.',
-    imageUrl: 'https://hihello-iota.vercel.app/sl.png',
-    imageFit: 'CONTAIN',
-    imagePosition: 'center',
-    ctaText: 'View Feed Programs',
-    ctaLink: '/nutritious-feed',
-    isActive: true,
-  },
-  {
-    id: 'hero-4',
-    title: 'Partner With Holstein Across North India',
-    subtitle: 'DEALERSHIP & INSTITUTIONAL SUPPLY',
-    description:
-      'Join 200+ progressive dairy farms and authorized dealers receiving reliable mill-fresh cattle feed logistics.',
-    imageUrl: 'https://hihello-iota.vercel.app/ab1.png',
-    imageFit: 'CONTAIN',
-    imagePosition: 'center',
-    ctaText: 'Apply for Dealership',
-    ctaLink: '/dealer-enquiry',
-    isActive: true,
-  },
-];
 
 function hydrateHeroSlidesOnSection(
   heroSection: Record<string, unknown> | undefined,
@@ -86,25 +32,35 @@ function hydrateHeroSlidesOnSection(
 ) {
   if (!heroSection) return;
   const meta = { ...((heroSection.metadata as Record<string, unknown>) || {}) };
-  const existingSlides = Array.isArray(meta.heroBanners) ? meta.heroBanners : [];
-  if (existingSlides.length > 0) return;
+  const existingSlides = Array.isArray(meta.heroBanners)
+    ? (meta.heroBanners as Array<Record<string, unknown>>)
+    : [];
 
-  const firstBannerUrl =
-    typeof heroSection.imageUrl === 'string' && heroSection.imageUrl
-      ? heroSection.imageUrl
-      : DEFAULT_HERO_SLIDES[0].imageUrl;
+  // Respect explicit admin customization when saved from CMS with >= 1 slide,
+  // EXCEPT backfill legacy 1-slide auto-migrations where heroSlidesCustomized is unset.
+  if (meta.heroSlidesCustomized === true && existingSlides.length > 0) {
+    return;
+  }
+  if (existingSlides.length >= 4) {
+    return;
+  }
 
-  const merged: Array<Record<string, unknown>> = [
-    {
-      ...DEFAULT_HERO_SLIDES[0],
-      title: heroSection.title || DEFAULT_HERO_SLIDES[0].title,
-      subtitle: meta.badge || DEFAULT_HERO_SLIDES[0].subtitle,
-      description: heroSection.subtitle || DEFAULT_HERO_SLIDES[0].description,
-      imageUrl: firstBannerUrl,
-      ctaText: heroSection.ctaLabel || DEFAULT_HERO_SLIDES[0].ctaText,
-      ctaLink: heroSection.ctaHref || DEFAULT_HERO_SLIDES[0].ctaLink,
-    },
-  ];
+  const merged: Array<Record<string, unknown>> = existingSlides.length > 0
+    ? [...existingSlides]
+    : [
+        {
+          ...DEFAULT_HERO_SLIDES[0],
+          title: heroSection.title || DEFAULT_HERO_SLIDES[0].title,
+          subtitle: meta.badge || DEFAULT_HERO_SLIDES[0].subtitle,
+          description: heroSection.subtitle || DEFAULT_HERO_SLIDES[0].description,
+          imageUrl:
+            typeof heroSection.imageUrl === 'string' && heroSection.imageUrl
+              ? heroSection.imageUrl
+              : DEFAULT_HERO_SLIDES[0].imageUrl,
+          ctaText: heroSection.ctaLabel || DEFAULT_HERO_SLIDES[0].ctaText,
+          ctaLink: heroSection.ctaHref || DEFAULT_HERO_SLIDES[0].ctaLink,
+        },
+      ];
 
   for (const lb of legacyBanners) {
     if (merged.length >= 4) break;
@@ -125,7 +81,7 @@ function hydrateHeroSlidesOnSection(
     }
   }
 
-  for (const def of DEFAULT_HERO_SLIDES.slice(1)) {
+  for (const def of DEFAULT_HERO_SLIDES) {
     if (merged.length >= 4) break;
     if (!merged.some((m) => m.imageUrl === def.imageUrl)) {
       merged.push(def);
@@ -150,7 +106,7 @@ cmsRouter.get('/cms/public', async (_req, res, next) => {
       dealersCount,
       productsCount,
     ] = await Promise.all([
-      WebsiteContentModel.find({ isPublished: true }).lean(),
+      WebsiteContentModel.find().lean(),
       BannerModel.find({ isActive: true }).sort({ sortOrder: 1, createdAt: 1 }).lean(),
       TestimonialModel.find({
         isActive: true,
@@ -171,10 +127,22 @@ cmsRouter.get('/cms/public', async (_req, res, next) => {
     for (const sec of sectionsList) {
       sections[sec.sectionKey] = sec as unknown as Record<string, unknown>;
     }
+    for (const def of DEFAULT_CMS_SECTIONS) {
+      if (!sections[def.sectionKey]) {
+        sections[def.sectionKey] = { ...def } as unknown as Record<string, unknown>;
+      }
+    }
     hydrateHeroSlidesOnSection(
       sections['HERO_BANNER'],
       banners as unknown as Array<Record<string, unknown>>,
     );
+
+    // Filter out explicitly unpublished sections after hydration
+    for (const key of Object.keys(sections)) {
+      if (sections[key]?.isPublished === false) {
+        delete sections[key];
+      }
+    }
 
     return sendSuccess(res, {
       sections,
@@ -196,6 +164,12 @@ cmsRouter.get('/cms/sections', async (_req, res, next) => {
       BannerModel.find({ placement: 'HERO' }).sort({ sortOrder: 1 }).lean(),
     ]);
     const mapped = sections.map((s) => s as unknown as Record<string, unknown>);
+    const existingKeys = new Set(mapped.map((m) => String(m.sectionKey)));
+    for (const def of DEFAULT_CMS_SECTIONS) {
+      if (!existingKeys.has(def.sectionKey)) {
+        mapped.push({ ...def } as unknown as Record<string, unknown>);
+      }
+    }
     const hero = mapped.find((s) => s.sectionKey === 'HERO_BANNER');
     hydrateHeroSlidesOnSection(hero, banners as unknown as Array<Record<string, unknown>>);
     return sendSuccess(res, mapped);
