@@ -104,80 +104,78 @@ export function HolsteinDifferenceTabs({
           </Link>
         </div>
 
-        {/* Balanced equal-height grid: eliminates vacant vertical void & scales cleanly with any card count */}
-        <div className="grid items-stretch gap-6 lg:grid-cols-12">
-          {/* Interactive Cards Column */}
-          <div className="order-2 flex flex-col justify-between gap-3 lg:order-1 lg:col-span-5">
-            <div className="flex flex-1 flex-col justify-between gap-2.5">
-              {tabs.map((tab, idx) => {
-                const Icon = TAB_ICONS[idx % TAB_ICONS.length];
-                const isActive = idx === safeActiveIdx;
-                const copy = tab.description || tab.desc || '';
-                return (
-                  <button
-                    key={`${tab.title}-${idx}`}
-                    type="button"
-                    onClick={() => setActiveIdx(idx)}
-                    aria-expanded={isActive}
-                    className={`flex w-full flex-col rounded-2xl border px-4 py-3.5 text-left transition-all ${
-                      isActive
-                        ? 'flex-1 border-[#7A561E] bg-[#FAF6ED] shadow-md'
-                        : 'border-[#C99C4D]/70 bg-white/55 hover:bg-white/85'
-                    }`}
-                  >
-                    <div className="flex w-full items-center justify-between gap-3">
-                      <span className="flex items-center gap-3">
-                        <span
-                          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
-                            isActive ? 'bg-[#A37835] text-white' : 'bg-[#FAF6ED] text-[#8C6324]'
-                          }`}
-                        >
-                          <Icon className="h-4 w-4" />
-                        </span>
-                        <span className="text-sm font-bold text-[#2D210E] sm:text-[15px]">
-                          {tab.title}
-                        </span>
-                      </span>
-                      <ChevronRight
-                        className={`h-4 w-4 shrink-0 text-[#7A561E] transition-transform ${
-                          isActive ? 'rotate-90' : ''
+        {/* Even 6/6 split with top-aligned compact cards (prevents stretching or vacant space) */}
+        <div className="grid items-start gap-6 lg:grid-cols-12">
+          {/* Interactive Compact Cards Column */}
+          <div className="order-2 space-y-2.5 lg:order-1 lg:col-span-6">
+            {tabs.map((tab, idx) => {
+              const Icon = TAB_ICONS[idx % TAB_ICONS.length];
+              const isActive = idx === safeActiveIdx;
+              const copy = tab.description || tab.desc || '';
+              return (
+                <button
+                  key={`${tab.title}-${idx}`}
+                  type="button"
+                  onClick={() => setActiveIdx(idx)}
+                  aria-expanded={isActive}
+                  className={`flex w-full flex-col rounded-2xl border px-4 py-3.5 text-left transition-all ${
+                    isActive
+                      ? 'border-[#7A561E] bg-[#FAF6ED] shadow-md'
+                      : 'border-[#C99C4D]/70 bg-white/55 hover:bg-white/85'
+                  }`}
+                >
+                  <div className="flex w-full items-center justify-between gap-3">
+                    <span className="flex items-center gap-3">
+                      <span
+                        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
+                          isActive ? 'bg-[#A37835] text-white' : 'bg-[#FAF6ED] text-[#8C6324]'
                         }`}
+                      >
+                        <Icon className="h-4 w-4" />
+                      </span>
+                      <span className="text-sm font-bold text-[#2D210E] sm:text-[15px]">
+                        {tab.title}
+                      </span>
+                    </span>
+                    <ChevronRight
+                      className={`h-4 w-4 shrink-0 text-[#7A561E] transition-transform ${
+                        isActive ? 'rotate-90' : ''
+                      }`}
+                    />
+                  </div>
+
+                  {isActive && copy && (
+                    <div className="mt-2.5 border-t border-[#E8D7B8] pt-2.5 pl-11">
+                      <RichHtmlContent
+                        content={copy}
+                        className="text-xs leading-relaxed text-[#3B290F] sm:text-sm"
                       />
                     </div>
-
-                    {isActive && copy && (
-                      <div className="mt-2.5 border-t border-[#E8D7B8] pt-2.5 pl-11">
-                        <RichHtmlContent
-                          content={copy}
-                          className="text-xs leading-relaxed text-[#3B290F] sm:text-sm"
-                        />
-                      </div>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
+                  )}
+                </button>
+              );
+            })}
           </div>
 
-          {/* Balanced Right Visual Banner Container */}
-          <div className="order-1 flex flex-col overflow-hidden rounded-3xl border border-[#C99C4D] bg-[#FAF6ED] shadow-lg lg:order-2 lg:col-span-7">
-            <div className="relative flex flex-1 items-center justify-center overflow-hidden bg-white">
+          {/* Right Graphic Banner Panel */}
+          <div className="order-1 overflow-hidden rounded-3xl border border-[#C99C4D] bg-[#FAF6ED] shadow-lg lg:order-2 lg:col-span-6">
+            <div className="flex aspect-[3/2] w-full items-center justify-center overflow-hidden bg-white">
               <img
                 src={imageUrl}
                 alt={current?.title || title}
-                className={`aspect-[3/2] h-full w-full ${imgFitCls}`}
+                className={`h-full w-full ${imgFitCls}`}
               />
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E8D7B8] bg-[#FAF6ED] px-5 py-3">
-              <div>
+              <div className="min-w-0">
                 <span className="text-[10px] font-bold uppercase tracking-widest text-[#8D682B]">
                   HOLSTEIN STANDARD • {safeActiveIdx + 1} OF {tabs.length}
                 </span>
-                <div className="text-sm font-bold text-[#2D210E]">{current?.title}</div>
+                <div className="truncate text-sm font-bold text-[#2D210E]">{current?.title}</div>
               </div>
               <Link
                 href="/nutritious-feed"
-                className="rounded-lg bg-[#2D210E] px-3.5 py-1.5 text-xs font-bold text-white transition hover:bg-[#4A3618]"
+                className="shrink-0 rounded-lg bg-[#2D210E] px-3.5 py-1.5 text-xs font-bold text-white transition hover:bg-[#4A3618]"
               >
                 Ration Guide →
               </Link>

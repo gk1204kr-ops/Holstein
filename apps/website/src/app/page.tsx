@@ -8,7 +8,7 @@ import {
   Truck,
 } from 'lucide-react';
 import { createServerApiClient } from '@/lib/api';
-import { HeroBannerSlider } from '@/components/HeroBannerSlider';
+import { HeroBannerSlider, DynamicHeroSlide } from '@/components/HeroBannerSlider';
 import { NutritiousFeedCarousel, NutritiousFeedCardItem } from '@/components/NutritiousFeedCarousel';
 import { ProductCard } from '@/components/ProductCard';
 import { RichHtmlContent } from '@/components/RichHtmlContent';
@@ -314,9 +314,10 @@ export default async function HomePage() {
         </div>
       )}
 
-      {/* 1. Multi-Banner Dynamic Hero Slider */}
+      {/* 1. Dynamic Hero Banner Slider (managed via Page Sections -> HERO_BANNER) */}
       {isVisible(hero) && (
         <HeroBannerSlider
+          cmsSlides={hero?.metadata?.heroBanners as DynamicHeroSlide[] | undefined}
           banners={publicData?.banners || []}
           fallback={{
             imageUrl: hero?.imageUrl || 'https://hihello-iota.vercel.app/hb1.png',

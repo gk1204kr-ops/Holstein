@@ -344,104 +344,144 @@ export type ImageFocalPosition = (typeof IMAGE_FOCAL_POSITIONS)[number];
 
 export interface ImageUploadGuideSpec {
   label: string;
+  layoutType: string;
   recommendedDimensions: string;
   aspectRatio: string;
+  expectedRatio: number;
   formats: string;
   maxFileSize: string;
+  maxBytes: number;
   defaultFit: ImageDisplayMode;
+  croppingNote: string;
   guidance: string;
 }
 
 export const CMS_IMAGE_GUIDES: Record<string, ImageUploadGuideSpec> = {
   HERO_BANNER: {
     label: 'Homepage Hero Banner',
+    layoutType: 'Full-width landscape banner',
     recommendedDimensions: '1920 × 700 px',
     aspectRatio: '2.74:1',
-    formats: 'PNG, JPG, WEBP',
+    expectedRatio: 1920 / 700,
+    formats: 'JPG, PNG, WebP',
     maxFileSize: '5 MB',
-    defaultFit: 'COVER',
+    maxBytes: 5 * 1024 * 1024,
+    defaultFit: 'CONTAIN',
+    croppingNote: 'No cropping in Contain mode (default); full banner artwork remains visible.',
     guidance:
-      'Desktop displays wide 1920×700 banner; tablet and mobile scale proportionally. Keep key subjects centered and use Contain if full graphic text must stay uncropped.',
+      'Wide homepage banner. Keep important text, logos, faces, products, and key visual elements away from the extreme edges.',
   },
   HOLSTEIN_DIFFERENCE: {
     label: 'Holstein Difference Banner',
+    layoutType: 'Side-by-side landscape graphic',
     recommendedDimensions: '1200 × 800 px',
     aspectRatio: '3:2',
-    formats: 'PNG, JPG, WEBP',
+    expectedRatio: 1.5,
+    formats: 'JPG, PNG, WebP',
     maxFileSize: '5 MB',
+    maxBytes: 5 * 1024 * 1024,
     defaultFit: 'CONTAIN',
+    croppingNote: 'No cropping in Contain mode so embedded breed labels stay readable.',
     guidance:
-      'Desktop shows this beside the Difference cards; tablet and mobile render full-width above cards. Use Contain so embedded infographic labels remain visible.',
+      'Desktop displays beside the Difference cards; tablet and mobile render full-width. Use Contain when displaying infographic labels.',
   },
   SECTION_WIDE_BANNER: {
     label: 'Section Wide Banner',
+    layoutType: 'Full-width section/subpage header',
     recommendedDimensions: '1920 × 600 px',
     aspectRatio: '3.2:1',
-    formats: 'PNG, JPG, WEBP',
+    expectedRatio: 1920 / 600,
+    formats: 'JPG, PNG, WebP',
     maxFileSize: '5 MB',
-    defaultFit: 'COVER',
+    maxBytes: 5 * 1024 * 1024,
+    defaultFit: 'CONTAIN',
+    croppingNote: 'Contain preserves the full image across desktop and mobile without slicing top/bottom edges.',
     guidance:
-      'Spans full width across subpage headers and wide section headers. Avoid critical text near top/bottom edges on mobile.',
+      'Spans full width across subpage headers and section headers. Frame important subjects inside the central 80% safe zone.',
   },
   PRODUCT_CARD: {
     label: 'Product Card Image',
+    layoutType: 'Square e-commerce product card',
     recommendedDimensions: '800 × 800 px',
     aspectRatio: '1:1',
-    formats: 'PNG, JPG, WEBP',
+    expectedRatio: 1,
+    formats: 'JPG, PNG, WebP',
     maxFileSize: '5 MB',
+    maxBytes: 5 * 1024 * 1024,
     defaultFit: 'CONTAIN',
+    croppingNote: 'Contain prevents slicing off feed bag corners or packaging labels.',
     guidance:
-      'Square canvas ensures feed bags render cleanly in 4-column desktop, 2-column tablet, and single-column mobile grids without cutting pack corners.',
+      'Square 1:1 canvas ensures feed bags align evenly across desktop, tablet, and mobile product grids.',
   },
   PRODUCT_GALLERY: {
     label: 'Product Gallery Image',
+    layoutType: 'Landscape gallery card',
     recommendedDimensions: '1200 × 900 px',
     aspectRatio: '4:3',
-    formats: 'PNG, JPG, WEBP',
+    expectedRatio: 4 / 3,
+    formats: 'JPG, PNG, WebP',
     maxFileSize: '5 MB',
+    maxBytes: 5 * 1024 * 1024,
     defaultFit: 'CONTAIN',
+    croppingNote: 'Minimal or no cropping in Contain mode.',
     guidance:
-      'Rendered in responsive 4-column desktop and 2-column tablet grids. Select Contain if displaying full packaging shots.',
+      'Displayed in responsive multi-column showcase grids. Keep product packaging centered.',
   },
   NUTRITIOUS_FEED: {
     label: 'Nutritious Feed Carousel',
+    layoutType: 'Landscape carousel card',
     recommendedDimensions: '1000 × 750 px',
     aspectRatio: '4:3',
-    formats: 'PNG, JPG, WEBP',
+    expectedRatio: 4 / 3,
+    formats: 'JPG, PNG, WebP',
     maxFileSize: '5 MB',
+    maxBytes: 5 * 1024 * 1024,
     defaultFit: 'COVER',
+    croppingNote: 'Minor edge cropping may occur in Cover mode on narrower mobile screens.',
     guidance:
-      'Cards scroll horizontally on mobile and display 3–4 across on desktop. Frame cattle and ration visuals in the center.',
+      'Scrolls horizontally on mobile and tablet. Center cattle and ration imagery for clean framing.',
   },
   TESTIMONIAL_THUMBNAIL: {
     label: 'Testimonial Video Thumbnail',
+    layoutType: 'Widescreen 16:9 video card thumbnail',
     recommendedDimensions: '1280 × 720 px',
     aspectRatio: '16:9',
-    formats: 'PNG, JPG, WEBP',
-    maxFileSize: '5 MB',
+    expectedRatio: 16 / 9,
+    formats: 'JPG, PNG, WebP',
+    maxFileSize: '3 MB',
+    maxBytes: 3 * 1024 * 1024,
     defaultFit: 'COVER',
+    croppingNote: 'Minor cropping may occur in Cover mode; keep speakers centered.',
     guidance:
-      'Matches the 16:9 widescreen video player and thumbnail cards on desktop, tablet, and mobile without letterbox bars.',
+      'Video thumbnail matching the 16:9 player and thumbnail strip across desktop, tablet, and mobile.',
   },
   PARTNER_FARM: {
     label: 'Partner Farm Image',
+    layoutType: 'Landscape card image',
     recommendedDimensions: '1000 × 750 px',
     aspectRatio: '4:3',
-    formats: 'PNG, JPG, WEBP',
+    expectedRatio: 4 / 3,
+    formats: 'JPG, PNG, WebP',
     maxFileSize: '5 MB',
+    maxBytes: 5 * 1024 * 1024,
     defaultFit: 'COVER',
+    croppingNote: 'Minor side cropping may occur on narrower viewports.',
     guidance:
-      'Displayed inside uniform 4:3 cards across partner farm & cattle highlights on all viewports.',
+      'Displayed inside uniform 4:3 cards across partner farm & cattle highlights.',
   },
   POPUP_BANNER: {
     label: 'Promotional Popup Banner',
+    layoutType: 'Portrait / modal promotional banner',
     recommendedDimensions: '1000 × 1200 px',
     aspectRatio: '5:6',
-    formats: 'PNG, JPG, WEBP',
+    expectedRatio: 5 / 6,
+    formats: 'JPG, PNG, WebP',
     maxFileSize: '5 MB',
+    maxBytes: 5 * 1024 * 1024,
     defaultFit: 'CONTAIN',
+    croppingNote: 'Contain preserves offer text & discount badges inside the popup modal.',
     guidance:
-      'Displays in the top artwork header of the offer popup modal across mobile & desktop. Use Contain to show full promotional graphics cleanly.',
+      'Shown in the interactive offer popup header on mobile & desktop. Keep offer typography centered.',
   },
 };
 
