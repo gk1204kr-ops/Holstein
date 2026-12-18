@@ -296,8 +296,25 @@ describe('Holstein Centralized API Integration Suite', () => {
       'Enterprise Dairy Nutrition Updated Live',
     );
     expect(publicCms.body.data.sections.HERO_BANNER.metadata.heroBanners).toHaveLength(4);
+    const heroTitles = publicCms.body.data.sections.HERO_BANNER.metadata.heroBanners.map(
+      (b: { title: string }) => b.title,
+    );
+    expect(new Set(heroTitles).size).toBe(4);
     expect(publicCms.body.data.sections.WHY_CHOOSE_HOLSTEIN.subtitle).toBe('HOLISTIC DAIRY CARE');
     expect(publicCms.body.data.sections.NUTRITIOUS_FEED.subtitle).toBe('BALANCED RATION PROGRAMS');
+
+    const clearFeedSubtitle = await request(app)
+      .put('/api/v1/cms/sections')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        sectionKey: 'NUTRITIOUS_FEED',
+        title: 'Nutritious Feed - Healthy Cattle',
+        subtitle: '',
+        isPublished: true,
+      });
+    expect(clearFeedSubtitle.status).toBe(200);
+    const afterClear = await request(app).get('/api/v1/cms/public');
+    expect(afterClear.body.data.sections.NUTRITIOUS_FEED.subtitle).toBe('');
   });
 
   it('creates, updates, lists, and deletes a category dynamically via Admin API', async () => {

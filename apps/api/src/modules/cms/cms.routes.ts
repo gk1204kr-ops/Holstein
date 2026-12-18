@@ -62,9 +62,19 @@ function hydrateHeroSlidesOnSection(
         },
       ];
 
+  const isDuplicateSlide = (item: { title?: unknown; imageUrl?: unknown }) => {
+    const titleNorm = String(item.title || '').trim().toLowerCase();
+    const imgNorm = String(item.imageUrl || '').trim();
+    return merged.some((m) => {
+      const mTitle = String(m.title || '').trim().toLowerCase();
+      const mImg = String(m.imageUrl || '').trim();
+      return (imgNorm && mImg === imgNorm) || (titleNorm && mTitle === titleNorm);
+    });
+  };
+
   for (const lb of legacyBanners) {
     if (merged.length >= 4) break;
-    if (lb.placement === 'HERO' && lb.imageUrl && !merged.some((m) => m.imageUrl === lb.imageUrl)) {
+    if (lb.placement === 'HERO' && lb.imageUrl && !isDuplicateSlide(lb)) {
       merged.push({
         id: String(lb._id || `banner-${merged.length + 1}`),
         title: String(lb.title || `Homepage Banner ${merged.length + 1}`),
@@ -83,7 +93,7 @@ function hydrateHeroSlidesOnSection(
 
   for (const def of DEFAULT_HERO_SLIDES) {
     if (merged.length >= 4) break;
-    if (!merged.some((m) => m.imageUrl === def.imageUrl)) {
+    if (!isDuplicateSlide(def)) {
       merged.push(def);
     }
   }

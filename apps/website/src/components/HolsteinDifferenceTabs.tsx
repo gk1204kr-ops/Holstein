@@ -94,7 +94,9 @@ export function HolsteinDifferenceTabs({
             <h2 className="text-2xl font-extrabold tracking-tight text-[#2D210E] sm:text-3xl lg:text-4xl">
               {title}
             </h2>
-            <p className="mt-1.5 text-sm font-medium text-[#3B290F] sm:text-base">{subtitle}</p>
+            {subtitle && (
+              <p className="mt-1.5 text-sm font-medium text-[#3B290F] sm:text-base">{subtitle}</p>
+            )}
           </div>
           <Link
             href="/breed"

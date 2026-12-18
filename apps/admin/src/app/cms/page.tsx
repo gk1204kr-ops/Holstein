@@ -562,12 +562,12 @@ export default function AdminCmsPage() {
 
       let primaryImageUrl = sectionForm.imageUrl.trim() || sectionForm.images[0] || '';
       let primaryTitle = sectionForm.title.trim() || selectedKey.replace(/_/g, ' ');
-      let primarySubtitle = sectionForm.subtitle.trim() || undefined;
+      let primarySubtitle = sectionForm.subtitle.trim();
 
       if (selectedKey === 'HERO_BANNER') {
-        if (sectionForm.badge.trim()) existingMeta.badge = sectionForm.badge.trim();
-        if (sectionForm.secondaryCtaLabel.trim()) existingMeta.secondaryCtaLabel = sectionForm.secondaryCtaLabel.trim();
-        if (sectionForm.secondaryCtaHref.trim()) existingMeta.secondaryCtaHref = sectionForm.secondaryCtaHref.trim();
+        existingMeta.badge = sectionForm.badge.trim();
+        existingMeta.secondaryCtaLabel = sectionForm.secondaryCtaLabel.trim();
+        existingMeta.secondaryCtaHref = sectionForm.secondaryCtaHref.trim();
         existingMeta.quickCards = sectionForm.items;
         existingMeta.heroBanners = sectionForm.heroBanners.slice(0, 4);
         existingMeta.heroSlidesCustomized = true;
@@ -587,9 +587,9 @@ export default function AdminCmsPage() {
         sectionKey: selectedKey,
         title: primaryTitle,
         subtitle: primarySubtitle,
-        body: sectionForm.body || undefined,
-        ctaLabel: sectionForm.ctaLabel.trim() || undefined,
-        ctaHref: sectionForm.ctaHref.trim() || undefined,
+        body: sectionForm.body,
+        ctaLabel: sectionForm.ctaLabel.trim(),
+        ctaHref: sectionForm.ctaHref.trim(),
         imageUrl: primaryImageUrl,
         images: cleanImages,
         items: sectionForm.items,

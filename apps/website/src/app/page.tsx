@@ -168,6 +168,29 @@ export default async function HomePage() {
 
   const isVisible = (sec?: CmsSectionDTO) => !sec || sec.isPublished !== false;
 
+  const pickField = (
+    sec: CmsSectionDTO | undefined,
+    field: 'title' | 'subtitle' | 'body' | 'ctaLabel' | 'ctaHref',
+    offlineFallback: string,
+  ): string => {
+    if (!sec) return offlineFallback;
+    const val = sec[field];
+    return typeof val === 'string' ? val.trim() : '';
+  };
+
+  const aboutSubtitle = pickField(about, 'subtitle', 'WHO WE ARE');
+  const whyChooseSubtitle = pickField(whyChoose, 'subtitle', 'HOLISTIC DAIRY CARE');
+  const nutritiousFeedSubtitle = pickField(nutritiousFeed, 'subtitle', 'BALANCED RATION PROGRAMS');
+  const testimonialsSubtitle = pickField(testimonialsSection, 'subtitle', 'Trusted Voices of Dairy Success');
+  const featuredSubtitle = pickField(featuredSection, 'subtitle', 'FORMULATED FOR HIGH LACTATION');
+  const gallerySubtitle = pickField(productGallery, 'subtitle', 'SHOWCASE');
+  const differenceSubtitle = pickField(
+    difference,
+    'subtitle',
+    'Superior genetics. Better productivity. A healthier tomorrow.',
+  );
+  const dealershipSubtitle = pickField(dealership, 'subtitle', 'DISTRIBUTORSHIP & DEALERSHIP');
+
   const testimonials =
     publicData?.testimonials && publicData.testimonials.length > 0
       ? publicData.testimonials
@@ -321,46 +344,50 @@ export default async function HomePage() {
           banners={publicData?.banners || []}
           fallback={{
             imageUrl: hero?.imageUrl || 'https://hihello-iota.vercel.app/hb1.png',
-            badge: (hero?.metadata?.badge as string) || 'MMC GROUP SISTER CONCERN • EST. 2001',
+            badge:
+              typeof hero?.metadata?.badge === 'string'
+                ? hero.metadata.badge
+                : 'MMC GROUP SISTER CONCERN • EST. 2001',
             title: hero?.title || 'Feed The Future — Precision Dairy Nutrition',
             subtitle:
               hero?.subtitle ||
               'Holstein India is a trusted livestock feed and dairy solutions provider under the Mahajan Molasses Company (MMC Group).',
             primaryCta: {
-              label: hero?.ctaLabel || 'Explore Holstein India',
+              label: pickField(hero, 'ctaLabel', 'Explore Holstein India'),
               href: hero?.ctaHref || '/about',
             },
             secondaryCta: {
-              label: (hero?.metadata?.secondaryCtaLabel as string) || 'Shop Products →',
+              label:
+                typeof hero?.metadata?.secondaryCtaLabel === 'string'
+                  ? hero.metadata.secondaryCtaLabel
+                  : 'Shop Products →',
               href: (hero?.metadata?.secondaryCtaHref as string) || '/products',
             },
           }}
         />
       )}
 
-      {/* 2. 4 Quick-Action Solution Cards */}
+      {/* 2. 4 Quick-Action Solution Cards matching hihello-iota.vercel.app */}
       {quickCards.length > 0 && (
-        <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6">
+        <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
             {quickCards.map((item, idx) => (
               <Link
                 key={`${item.title}-${idx}`}
                 href={item.href || '/products'}
-                className="group flex items-center gap-4 rounded-2xl border border-[#E8D7B8] bg-[#FAF6ED] p-4 transition hover:border-[#A37835] hover:shadow-md"
+                className="group flex flex-col items-center rounded-2xl border border-[#E8D7B8] bg-white p-6 text-center shadow-sm transition hover:-translate-y-0.5 hover:border-[#A37835] hover:shadow-md"
               >
                 {item.imageUrl && (
-                  <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-[#E8D7B8] bg-white shadow-sm">
+                  <div className="mb-3.5 h-20 w-20 shrink-0 overflow-hidden rounded-full border border-[#E8D7B8] bg-[#FAF6ED] p-1 shadow-sm">
                     <img
                       src={item.imageUrl}
                       alt={item.title || 'Holstein Solution'}
-                      className="h-full w-full object-cover transition group-hover:scale-105"
+                      className="h-full w-full rounded-full object-cover transition group-hover:scale-105"
                     />
                   </div>
                 )}
-                <div>
-                  <h3 className="text-base font-bold text-[#111827]">{item.title}</h3>
-                  <p className="text-xs text-gray-600">{item.desc || item.description}</p>
-                </div>
+                <h3 className="text-base font-bold text-[#111827]">{item.title}</h3>
+                <p className="mt-1 text-xs text-gray-500">{item.desc || item.description}</p>
               </Link>
             ))}
           </div>
@@ -380,28 +407,35 @@ export default async function HomePage() {
             </div>
 
             <div className="space-y-4">
-              <div className="inline-flex items-center gap-2.5">
-                <span className="h-0.5 w-6 bg-[#C99C4D]" />
-                <span className="text-sm font-bold uppercase tracking-[0.14em] text-[#A37835] sm:text-base">
-                  {about?.subtitle || 'WHO WE ARE'}
-                </span>
-              </div>
+              {aboutSubtitle && (
+                <div className="inline-flex items-center gap-2.5">
+                  <span className="h-0.5 w-6 bg-[#C99C4D]" />
+                  <span className="text-sm font-bold uppercase tracking-[0.14em] text-[#A37835] sm:text-base">
+                    {aboutSubtitle}
+                  </span>
+                </div>
+              )}
               <h2 className="text-2xl font-extrabold tracking-tight text-[#111827] sm:text-3xl lg:text-4xl">
                 {about?.title || 'Building the Future of Dairy in India'}
               </h2>
               <RichHtmlContent
                 content={
-                  about?.body ||
-                  'Holstein India is a trusted livestock feed and dairy solutions provider under the Mahajan Molasses Company (MMC Group). Focused on genetic excellence, scientifically balanced ruminant nutrition, advanced technology, and farmer welfare across Punjab, Haryana, and all of North India.'
+                  pickField(
+                    about,
+                    'body',
+                    'Holstein India is a trusted livestock feed and dairy solutions provider under the Mahajan Molasses Company (MMC Group). Focused on genetic excellence, scientifically balanced ruminant nutrition, advanced technology, and farmer welfare across Punjab, Haryana, and all of North India.',
+                  )
                 }
                 className="text-sm leading-relaxed text-gray-600 sm:text-base"
               />
-              <Link
-                href={about?.ctaHref || '/about'}
-                className="inline-flex items-center rounded-xl bg-[#FAF6ED] px-5 py-2.5 text-sm font-bold text-[#7A561E] transition hover:bg-[#E8D7B8]/60"
-              >
-                {about?.ctaLabel || 'Explore About Us →'}
-              </Link>
+              {pickField(about, 'ctaLabel', 'Explore About Us →') && (
+                <Link
+                  href={about?.ctaHref || '/about'}
+                  className="inline-flex items-center rounded-xl bg-[#FAF6ED] px-5 py-2.5 text-sm font-bold text-[#7A561E] transition hover:bg-[#E8D7B8]/60"
+                >
+                  {pickField(about, 'ctaLabel', 'Explore About Us →')}
+                </Link>
+              )}
             </div>
           </div>
         </section>
@@ -411,13 +445,15 @@ export default async function HomePage() {
       {isVisible(whyChoose) && (
         <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6">
           <div className="mb-8 text-center">
-            <div className="inline-flex items-center justify-center gap-2.5">
-              <span className="h-0.5 w-6 bg-[#C99C4D]" />
-              <span className="text-sm font-bold uppercase tracking-[0.14em] text-[#A37835] sm:text-base">
-                {whyChoose?.subtitle || 'Holistic Dairy Care'}
-              </span>
-              <span className="h-0.5 w-6 bg-[#C99C4D]" />
-            </div>
+            {whyChooseSubtitle && (
+              <div className="inline-flex items-center justify-center gap-2.5">
+                <span className="h-0.5 w-6 bg-[#C99C4D]" />
+                <span className="text-sm font-bold uppercase tracking-[0.14em] text-[#A37835] sm:text-base">
+                  {whyChooseSubtitle}
+                </span>
+                <span className="h-0.5 w-6 bg-[#C99C4D]" />
+              </div>
+            )}
             <h2 className="mt-1.5 text-2xl font-extrabold tracking-tight text-[#111827] sm:text-3xl lg:text-4xl">
               {whyChoose?.title || 'Why Vets & Farmers Choose Holstein'}
             </h2>
@@ -462,8 +498,8 @@ export default async function HomePage() {
       {isVisible(nutritiousFeed) && (
         <NutritiousFeedCarousel
           heading={nutritiousFeed?.title || 'Nutritious Feed - Healthy Cattle'}
-          subtitle={nutritiousFeed?.subtitle || 'BALANCED RATION PROGRAMS'}
-          ctaLabel={nutritiousFeed?.ctaLabel || 'Explore Feed Programs'}
+          subtitle={nutritiousFeedSubtitle}
+          ctaLabel={pickField(nutritiousFeed, 'ctaLabel', 'Explore Feed Programs')}
           ctaHref={nutritiousFeed?.ctaHref || '/nutritious-feed'}
           items={nutritiousFeedItems}
         />
@@ -473,13 +509,15 @@ export default async function HomePage() {
       {isVisible(testimonialsSection) && (
         <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6">
           <div className="mb-8 text-center">
-            <div className="inline-flex items-center justify-center gap-2.5">
-              <span className="h-0.5 w-6 bg-[#C99C4D]" />
-              <span className="text-sm font-bold uppercase tracking-[0.14em] text-[#A37835] sm:text-base">
-                {testimonialsSection?.subtitle || 'Trusted Voices of Dairy Success'}
-              </span>
-              <span className="h-0.5 w-6 bg-[#C99C4D]" />
-            </div>
+            {testimonialsSubtitle && (
+              <div className="inline-flex items-center justify-center gap-2.5">
+                <span className="h-0.5 w-6 bg-[#C99C4D]" />
+                <span className="text-sm font-bold uppercase tracking-[0.14em] text-[#A37835] sm:text-base">
+                  {testimonialsSubtitle}
+                </span>
+                <span className="h-0.5 w-6 bg-[#C99C4D]" />
+              </div>
+            )}
             <h2 className="mt-1.5 text-2xl font-extrabold tracking-tight text-[#111827] sm:text-3xl lg:text-4xl">
               {testimonialsSection?.title || 'Farmer & Veterinary Video Testimonials'}
             </h2>
@@ -498,7 +536,7 @@ export default async function HomePage() {
       {isVisible(difference) && (
         <HolsteinDifferenceTabs
           title={difference?.title}
-          subtitle={difference?.subtitle}
+          subtitle={differenceSubtitle}
           imageUrl={difference?.imageUrl || 'https://hihello-iota.vercel.app/d.png'}
           imageFit={
             difference?.metadata?.imageFit === 'COVER' || difference?.metadata?.imageFit === 'CONTAIN'
@@ -519,22 +557,26 @@ export default async function HomePage() {
         <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6">
           <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
             <div>
-              <div className="inline-flex items-center gap-2.5">
-                <span className="hidden h-0.5 w-6 bg-[#C99C4D] sm:inline-block" />
-                <span className="text-sm font-bold uppercase tracking-[0.14em] text-[#A37835] sm:text-base">
-                  {featuredSection?.subtitle || 'FORMULATED FOR HIGH LACTATION'}
-                </span>
-              </div>
+              {featuredSubtitle && (
+                <div className="inline-flex items-center gap-2.5">
+                  <span className="hidden h-0.5 w-6 bg-[#C99C4D] sm:inline-block" />
+                  <span className="text-sm font-bold uppercase tracking-[0.14em] text-[#A37835] sm:text-base">
+                    {featuredSubtitle}
+                  </span>
+                </div>
+              )}
               <h2 className="mt-1.5 text-2xl font-extrabold tracking-tight text-[#111827] sm:text-3xl lg:text-4xl">
                 {featuredSection?.title || 'Featured Products & Feeds'}
               </h2>
             </div>
-            <Link
-              href={featuredSection?.ctaHref || '/products'}
-              className="rounded-xl border border-[#E8D7B8] bg-[#FAF6ED] px-5 py-2.5 text-sm font-bold text-[#7A561E] transition hover:bg-[#E8D7B8]/60"
-            >
-              {featuredSection?.ctaLabel || 'View Full Catalogue →'}
-            </Link>
+            {pickField(featuredSection, 'ctaLabel', 'View Full Catalogue →') && (
+              <Link
+                href={featuredSection?.ctaHref || '/products'}
+                className="rounded-xl border border-[#E8D7B8] bg-[#FAF6ED] px-5 py-2.5 text-sm font-bold text-[#7A561E] transition hover:bg-[#E8D7B8]/60"
+              >
+                {pickField(featuredSection, 'ctaLabel', 'View Full Catalogue →')}
+              </Link>
+            )}
           </div>
 
           {publicData?.featuredProducts && publicData.featuredProducts.length > 0 ? (
@@ -555,13 +597,15 @@ export default async function HomePage() {
       {isVisible(productGallery) && galleryImages.length > 0 && (
         <section className="mx-auto max-w-7xl px-4 pb-12 sm:px-6">
           <div className="mb-6 text-center">
-            <div className="inline-flex items-center justify-center gap-2.5">
-              <span className="h-0.5 w-6 bg-[#C99C4D]" />
-              <span className="text-sm font-bold uppercase tracking-[0.14em] text-[#A37835] sm:text-base">
-                {productGallery?.subtitle || 'SHOWCASE'}
-              </span>
-              <span className="h-0.5 w-6 bg-[#C99C4D]" />
-            </div>
+            {gallerySubtitle && (
+              <div className="inline-flex items-center justify-center gap-2.5">
+                <span className="h-0.5 w-6 bg-[#C99C4D]" />
+                <span className="text-sm font-bold uppercase tracking-[0.14em] text-[#A37835] sm:text-base">
+                  {gallerySubtitle}
+                </span>
+                <span className="h-0.5 w-6 bg-[#C99C4D]" />
+              </div>
+            )}
             <h2 className="mt-1.5 text-2xl font-extrabold tracking-tight text-[#111827] sm:text-3xl lg:text-4xl">
               {productGallery?.title || 'Holstein Product Gallery'}
             </h2>
@@ -676,17 +720,22 @@ export default async function HomePage() {
         <section className="mx-auto max-w-7xl px-4 pt-14 sm:px-6">
           <div className="flex flex-col items-start justify-between gap-6 rounded-3xl border border-[#C99C4D] bg-[#E2B86B] p-8 shadow-md md:flex-row md:items-center lg:p-12">
             <div className="max-w-2xl space-y-2.5">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#2D210E] px-3 py-1 text-[11px] font-bold uppercase tracking-widest text-[#FAF6ED]">
-                <CheckCircle2 className="h-3.5 w-3.5" />
-                {dealership?.subtitle || 'DISTRIBUTORSHIP & DEALERSHIP'}
-              </span>
+              {dealershipSubtitle && (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#2D210E] px-3 py-1 text-[11px] font-bold uppercase tracking-widest text-[#FAF6ED]">
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  {dealershipSubtitle}
+                </span>
+              )}
               <h2 className="text-2xl font-extrabold text-[#2D210E] sm:text-3xl">
                 {dealership?.title || 'Partner with Holstein India in Your Region'}
               </h2>
               <RichHtmlContent
                 content={
-                  dealership?.body ||
-                  'Join our expanding retail and dealer distribution network across North India. Deliver premium cattle feeds and specialized supplements directly to dairy producers.'
+                  pickField(
+                    dealership,
+                    'body',
+                    'Join our expanding retail and dealer distribution network across North India. Deliver premium cattle feeds and specialized supplements directly to dairy producers.',
+                  )
                 }
                 className="text-sm font-medium text-[#3B290F]"
               />
