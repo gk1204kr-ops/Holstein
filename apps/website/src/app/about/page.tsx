@@ -44,12 +44,16 @@ export default async function AboutPage() {
         secondaryCta={{ label: 'Shop Dairy Feeds', href: '/products' }}
       />
 
-      <section className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
+      <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6">
         <div className="mb-10 text-center">
-          <span className="text-xs font-bold uppercase tracking-widest text-[#A37835]">
-            Driving India&apos;s Dairy Transformation
-          </span>
-          <h2 className="mt-1 text-3xl font-extrabold text-[#111827]">Our Mission &amp; Vision</h2>
+          <div className="inline-flex items-center justify-center gap-2.5">
+            <span className="h-0.5 w-6 bg-[#C99C4D]" />
+            <span className="text-sm font-bold uppercase tracking-[0.14em] text-[#A37835] sm:text-base">
+              Driving India&apos;s Dairy Transformation
+            </span>
+            <span className="h-0.5 w-6 bg-[#C99C4D]" />
+          </div>
+          <h2 className="mt-1.5 text-2xl font-extrabold tracking-tight text-[#111827] sm:text-3xl lg:text-4xl">Our Mission &amp; Vision</h2>
         </div>
 
         <div className="grid gap-6 md:grid-cols-2">
@@ -86,7 +90,7 @@ export default async function AboutPage() {
       </section>
 
       {/* Building the Future of Dairy in India */}
-      <section className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+      <section className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
         <div className="grid items-center gap-8 rounded-3xl border border-[#E8D7B8] bg-[#FAF6ED] p-8 lg:grid-cols-2">
           <div className="overflow-hidden rounded-2xl border border-[#E8D7B8] bg-white">
             <img
@@ -121,7 +125,7 @@ export default async function AboutPage() {
       </section>
 
       {testimonials.length > 0 && (
-        <section className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+        <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
           <h2 className="mb-6 text-center text-2xl font-extrabold text-[#111827]">
             Trusted Voices of Dairy Success
           </h2>
@@ -129,7 +133,7 @@ export default async function AboutPage() {
         </section>
       )}
 
-      <section className="mx-auto max-w-6xl px-4 pt-6 sm:px-6">
+      <section className="mx-auto max-w-7xl px-4 pt-6 sm:px-6">
         <h2 className="mb-6 text-center text-2xl font-extrabold text-[#111827]">Our Values</h2>
         <div className="grid gap-6 md:grid-cols-3">
           {[

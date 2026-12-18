@@ -272,6 +272,7 @@ describe('Holstein Centralized API Integration Suite', () => {
     expect(publicCms.body.data.sections.HERO_BANNER.title).toBe(
       'Enterprise Dairy Nutrition Updated Live',
     );
+    expect(publicCms.body.data.sections.HERO_BANNER.metadata.heroBanners).toHaveLength(4);
   });
 
   it('creates, updates, lists, and deletes a category dynamically via Admin API', async () => {

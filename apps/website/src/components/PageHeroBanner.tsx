@@ -25,11 +25,11 @@ export function PageHeroBanner({
   return (
     <section className="w-full overflow-hidden border-b border-[#E8D7B8] bg-[#FAF6ED]">
       {/* Pure, unobstructed responsive banner image */}
-      <div className="w-full bg-white">
+      <div className="mx-auto w-full bg-white">
         <img
           src={imageUrl}
           alt={alt}
-          className="h-auto max-h-[540px] w-full object-cover object-center"
+          className="mx-auto h-auto max-h-[560px] w-full object-contain object-center"
         />
       </div>
 
@@ -37,9 +37,10 @@ export function PageHeroBanner({
       {hasFooterBar && (
         <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:py-8">
           <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
-            <div className="max-w-3xl space-y-2">
+            <div className="max-w-3xl space-y-2.5">
               {badge && (
-                <span className="inline-flex items-center rounded-full border border-[#E8D7B8] bg-white px-3.5 py-1 text-[11px] font-bold uppercase tracking-widest text-[#A37835]">
+                <span className="inline-flex items-center gap-2 rounded-full border border-[#E8D7B8] bg-white px-4 py-1.5 text-xs font-bold uppercase tracking-[0.14em] text-[#8F6526] sm:text-sm">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#B4843D]" />
                   {badge}
                 </span>
               )}

@@ -10,6 +10,8 @@ import {
   ExternalLink,
   Eye,
   EyeOff,
+  FileText,
+  Globe,
   Layers,
   Plus,
   RotateCcw,
@@ -55,88 +57,216 @@ interface HeroBannerSlideDraft {
   isActive: boolean;
 }
 
-const SECTION_DESCRIPTIONS: Record<string, { summary: string; location: string }> = {
-  HERO_BANNER: {
-    summary: 'Manage up to 4 rotating Homepage Hero Banners (images, text, CTAs, order & visibility) and quick-action cards.',
-    location: 'Homepage Top Hero Banner & 4 Quick Cards',
+type SectionKey = (typeof CMS_SECTION_KEYS)[number];
+
+interface CmsPageSectionEntry {
+  key: SectionKey;
+  label: string;
+  summary: string;
+  previewPath: string;
+}
+
+interface CmsPageGroup {
+  pageId: string;
+  pageLabel: string;
+  pagePath: string;
+  sections: CmsPageSectionEntry[];
+}
+
+const CMS_PAGE_GROUPS: CmsPageGroup[] = [
+  {
+    pageId: 'homepage',
+    pageLabel: 'Homepage',
+    pagePath: '/',
+    sections: [
+      {
+        key: 'HERO_BANNER',
+        label: 'Homepage Hero Banner',
+        summary: 'Configure up to 4 active rotating homepage banners (images, headings, CTAs, order) & 4 quick-action solution cards.',
+        previewPath: '/',
+      },
+      {
+        key: 'ABOUT_HOLSTEIN',
+        label: 'Who We Are',
+        summary: 'Homepage "Who We Are — Building the Future of Dairy in India" split section narrative & image.',
+        previewPath: '/',
+      },
+      {
+        key: 'WHY_CHOOSE_HOLSTEIN',
+        label: 'Why Vets & Farmers Choose Holstein',
+        summary: 'Holistic Dairy Care 3-pillar cards (Animal Health, Breeding Excellence, Dairy Intelligence).',
+        previewPath: '/',
+      },
+      {
+        key: 'NUTRITIOUS_FEED',
+        label: 'Nutritious Feed – Healthy Cattle',
+        summary: 'Moving circular card carousel headings, circular feed images, titles, descriptions & destination links.',
+        previewPath: '/',
+      },
+      {
+        key: 'TESTIMONIALS',
+        label: 'Farmer & Veterinary Video Testimonials',
+        summary: 'Edit section heading & intro copy above testimonials (manage individual video items in the Testimonials tab).',
+        previewPath: '/',
+      },
+      {
+        key: 'HOLSTEIN_DIFFERENCE',
+        label: 'The Holstein Difference',
+        summary: 'Interactive breed-standard cards and the Holstein Difference showcase banner.',
+        previewPath: '/',
+      },
+      {
+        key: 'FEATURED_PRODUCTS',
+        label: 'Featured Products & Feeds',
+        summary: 'Heading, eyebrow label, and View Full Catalogue button for homepage product showcase.',
+        previewPath: '/',
+      },
+      {
+        key: 'PRODUCT_GALLERY',
+        label: 'Holstein Product Gallery',
+        summary: 'Multi-image feed showcase grid displayed below Featured Products.',
+        previewPath: '/',
+      },
+      {
+        key: 'PRODUCT_BENEFITS',
+        label: 'Why Farmers Trust Holstein',
+        summary: '4 trust & delivery benefit badges (Direct Farm Delivery, Quality Assured, Packaging, Support).',
+        previewPath: '/',
+      },
+      {
+        key: 'PARTNER_FARMS',
+        label: 'Partner Dairy Farms',
+        summary: 'Optional spotlight cards showcasing partner commercial dairy farms.',
+        previewPath: '/',
+      },
+      {
+        key: 'REGISTERED_ANIMALS',
+        label: 'Registered Pedigree Animals',
+        summary: 'Optional spotlight cards showcasing registered high-yielding cattle benchmarks.',
+        previewPath: '/',
+      },
+      {
+        key: 'COMPANY_STATISTICS',
+        label: 'Company Statistics',
+        summary: 'Key metric counters (200+ Partner Farms, 50,000+ Registered Animals, 10+ Years Excellence).',
+        previewPath: '/',
+      },
+      {
+        key: 'DEALERSHIP_ENQUIRY',
+        label: 'Partner with Holstein India (Dealership)',
+        summary: 'Homepage Distributorship & Dealership CTA band.',
+        previewPath: '/',
+      },
+    ],
   },
-  WHY_CHOOSE_HOLSTEIN: {
-    summary: 'Manage the 3-pillar Holistic Dairy Care showcase cards.',
-    location: 'Homepage — Why Vets & Farmers Choose Holstein',
+  {
+    pageId: 'about',
+    pageLabel: 'About Us',
+    pagePath: '/about',
+    sections: [
+      {
+        key: 'ABOUT_HOLSTEIN',
+        label: 'About Holstein India & Mission/Vision',
+        summary: 'Edit About Us hero banner, narrative, Mission, Vision, and Future Dairy in India imagery.',
+        previewPath: '/about',
+      },
+    ],
   },
-  ABOUT_HOLSTEIN: {
-    summary: 'Edit company overview narrative, primary image, and the dedicated /about subpage header banner.',
-    location: 'Homepage — Who We Are + /about Page',
+  {
+    pageId: 'services',
+    pageLabel: 'Our Services',
+    pagePath: '/breed',
+    sections: [
+      {
+        key: 'BREEDING_EXCELLENCE',
+        label: 'Breeding Excellence & Services Banner',
+        summary: 'Configure Our Services page header banner, proven genetics visuals, and breeding pillar copy.',
+        previewPath: '/breed',
+      },
+      {
+        key: 'ANIMAL_HEALTH',
+        label: 'Animal Health',
+        summary: 'Manage Animal Health pillar narrative and healthcare imagery.',
+        previewPath: '/breed',
+      },
+      {
+        key: 'DAIRY_INTELLIGENCE',
+        label: 'Dairy Intelligence',
+        summary: 'Manage Dairy Intelligence, ration balancing, and herd analytics content.',
+        previewPath: '/breed',
+      },
+    ],
   },
-  ANIMAL_HEALTH: {
-    summary: 'Animal Health pillar copy and imagery.',
-    location: 'Homepage — Pillar Card Fallback',
+  {
+    pageId: 'products',
+    pageLabel: 'Products & Feed',
+    pagePath: '/products',
+    sections: [
+      {
+        key: 'FEATURED_PRODUCTS',
+        label: 'Featured Products Header & Intro',
+        summary: 'Configure storefront catalog headings and featured product messaging.',
+        previewPath: '/products',
+      },
+      {
+        key: 'NUTRITIOUS_FEED',
+        label: 'Nutritious Feed Programs Page',
+        summary: 'Dedicated /nutritious-feed banner, rich overview copy, gallery & feed stages.',
+        previewPath: '/nutritious-feed',
+      },
+      {
+        key: 'PRODUCT_GALLERY',
+        label: 'Holstein Product Gallery',
+        summary: 'Manage multiple product showcase gallery photos.',
+        previewPath: '/products',
+      },
+    ],
   },
-  BREEDING_EXCELLENCE: {
-    summary: 'Breeding & Pedigree section copy and /breed banner.',
-    location: 'Homepage Pillar + /breed Page',
+  {
+    pageId: 'contact',
+    pageLabel: 'Contact & Footer',
+    pagePath: '/contact',
+    sections: [
+      {
+        key: 'DEALERSHIP_ENQUIRY',
+        label: 'Dealership & Enquiry Callout',
+        summary: 'Distributorship application banner text and call-to-action link.',
+        previewPath: '/dealer-enquiry',
+      },
+      {
+        key: 'CONTACT_AND_FOOTER',
+        label: 'Contact Us & Website Footer',
+        summary: 'Corporate & Kapurthala addresses, helpline, email, and footer metadata.',
+        previewPath: '/contact',
+      },
+    ],
   },
-  DAIRY_INTELLIGENCE: {
-    summary: 'Dairy Intelligence analytics pillar copy and imagery.',
-    location: 'Homepage Pillar Card',
+  {
+    pageId: 'global',
+    pageLabel: 'Navigation, SEO & Policies',
+    pagePath: '/policies',
+    sections: [
+      {
+        key: 'NAVIGATION',
+        label: 'Website Navigation Settings',
+        summary: 'Topbar announcement and navigation metadata.',
+        previewPath: '/',
+      },
+      {
+        key: 'SEO_SETTINGS',
+        label: 'SEO & Meta Tags',
+        summary: 'Default search engine title, description, and metadata.',
+        previewPath: '/',
+      },
+      {
+        key: 'POLICIES',
+        label: 'Policies (Privacy, Shipping & Terms)',
+        summary: 'Customer policy details managed via formatted rich text.',
+        previewPath: '/policies',
+      },
+    ],
   },
-  NUTRITIOUS_FEED: {
-    summary: 'Manage large clickable carousel cards, thumbnails, and /nutritious-feed program details.',
-    location: 'Homepage Carousel + /nutritious-feed Page',
-  },
-  PRODUCT_GALLERY: {
-    summary: 'Showcase multiple product packaging photos across the homepage gallery grid.',
-    location: 'Homepage — Holstein Product Gallery',
-  },
-  HOLSTEIN_DIFFERENCE: {
-    summary: 'Manage the Holstein Difference graphic banner and expandable breed-standard cards.',
-    location: 'Homepage — The Holstein Difference Band',
-  },
-  FEATURED_PRODUCTS: {
-    summary: 'Customize heading, subtitle, and button linking to Featured Products.',
-    location: 'Homepage — Featured Products Header',
-  },
-  PRODUCT_BENEFITS: {
-    summary: 'Manage the 4 trust & value-proposition cards shown below Featured Products.',
-    location: 'Homepage — Trust & Benefits Strip',
-  },
-  PARTNER_FARMS: {
-    summary: 'Spotlight partner commercial dairy farms with photos and descriptions.',
-    location: 'Homepage — Partner Farms Spotlight',
-  },
-  REGISTERED_ANIMALS: {
-    summary: 'Highlight registered pedigree cattle statistics and showcase items.',
-    location: 'Homepage — Registered Animals Spotlight',
-  },
-  COMPANY_STATISTICS: {
-    summary: 'Manage headline impact numbers (Partner Farms, Animals, Years of Excellence).',
-    location: 'Homepage — Company Statistics Row',
-  },
-  DEALERSHIP_ENQUIRY: {
-    summary: 'Configure distributorship callout heading, rich text, and action links.',
-    location: 'Homepage Bottom Band + /dealer-enquiry',
-  },
-  TESTIMONIALS: {
-    summary: 'Customize the heading & intro text above Farmer & Veterinary Video Testimonials.',
-    location: 'Homepage — Testimonials Header (manage videos in Testimonials tab)',
-  },
-  CONTACT_AND_FOOTER: {
-    summary: 'Footer company address, support contacts, and links.',
-    location: 'Website Footer + /contact Page',
-  },
-  NAVIGATION: {
-    summary: 'Storefront navigation labels and announcement metadata.',
-    location: 'Website Header Navigation',
-  },
-  SEO_SETTINGS: {
-    summary: 'Configure default page title and meta descriptions.',
-    location: 'Search Engine Metadata',
-  },
-  POLICIES: {
-    summary: 'Manage privacy, shipping, and refund policies via rich text.',
-    location: '/policies Page',
-  },
-};
+];
 
 function getGuideKeyForSection(sectionKey: string): string {
   switch (sectionKey) {
@@ -186,7 +316,8 @@ const EMPTY_TESTIMONIAL = {
 export default function AdminCmsPage() {
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<'SECTIONS' | 'TESTIMONIALS'>('SECTIONS');
-  const [selectedKey, setSelectedKey] = useState<(typeof CMS_SECTION_KEYS)[number]>('HERO_BANNER');
+  const [selectedPageId, setSelectedPageId] = useState<string>('homepage');
+  const [selectedKey, setSelectedKey] = useState<SectionKey>('HERO_BANNER');
   const [sectionFilter, setSectionFilter] = useState('');
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
 
@@ -203,6 +334,9 @@ export default function AdminCmsPage() {
     items: [] as SectionItemDraft[],
     heroBanners: [] as HeroBannerSlideDraft[],
     heroBannerUrl: '',
+    missionImageUrl: '',
+    visionImageUrl: '',
+    futureImageUrl: '',
     badge: '',
     secondaryCtaLabel: '',
     secondaryCtaHref: '',
@@ -232,7 +366,13 @@ export default function AdminCmsPage() {
     queryFn: async () => (await adminApiClient.cms.getTestimonials()).data,
   });
 
-  const populateSectionForm = (key: (typeof CMS_SECTION_KEYS)[number], list: CmsSectionDTO[]) => {
+  const currentPageGroup =
+    CMS_PAGE_GROUPS.find((g) => g.pageId === selectedPageId) || CMS_PAGE_GROUPS[0];
+  const currentSectionEntry =
+    currentPageGroup.sections.find((s) => s.key === selectedKey) ||
+    CMS_PAGE_GROUPS.flatMap((g) => g.sections).find((s) => s.key === selectedKey);
+
+  const populateSectionForm = (key: SectionKey, list: CmsSectionDTO[]) => {
     const existing = list.find((s) => s.sectionKey === key);
     const meta = (existing?.metadata || {}) as Record<string, unknown>;
     const rawItems = Array.isArray(existing?.items) ? existing.items : [];
@@ -265,7 +405,6 @@ export default function AdminCmsPage() {
           })
         : normalizedItems;
 
-    // Load 4-banner hero slides directly inside HERO_BANNER Page Section
     let resolvedHeroSlides: HeroBannerSlideDraft[] = [];
     if (key === 'HERO_BANNER') {
       const savedSlides = Array.isArray(meta.heroBanners) ? meta.heroBanners : [];
@@ -335,7 +474,7 @@ export default function AdminCmsPage() {
     const defaultGuide = CMS_IMAGE_GUIDES[getGuideKeyForSection(key)];
 
     setSectionForm({
-      title: existing?.title || key.replace(/_/g, ' '),
+      title: existing?.title || currentSectionEntry?.label || key.replace(/_/g, ' '),
       subtitle: existing?.subtitle || '',
       body: existing?.body || '',
       ctaLabel: existing?.ctaLabel || '',
@@ -353,6 +492,9 @@ export default function AdminCmsPage() {
       items: effectiveItems,
       heroBanners: resolvedHeroSlides,
       heroBannerUrl: typeof meta.heroBannerUrl === 'string' ? meta.heroBannerUrl : '',
+      missionImageUrl: typeof meta.missionImageUrl === 'string' ? meta.missionImageUrl : '',
+      visionImageUrl: typeof meta.visionImageUrl === 'string' ? meta.visionImageUrl : '',
+      futureImageUrl: typeof meta.futureImageUrl === 'string' ? meta.futureImageUrl : '',
       badge: typeof meta.badge === 'string' ? meta.badge : '',
       secondaryCtaLabel: typeof meta.secondaryCtaLabel === 'string' ? meta.secondaryCtaLabel : '',
       secondaryCtaHref: typeof meta.secondaryCtaHref === 'string' ? meta.secondaryCtaHref : '',
@@ -409,6 +551,12 @@ export default function AdminCmsPage() {
         delete existingMeta.heroBannerUrl;
       }
 
+      if (selectedKey === 'ABOUT_HOLSTEIN') {
+        if (sectionForm.missionImageUrl.trim()) existingMeta.missionImageUrl = sectionForm.missionImageUrl.trim();
+        if (sectionForm.visionImageUrl.trim()) existingMeta.visionImageUrl = sectionForm.visionImageUrl.trim();
+        if (sectionForm.futureImageUrl.trim()) existingMeta.futureImageUrl = sectionForm.futureImageUrl.trim();
+      }
+
       existingMeta.imageFit = sectionForm.imageFit;
       existingMeta.imagePosition = sectionForm.imagePosition;
 
@@ -451,10 +599,13 @@ export default function AdminCmsPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin-cms-sections'] });
       setHasUnsavedChanges(false);
-      setFeedback({ type: 'success', text: `"${selectedKey.replace(/_/g, ' ')}" saved and published to the website.` });
+      setFeedback({
+        type: 'success',
+        text: `"${currentSectionEntry?.label || selectedKey}" published cleanly to ${currentPageGroup.pageLabel}.`,
+      });
     },
     onError: (err: Error) => {
-      setFeedback({ type: 'error', text: err.message || 'Failed to save CMS section' });
+      setFeedback({ type: 'error', text: err.message || 'Failed to save section' });
     },
   });
 
@@ -496,10 +647,6 @@ export default function AdminCmsPage() {
     },
   });
 
-  const filteredSectionKeys = CMS_SECTION_KEYS.filter((k) =>
-    k.toLowerCase().includes(sectionFilter.trim().toLowerCase().replace(/\s+/g, '_')),
-  );
-
   const moveItem = (index: number, direction: -1 | 1) => {
     const nextIdx = index + direction;
     if (nextIdx < 0 || nextIdx >= sectionForm.items.length) return;
@@ -519,11 +666,11 @@ export default function AdminCmsPage() {
     setActiveSlideIdx(nextIdx);
   };
 
+  const visiblePageSections = currentPageGroup.sections.filter((sec) =>
+    sec.label.toLowerCase().includes(sectionFilter.trim().toLowerCase()),
+  );
+
   const sectionGuideKey = getGuideKeyForSection(selectedKey);
-  const sectionMetaInfo = SECTION_DESCRIPTIONS[selectedKey] || {
-    summary: 'Manage content and imagery for this website section.',
-    location: 'Holstein Website',
-  };
   const currentHeroSlide = sectionForm.heroBanners[activeSlideIdx] || sectionForm.heroBanners[0];
 
   return (
@@ -531,13 +678,15 @@ export default function AdminCmsPage() {
       {/* Header Bar */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Website CMS</h1>
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
+            Page-Wise Website CMS
+          </h1>
           <p className="text-xs text-gray-600 dark:text-slate-400">
-            Select a page section on the left to edit headings, up to 4 hero banners, rich copy, images, and testimonials.
+            Choose a website page, pick any section matching the website heading, and update content or images live.
           </p>
         </div>
 
-        {/* Clean 2-Tab Navigation (No duplicate Hero & Promo Banners tab) */}
+        {/* Clean 2-Tab Switch (Page Sections vs Testimonials; zero separate Hero & Promo Banners tab) */}
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
@@ -548,7 +697,7 @@ export default function AdminCmsPage() {
                 : 'border border-[#E6DEC8] bg-white text-gray-700 hover:bg-[#F5EEDB] dark:border-[#242E38] dark:bg-[#141A20] dark:text-slate-200 dark:hover:bg-white/10'
             }`}
           >
-            <Layers className="h-3.5 w-3.5" /> Page Sections ({CMS_SECTION_KEYS.length})
+            <Layers className="h-3.5 w-3.5" /> Page Sections
           </button>
           <button
             type="button"
@@ -561,14 +710,6 @@ export default function AdminCmsPage() {
           >
             <Video className="h-3.5 w-3.5" /> Testimonials ({testimonials.length})
           </button>
-          <a
-            href="/"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#E6DEC8] bg-white px-4 py-2 text-xs font-bold text-[#8D682B] hover:bg-[#FAF8F3] dark:border-[#242E38] dark:bg-[#141A20] dark:text-[#E5BD6B]"
-          >
-            <ExternalLink className="h-3.5 w-3.5" /> Preview Website
-          </a>
         </div>
       </div>
 
@@ -588,770 +729,874 @@ export default function AdminCmsPage() {
       )}
 
       {/* ===================================================================== */}
-      {/* TAB 1: PAGE SECTIONS (MANAGES HERO 4-BANNERS + ALL 20 SECTIONS)        */}
+      {/* TAB 1: PAGE-WISE WEBSITE CMS                                          */}
       {/* ===================================================================== */}
       {activeTab === 'SECTIONS' && (
-        <div className="grid gap-6 lg:grid-cols-12">
-          {/* Left Section Navigator */}
-          <div className="lg:col-span-4 xl:col-span-3">
-            <div className="rounded-2xl border border-[#E6DEC8] bg-white p-4 shadow-sm dark:border-[#242E38] dark:bg-[#141A20]">
-              <div className="mb-3 flex items-center justify-between gap-2">
-                <h2 className="text-sm font-bold text-gray-900 dark:text-white">Website Sections</h2>
-                <span className="rounded-full bg-[#FDF3DB] px-2 py-0.5 text-[10px] font-bold text-[#8F6828] dark:bg-white/10 dark:text-[#E5BD6B]">
-                  {filteredSectionKeys.length}
-                </span>
-              </div>
-
-              <input
-                type="search"
-                value={sectionFilter}
-                onChange={(e) => setSectionFilter(e.target.value)}
-                placeholder="Search section..."
-                className="mb-3 w-full rounded-xl border border-[#E6DEC8] bg-[#FAF8F3] px-3 py-2 text-xs outline-none focus:border-[#A57C36] dark:border-[#2D3844] dark:bg-[#192028] dark:text-slate-100"
-              />
-
-              {/* Mobile Section Dropdown */}
-              <div className="mb-2 lg:hidden">
-                <select
-                  aria-label="Select Website Section"
-                  value={selectedKey}
-                  onChange={(e) => setSelectedKey(e.target.value as (typeof CMS_SECTION_KEYS)[number])}
-                  className="w-full rounded-xl border border-[#E6DEC8] bg-[#FAF8F3] px-3 py-2 text-xs font-semibold dark:border-[#2D3844] dark:bg-[#192028] dark:text-slate-100"
+        <div className="space-y-5">
+          {/* Website Page Selector Pills */}
+          <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-[#E6DEC8] bg-white p-3 shadow-sm dark:border-[#242E38] dark:bg-[#141A20]">
+            <span className="inline-flex items-center gap-1.5 px-2 text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-slate-400">
+              <Globe className="h-3.5 w-3.5 text-[#A57C36]" /> Website Page:
+            </span>
+            {CMS_PAGE_GROUPS.map((group) => {
+              const active = group.pageId === selectedPageId;
+              return (
+                <button
+                  key={group.pageId}
+                  type="button"
+                  onClick={() => {
+                    setSelectedPageId(group.pageId);
+                    setSectionFilter('');
+                    if (!group.sections.some((s) => s.key === selectedKey)) {
+                      setSelectedKey(group.sections[0].key);
+                    }
+                  }}
+                  className={`rounded-xl px-3.5 py-2 text-xs font-bold transition ${
+                    active
+                      ? 'bg-[#1E5B32] text-white shadow-sm'
+                      : 'bg-[#FAF8F3] text-gray-700 hover:bg-[#EFE7D4] dark:bg-[#192028] dark:text-slate-200 dark:hover:bg-white/10'
+                  }`}
                 >
-                  {filteredSectionKeys.map((key) => (
-                    <option key={key} value={key}>
-                      {key.replace(/_/g, ' ')}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="hidden max-h-[680px] space-y-1 overflow-y-auto pr-1 lg:block">
-                {filteredSectionKeys.map((key) => {
-                  const isActive = selectedKey === key;
-                  const savedDoc = sections.find((s) => s.sectionKey === key);
-                  return (
-                    <button
-                      key={key}
-                      type="button"
-                      onClick={() => {
-                        setSelectedKey(key);
-                        setFeedback(null);
-                      }}
-                      className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-xs font-semibold transition ${
-                        isActive
-                          ? 'bg-gradient-to-r from-[#C89F4E] to-[#A67C36] text-white shadow-sm'
-                          : 'text-gray-700 hover:bg-[#EFE7D4] hover:text-gray-900 dark:text-slate-200 dark:hover:bg-white/10 dark:hover:text-white'
-                      }`}
-                    >
-                      <span className="truncate">{key.replace(/_/g, ' ')}</span>
-                      <span
-                        className={`ml-2 h-2 w-2 shrink-0 rounded-full ${
-                          savedDoc?.isPublished === false
-                            ? 'bg-amber-400'
-                            : isActive
-                              ? 'bg-white'
-                              : 'bg-green-500/70'
-                        }`}
-                        title={savedDoc?.isPublished === false ? 'Draft / Hidden' : 'Published'}
-                      />
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+                  {group.pageLabel} ({group.sections.length})
+                </button>
+              );
+            })}
           </div>
 
-          {/* Right Guided Form Area */}
-          <div className="space-y-5 rounded-2xl border border-[#E6DEC8] bg-white p-5 text-xs shadow-sm dark:border-[#242E38] dark:bg-[#141A20] lg:col-span-8 xl:col-span-9">
-            {/* Section Header + Status Pills + Save Toolbar */}
-            <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#EFE9D8] pb-4 dark:border-[#242E38]">
-              <div className="space-y-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <Sparkles className="h-4 w-4 text-[#A57C36] dark:text-[#E5BD6B]" />
-                  <h2 className="text-lg font-bold text-gray-900 dark:text-white">
-                    {selectedKey.replace(/_/g, ' ')}
+          <div className="grid gap-6 lg:grid-cols-12">
+            {/* Left Sidebar: Exact Matching Website Sections for Selected Page */}
+            <div className="lg:col-span-4 xl:col-span-3">
+              <div className="rounded-2xl border border-[#E6DEC8] bg-white p-4 shadow-sm dark:border-[#242E38] dark:bg-[#141A20]">
+                <div className="mb-3 flex items-center justify-between gap-2">
+                  <h2 className="text-sm font-bold text-gray-900 dark:text-white">
+                    {currentPageGroup.pageLabel} Sections
                   </h2>
-                  <span
-                    className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
-                      hasUnsavedChanges
-                        ? 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-200'
-                        : 'bg-green-50 text-green-700 dark:bg-green-500/20 dark:text-green-300'
-                    }`}
-                  >
-                    {hasUnsavedChanges ? 'Unsaved Changes' : 'All Changes Saved'}
+                  <span className="rounded-full bg-[#FDF3DB] px-2 py-0.5 text-[10px] font-bold text-[#8F6828] dark:bg-white/10 dark:text-[#E5BD6B]">
+                    {visiblePageSections.length}
                   </span>
                 </div>
-                <p className="text-xs text-gray-500 dark:text-slate-400">{sectionMetaInfo.summary}</p>
-                <div className="inline-flex items-center gap-1.5 rounded-lg bg-[#FAF8F3] px-2.5 py-1 text-[11px] font-semibold text-[#8D682B] dark:bg-[#192028] dark:text-[#E5BD6B]">
-                  Appears on: {sectionMetaInfo.location}
-                </div>
-              </div>
 
-              <div className="flex flex-wrap items-center gap-2">
-                <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-[#E6DEC8] bg-[#FAF8F3] px-3 py-2 text-xs font-semibold text-gray-800 dark:border-[#2D3844] dark:bg-[#192028] dark:text-slate-200">
-                  <input
-                    type="checkbox"
-                    checked={sectionForm.isPublished}
-                    onChange={(e) =>
-                      updateSectionForm((p) => ({ ...p, isPublished: e.target.checked }))
-                    }
-                    className="rounded border-gray-300"
-                  />
-                  {sectionForm.isPublished ? 'Published' : 'Hidden (Draft)'}
-                </label>
+                <input
+                  type="search"
+                  value={sectionFilter}
+                  onChange={(e) => setSectionFilter(e.target.value)}
+                  placeholder={`Search in ${currentPageGroup.pageLabel}...`}
+                  className="mb-3 w-full rounded-xl border border-[#E6DEC8] bg-[#FAF8F3] px-3 py-2 text-xs outline-none focus:border-[#A57C36] dark:border-[#2D3844] dark:bg-[#192028] dark:text-slate-100"
+                />
 
-                {hasUnsavedChanges && (
-                  <button
-                    type="button"
-                    onClick={() => populateSectionForm(selectedKey, sections)}
-                    className="inline-flex items-center gap-1 rounded-xl border border-[#E6DEC8] px-3 py-2 font-semibold text-gray-600 hover:bg-[#FAF8F3] dark:border-[#2D3844] dark:text-slate-300"
+                {/* Mobile Quick Selector */}
+                <div className="mb-2 lg:hidden">
+                  <select
+                    aria-label="Select Website Section"
+                    value={selectedKey}
+                    onChange={(e) => setSelectedKey(e.target.value as SectionKey)}
+                    className="w-full rounded-xl border border-[#E6DEC8] bg-[#FAF8F3] px-3 py-2 text-xs font-semibold dark:border-[#2D3844] dark:bg-[#192028] dark:text-slate-100"
                   >
-                    <RotateCcw className="h-3.5 w-3.5" /> Reset
-                  </button>
-                )}
+                    {visiblePageSections.map((sec) => (
+                      <option key={sec.key} value={sec.key}>
+                        {sec.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
 
-                <button
-                  type="button"
-                  onClick={() => saveSectionMutation.mutate()}
-                  disabled={saveSectionMutation.isPending || Boolean(uploadingTarget)}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#1E5B32] px-4 py-2 font-bold text-white shadow-sm hover:bg-[#174826] disabled:opacity-50"
-                >
-                  <Check className="h-4 w-4" />
-                  {saveSectionMutation.isPending ? 'Saving...' : 'Save & Publish'}
-                </button>
+                <div className="hidden max-h-[650px] space-y-1.5 overflow-y-auto pr-1 lg:block">
+                  {visiblePageSections.map((sec) => {
+                    const isActive = selectedKey === sec.key;
+                    const savedDoc = sections.find((s) => s.sectionKey === sec.key);
+                    return (
+                      <button
+                        key={sec.key}
+                        type="button"
+                        onClick={() => {
+                          setSelectedKey(sec.key);
+                          setFeedback(null);
+                        }}
+                        className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left text-xs font-semibold transition ${
+                          isActive
+                            ? 'bg-gradient-to-r from-[#C89F4E] to-[#A67C36] text-white shadow-sm'
+                            : 'text-gray-700 hover:bg-[#EFE7D4] hover:text-gray-900 dark:text-slate-200 dark:hover:bg-white/10 dark:hover:text-white'
+                        }`}
+                      >
+                        <span className="flex items-center gap-2 truncate">
+                          <FileText className="h-3.5 w-3.5 shrink-0 opacity-75" />
+                          <span className="truncate">{sec.label}</span>
+                        </span>
+                        <span
+                          className={`h-2 w-2 shrink-0 rounded-full ${
+                            savedDoc?.isPublished === false
+                              ? 'bg-amber-400'
+                              : isActive
+                                ? 'bg-white'
+                                : 'bg-green-500/75'
+                          }`}
+                          title={savedDoc?.isPublished === false ? 'Hidden / Draft' : 'Published'}
+                        />
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             </div>
 
-            {/* SPECIAL GROUP FOR HERO_BANNER: MANAGE UP TO 4 HOMEPAGE HERO BANNERS */}
-            {selectedKey === 'HERO_BANNER' && (
-              <div className="space-y-4 rounded-2xl border border-[#C89F4E]/40 bg-[#FAF8F3]/60 p-4 dark:border-[#2D3844] dark:bg-[#192028]/70">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h3 className="text-sm font-bold text-gray-900 dark:text-white">
-                      1. Homepage Hero Carousel Banners ({sectionForm.heroBanners.length} / 4)
-                    </h3>
-                    <p className="text-[11px] text-gray-500 dark:text-slate-400">
-                      Configure up to 4 active rotating homepage banners. If only 1 banner is active, it displays statically without arrows.
-                    </p>
+            {/* Right Guided Editor Panel */}
+            <div className="space-y-5 rounded-2xl border border-[#E6DEC8] bg-white p-5 text-xs shadow-sm dark:border-[#242E38] dark:bg-[#141A20] lg:col-span-8 xl:col-span-9">
+              {/* Breadcrumb + Status + Primary Actions */}
+              <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#EFE9D8] pb-4 dark:border-[#242E38]">
+                <div className="space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-[#A57C36] dark:text-[#E5BD6B]">
+                    <span>{currentPageGroup.pageLabel}</span>
+                    <span>→</span>
+                    <span>{currentSectionEntry?.label || selectedKey.replace(/_/g, ' ')}</span>
                   </div>
-                  {sectionForm.heroBanners.length < 4 && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const nextIdx = sectionForm.heroBanners.length;
-                        updateSectionForm((p) => ({
-                          ...p,
-                          heroBanners: [...p.heroBanners, createEmptySlide(nextIdx + 1)],
-                        }));
-                        setActiveSlideIdx(nextIdx);
-                      }}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#A57C36] px-3.5 py-2 font-bold text-white hover:bg-[#8E682B]"
-                    >
-                      <Plus className="h-3.5 w-3.5" /> Add Hero Banner ({sectionForm.heroBanners.length}/4)
-                    </button>
-                  )}
-                </div>
-
-                {/* Slide Selector Tabs (Banner 1..4) */}
-                <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-                  {sectionForm.heroBanners.map((slide, idx) => (
-                    <button
-                      key={slide.id}
-                      type="button"
-                      onClick={() => setActiveSlideIdx(idx)}
-                      className={`flex items-center justify-between gap-2 rounded-xl border p-2.5 text-left transition ${
-                        idx === activeSlideIdx
-                          ? 'border-[#A57C36] bg-[#FDF3DB] text-gray-900 shadow-sm dark:border-[#C89F4E] dark:bg-[#2A2316] dark:text-white'
-                          : 'border-[#E6DEC8] bg-white text-gray-700 hover:bg-[#FAF8F3] dark:border-[#2D3844] dark:bg-[#141A20] dark:text-slate-300'
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <Sparkles className="h-4 w-4 text-[#A57C36] dark:text-[#E5BD6B]" />
+                    <h2 className="text-lg font-bold text-gray-900 dark:text-white">
+                      {currentSectionEntry?.label || selectedKey.replace(/_/g, ' ')}
+                    </h2>
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                        hasUnsavedChanges
+                          ? 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-200'
+                          : 'bg-green-50 text-green-700 dark:bg-green-500/20 dark:text-green-300'
                       }`}
                     >
-                      <div className="min-w-0">
-                        <div className="text-[10px] font-bold uppercase text-[#A57C36]">
-                          Banner #{idx + 1} • {slide.isActive ? 'Active' : 'Hidden'}
-                        </div>
-                        <div className="truncate text-xs font-semibold">
-                          {slide.title || 'Untitled Banner'}
-                        </div>
-                      </div>
-                    </button>
-                  ))}
+                      {hasUnsavedChanges ? 'Unsaved Changes' : 'Saved'}
+                    </span>
+                  </div>
+                  <p className="text-xs text-gray-500 dark:text-slate-400">
+                    {currentSectionEntry?.summary}
+                  </p>
                 </div>
 
-                {currentHeroSlide && (
-                  <div className="space-y-4 rounded-xl border border-[#E6DEC8] bg-white p-4 dark:border-[#2D3844] dark:bg-[#141A20]">
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EFE9D8] pb-3 dark:border-[#242E38]">
-                      <div className="font-bold text-gray-900 dark:text-white">
-                        Editing Hero Banner #{activeSlideIdx + 1}
-                      </div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#E6DEC8] px-2.5 py-1 text-[11px] font-semibold dark:border-[#2D3844]">
-                          <input
-                            type="checkbox"
-                            checked={currentHeroSlide.isActive}
-                            onChange={(e) => {
-                              const next = [...sectionForm.heroBanners];
-                              next[activeSlideIdx] = { ...next[activeSlideIdx], isActive: e.target.checked };
-                              updateSectionForm((p) => ({ ...p, heroBanners: next }));
-                            }}
-                          />
-                          Active on Website
-                        </label>
-                        <button
-                          type="button"
-                          title="Move Banner Earlier"
-                          onClick={() => moveHeroSlide(activeSlideIdx, -1)}
-                          disabled={activeSlideIdx === 0}
-                          className="rounded-lg border border-[#E6DEC8] p-1.5 disabled:opacity-30 dark:border-[#2D3844]"
-                        >
-                          <ArrowUp className="h-3.5 w-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          title="Move Banner Later"
-                          onClick={() => moveHeroSlide(activeSlideIdx, 1)}
-                          disabled={activeSlideIdx === sectionForm.heroBanners.length - 1}
-                          className="rounded-lg border border-[#E6DEC8] p-1.5 disabled:opacity-30 dark:border-[#2D3844]"
-                        >
-                          <ArrowDown className="h-3.5 w-3.5" />
-                        </button>
-                        {sectionForm.heroBanners.length > 1 && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <a
+                    href={currentSectionEntry?.previewPath || currentPageGroup.pagePath}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 rounded-xl border border-[#E6DEC8] bg-[#FAF8F3] px-3 py-2 font-semibold text-[#8D682B] hover:bg-[#EFE7D4] dark:border-[#2D3844] dark:bg-[#192028] dark:text-[#E5BD6B]"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" /> View on Site
+                  </a>
+
+                  <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-[#E6DEC8] bg-[#FAF8F3] px-3 py-2 text-xs font-semibold text-gray-800 dark:border-[#2D3844] dark:bg-[#192028] dark:text-slate-200">
+                    <input
+                      type="checkbox"
+                      checked={sectionForm.isPublished}
+                      onChange={(e) =>
+                        updateSectionForm((p) => ({ ...p, isPublished: e.target.checked }))
+                      }
+                      className="rounded border-gray-300"
+                    />
+                    {sectionForm.isPublished ? 'Published' : 'Hidden'}
+                  </label>
+
+                  {hasUnsavedChanges && (
+                    <button
+                      type="button"
+                      onClick={() => populateSectionForm(selectedKey, sections)}
+                      className="inline-flex items-center gap-1 rounded-xl border border-[#E6DEC8] px-3 py-2 font-semibold text-gray-600 hover:bg-[#FAF8F3] dark:border-[#2D3844] dark:text-slate-300"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" /> Reset
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => saveSectionMutation.mutate()}
+                    disabled={saveSectionMutation.isPending || Boolean(uploadingTarget)}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#1E5B32] px-4 py-2 font-bold text-white shadow-sm hover:bg-[#174826] disabled:opacity-50"
+                  >
+                    <Check className="h-4 w-4" />
+                    {saveSectionMutation.isPending ? 'Saving...' : 'Save & Publish'}
+                  </button>
+                </div>
+              </div>
+
+              {/* TESTIMONIALS LINK HELPER */}
+              {selectedKey === 'TESTIMONIALS' && (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#C89F4E]/40 bg-[#FDF3DB]/50 p-4 dark:border-[#2D3844] dark:bg-[#192028]">
+                  <div>
+                    <div className="font-bold text-gray-900 dark:text-white">
+                      Looking to add, edit, or reorder testimonial videos?
+                    </div>
+                    <div className="text-[11px] text-gray-600 dark:text-slate-300">
+                      Use the fields below to edit the section heading & intro, or open the Testimonials Manager for video URLs and thumbnails.
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('TESTIMONIALS')}
+                    className="rounded-xl bg-[#A57C36] px-4 py-2 font-bold text-white"
+                  >
+                    Manage Testimonial Videos →
+                  </button>
+                </div>
+              )}
+
+              {/* HERO_BANNER 4-SLIDE MANAGER DIRECTLY INSIDE PAGE SECTIONS */}
+              {selectedKey === 'HERO_BANNER' && (
+                <div className="space-y-4 rounded-2xl border border-[#C89F4E]/40 bg-[#FAF8F3]/60 p-4 dark:border-[#2D3844] dark:bg-[#192028]/70">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h3 className="text-sm font-bold text-gray-900 dark:text-white">
+                        1. Homepage Hero Carousel ({sectionForm.heroBanners.length} / 4 Banners)
+                      </h3>
+                      <p className="text-[11px] text-gray-500 dark:text-slate-400">
+                        Manage up to 4 active slides inside Homepage Hero Banner. When only 1 banner is active, it displays statically.
+                      </p>
+                    </div>
+                    {sectionForm.heroBanners.length < 4 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const nextIdx = sectionForm.heroBanners.length;
+                          updateSectionForm((p) => ({
+                            ...p,
+                            heroBanners: [...p.heroBanners, createEmptySlide(nextIdx + 1)],
+                          }));
+                          setActiveSlideIdx(nextIdx);
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-[#A57C36] px-3.5 py-2 font-bold text-white hover:bg-[#8E682B]"
+                      >
+                        <Plus className="h-3.5 w-3.5" /> Add Hero Banner ({sectionForm.heroBanners.length}/4)
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                    {sectionForm.heroBanners.map((slide, idx) => (
+                      <button
+                        key={slide.id}
+                        type="button"
+                        onClick={() => setActiveSlideIdx(idx)}
+                        className={`flex items-center justify-between gap-2 rounded-xl border p-2.5 text-left transition ${
+                          idx === activeSlideIdx
+                            ? 'border-[#A57C36] bg-[#FDF3DB] text-gray-900 shadow-sm dark:border-[#C89F4E] dark:bg-[#2A2316] dark:text-white'
+                            : 'border-[#E6DEC8] bg-white text-gray-700 hover:bg-[#FAF8F3] dark:border-[#2D3844] dark:bg-[#141A20] dark:text-slate-300'
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <div className="text-[10px] font-bold uppercase text-[#A57C36]">
+                            Banner #{idx + 1} • {slide.isActive ? 'Active' : 'Hidden'}
+                          </div>
+                          <div className="truncate text-xs font-semibold">
+                            {slide.title || 'Untitled Banner'}
+                          </div>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+
+                  {currentHeroSlide && (
+                    <div className="space-y-4 rounded-xl border border-[#E6DEC8] bg-white p-4 dark:border-[#2D3844] dark:bg-[#141A20]">
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EFE9D8] pb-3 dark:border-[#242E38]">
+                        <div className="font-bold text-gray-900 dark:text-white">
+                          Editing Hero Banner #{activeSlideIdx + 1}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#E6DEC8] px-2.5 py-1 text-[11px] font-semibold dark:border-[#2D3844]">
+                            <input
+                              type="checkbox"
+                              checked={currentHeroSlide.isActive}
+                              onChange={(e) => {
+                                const next = [...sectionForm.heroBanners];
+                                next[activeSlideIdx] = { ...next[activeSlideIdx], isActive: e.target.checked };
+                                updateSectionForm((p) => ({ ...p, heroBanners: next }));
+                              }}
+                            />
+                            Active on Website
+                          </label>
                           <button
                             type="button"
-                            title="Delete Banner Slot"
-                            onClick={() => {
-                              const next = sectionForm.heroBanners.filter((_, i) => i !== activeSlideIdx);
-                              updateSectionForm((p) => ({ ...p, heroBanners: next }));
-                              setActiveSlideIdx(0);
-                            }}
-                            className="rounded-lg bg-red-50 p-1.5 text-red-600 hover:bg-red-100"
+                            title="Move Banner Earlier"
+                            onClick={() => moveHeroSlide(activeSlideIdx, -1)}
+                            disabled={activeSlideIdx === 0}
+                            className="rounded-lg border border-[#E6DEC8] p-1.5 disabled:opacity-30 dark:border-[#2D3844]"
                           >
-                            <Trash2 className="h-3.5 w-3.5" />
+                            <ArrowUp className="h-3.5 w-3.5" />
                           </button>
-                        )}
+                          <button
+                            type="button"
+                            title="Move Banner Later"
+                            onClick={() => moveHeroSlide(activeSlideIdx, 1)}
+                            disabled={activeSlideIdx === sectionForm.heroBanners.length - 1}
+                            className="rounded-lg border border-[#E6DEC8] p-1.5 disabled:opacity-30 dark:border-[#2D3844]"
+                          >
+                            <ArrowDown className="h-3.5 w-3.5" />
+                          </button>
+                          {sectionForm.heroBanners.length > 1 && (
+                            <button
+                              type="button"
+                              title="Delete Banner Slot"
+                              onClick={() => {
+                                const next = sectionForm.heroBanners.filter((_, i) => i !== activeSlideIdx);
+                                updateSectionForm((p) => ({ ...p, heroBanners: next }));
+                                setActiveSlideIdx(0);
+                              }}
+                              className="rounded-lg bg-red-50 p-1.5 text-red-600 hover:bg-red-100"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+                        </div>
                       </div>
-                    </div>
 
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <div>
-                        <label className="mb-1 block font-semibold">
-                          Banner Heading <span className="text-red-500">*</span>
-                        </label>
-                        <input
-                          value={currentHeroSlide.title}
-                          onChange={(e) => {
-                            const next = [...sectionForm.heroBanners];
-                            next[activeSlideIdx] = { ...next[activeSlideIdx], title: e.target.value };
-                            updateSectionForm((p) => ({ ...p, heroBanners: next }));
-                          }}
-                          className="w-full rounded-xl border border-[#E6DEC8] px-3 py-2"
-                        />
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <div>
+                          <label className="mb-1 block font-semibold">
+                            Banner Heading <span className="text-red-500">*</span>
+                          </label>
+                          <input
+                            value={currentHeroSlide.title}
+                            onChange={(e) => {
+                              const next = [...sectionForm.heroBanners];
+                              next[activeSlideIdx] = { ...next[activeSlideIdx], title: e.target.value };
+                              updateSectionForm((p) => ({ ...p, heroBanners: next }));
+                            }}
+                            className="w-full rounded-xl border border-[#E6DEC8] px-3 py-2"
+                          />
+                        </div>
+                        <div>
+                          <label className="mb-1 block font-semibold">
+                            Subtitle / Eyebrow Tag <span className="font-normal text-gray-400">(Optional)</span>
+                          </label>
+                          <input
+                            value={currentHeroSlide.subtitle}
+                            onChange={(e) => {
+                              const next = [...sectionForm.heroBanners];
+                              next[activeSlideIdx] = { ...next[activeSlideIdx], subtitle: e.target.value };
+                              updateSectionForm((p) => ({ ...p, heroBanners: next }));
+                            }}
+                            className="w-full rounded-xl border border-[#E6DEC8] px-3 py-2"
+                          />
+                        </div>
+                        <div className="sm:col-span-2">
+                          <label className="mb-1 block font-semibold">
+                            Supporting Description <span className="font-normal text-gray-400">(Optional)</span>
+                          </label>
+                          <textarea
+                            rows={2}
+                            value={currentHeroSlide.description}
+                            onChange={(e) => {
+                              const next = [...sectionForm.heroBanners];
+                              next[activeSlideIdx] = { ...next[activeSlideIdx], description: e.target.value };
+                              updateSectionForm((p) => ({ ...p, heroBanners: next }));
+                            }}
+                            className="w-full rounded-xl border border-[#E6DEC8] px-3 py-2"
+                          />
+                        </div>
+                        <div>
+                          <label className="mb-1 block font-semibold">CTA Button Text</label>
+                          <input
+                            value={currentHeroSlide.ctaText}
+                            onChange={(e) => {
+                              const next = [...sectionForm.heroBanners];
+                              next[activeSlideIdx] = { ...next[activeSlideIdx], ctaText: e.target.value };
+                              updateSectionForm((p) => ({ ...p, heroBanners: next }));
+                            }}
+                            className="w-full rounded-xl border border-[#E6DEC8] px-3 py-2"
+                          />
+                        </div>
+                        <div>
+                          <label className="mb-1 block font-semibold">CTA Destination URL</label>
+                          <input
+                            value={currentHeroSlide.ctaLink}
+                            onChange={(e) => {
+                              const next = [...sectionForm.heroBanners];
+                              next[activeSlideIdx] = { ...next[activeSlideIdx], ctaLink: e.target.value };
+                              updateSectionForm((p) => ({ ...p, heroBanners: next }));
+                            }}
+                            className="w-full rounded-xl border border-[#E6DEC8] px-3 py-2"
+                          />
+                        </div>
                       </div>
-                      <div>
-                        <label className="mb-1 block font-semibold">
-                          Subtitle / Badge Text <span className="font-normal text-gray-400">(Optional)</span>
-                        </label>
-                        <input
-                          value={currentHeroSlide.subtitle}
-                          onChange={(e) => {
-                            const next = [...sectionForm.heroBanners];
-                            next[activeSlideIdx] = { ...next[activeSlideIdx], subtitle: e.target.value };
-                            updateSectionForm((p) => ({ ...p, heroBanners: next }));
-                          }}
-                          className="w-full rounded-xl border border-[#E6DEC8] px-3 py-2"
-                        />
-                      </div>
-                      <div className="sm:col-span-2">
-                        <label className="mb-1 block font-semibold">
-                          Supporting Description <span className="font-normal text-gray-400">(Optional)</span>
-                        </label>
-                        <textarea
-                          rows={2}
-                          value={currentHeroSlide.description}
-                          onChange={(e) => {
-                            const next = [...sectionForm.heroBanners];
-                            next[activeSlideIdx] = { ...next[activeSlideIdx], description: e.target.value };
-                            updateSectionForm((p) => ({ ...p, heroBanners: next }));
-                          }}
-                          className="w-full rounded-xl border border-[#E6DEC8] px-3 py-2"
-                        />
-                      </div>
-                      <div>
-                        <label className="mb-1 block font-semibold">CTA Button Text</label>
-                        <input
-                          value={currentHeroSlide.ctaText}
-                          onChange={(e) => {
-                            const next = [...sectionForm.heroBanners];
-                            next[activeSlideIdx] = { ...next[activeSlideIdx], ctaText: e.target.value };
-                            updateSectionForm((p) => ({ ...p, heroBanners: next }));
-                          }}
-                          className="w-full rounded-xl border border-[#E6DEC8] px-3 py-2"
-                        />
-                      </div>
-                      <div>
-                        <label className="mb-1 block font-semibold">CTA Destination URL</label>
-                        <input
-                          value={currentHeroSlide.ctaLink}
-                          onChange={(e) => {
-                            const next = [...sectionForm.heroBanners];
-                            next[activeSlideIdx] = { ...next[activeSlideIdx], ctaLink: e.target.value };
-                            updateSectionForm((p) => ({ ...p, heroBanners: next }));
-                          }}
-                          className="w-full rounded-xl border border-[#E6DEC8] px-3 py-2"
-                        />
-                      </div>
-                    </div>
 
-                    <ImageUploadField
-                      label={`Hero Banner #${activeSlideIdx + 1} Desktop Image`}
-                      required
-                      value={currentHeroSlide.imageUrl}
-                      onChange={(url) => {
-                        const next = [...sectionForm.heroBanners];
-                        next[activeSlideIdx] = { ...next[activeSlideIdx], imageUrl: url };
-                        updateSectionForm((p) => ({ ...p, heroBanners: next }));
-                      }}
-                      guideKey="HERO_BANNER"
-                      folder="holstein-banners"
-                      imageFit={currentHeroSlide.imageFit}
-                      onImageFitChange={(fit) => {
-                        const next = [...sectionForm.heroBanners];
-                        next[activeSlideIdx] = { ...next[activeSlideIdx], imageFit: fit };
-                        updateSectionForm((p) => ({ ...p, heroBanners: next }));
-                      }}
-                      imagePosition={currentHeroSlide.imagePosition}
-                      onImagePositionChange={(pos) => {
-                        const next = [...sectionForm.heroBanners];
-                        next[activeSlideIdx] = { ...next[activeSlideIdx], imagePosition: pos };
-                        updateSectionForm((p) => ({ ...p, heroBanners: next }));
-                      }}
-                    />
-
-                    <div>
-                      <label className="mb-1 block font-semibold text-gray-600 dark:text-slate-300">
-                        Optional Separate Mobile Image URL{' '}
-                        <span className="font-normal text-gray-400">(uses Desktop image cleanly if blank)</span>
-                      </label>
-                      <input
-                        placeholder="https://... (optional tall/compact banner for phones)"
-                        value={currentHeroSlide.mobileImageUrl}
-                        onChange={(e) => {
+                      <ImageUploadField
+                        label={`Hero Banner #${activeSlideIdx + 1} Desktop Image`}
+                        required
+                        value={currentHeroSlide.imageUrl}
+                        onChange={(url) => {
                           const next = [...sectionForm.heroBanners];
-                          next[activeSlideIdx] = { ...next[activeSlideIdx], mobileImageUrl: e.target.value };
+                          next[activeSlideIdx] = { ...next[activeSlideIdx], imageUrl: url };
                           updateSectionForm((p) => ({ ...p, heroBanners: next }));
                         }}
+                        guideKey="HERO_BANNER"
+                        folder="holstein-banners"
+                        imageFit={currentHeroSlide.imageFit}
+                        onImageFitChange={(fit) => {
+                          const next = [...sectionForm.heroBanners];
+                          next[activeSlideIdx] = { ...next[activeSlideIdx], imageFit: fit };
+                          updateSectionForm((p) => ({ ...p, heroBanners: next }));
+                        }}
+                        imagePosition={currentHeroSlide.imagePosition}
+                        onImagePositionChange={(pos) => {
+                          const next = [...sectionForm.heroBanners];
+                          next[activeSlideIdx] = { ...next[activeSlideIdx], imagePosition: pos };
+                          updateSectionForm((p) => ({ ...p, heroBanners: next }));
+                        }}
+                      />
+
+                      <div>
+                        <label className="mb-1 block font-semibold text-gray-600 dark:text-slate-300">
+                          Optional Mobile Banner Image URL{' '}
+                          <span className="font-normal text-gray-400">(uses Desktop banner proportionally if blank)</span>
+                        </label>
+                        <input
+                          placeholder="https://... (optional tall banner for mobile screens)"
+                          value={currentHeroSlide.mobileImageUrl}
+                          onChange={(e) => {
+                            const next = [...sectionForm.heroBanners];
+                            next[activeSlideIdx] = { ...next[activeSlideIdx], mobileImageUrl: e.target.value };
+                            updateSectionForm((p) => ({ ...p, heroBanners: next }));
+                          }}
+                          className="w-full rounded-xl border border-[#E6DEC8] px-3 py-2"
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* GROUP: HEADING & CTA */}
+              <div className="space-y-4 rounded-2xl border border-[#E6DEC8] bg-[#FAF8F3]/40 p-4 dark:border-[#242E38] dark:bg-[#192028]/40">
+                <h3 className="text-sm font-bold text-gray-900 dark:text-white">
+                  {selectedKey === 'HERO_BANNER' ? '2. Default Fallback Heading & Secondary CTA' : '1. Heading, Subtitle & Call-To-Action'}
+                </h3>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1 block font-semibold text-gray-700 dark:text-slate-300">
+                      Main Section Heading <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      value={sectionForm.title}
+                      onChange={(e) => updateSectionForm((p) => ({ ...p, title: e.target.value }))}
+                      className="w-full rounded-xl border border-[#E6DEC8] px-3 py-2"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block font-semibold text-gray-700 dark:text-slate-300">
+                      Section Eyebrow Label / Subtitle <span className="font-normal text-gray-400">(e.g. WHO WE ARE)</span>
+                    </label>
+                    <input
+                      value={sectionForm.subtitle}
+                      onChange={(e) => updateSectionForm((p) => ({ ...p, subtitle: e.target.value }))}
+                      className="w-full rounded-xl border border-[#E6DEC8] px-3 py-2"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block font-semibold text-gray-700 dark:text-slate-300">
+                      CTA Button Text <span className="font-normal text-gray-400">(Optional)</span>
+                    </label>
+                    <input
+                      placeholder="e.g. Explore About Us →"
+                      value={sectionForm.ctaLabel}
+                      onChange={(e) => updateSectionForm((p) => ({ ...p, ctaLabel: e.target.value }))}
+                      className="w-full rounded-xl border border-[#E6DEC8] px-3 py-2"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block font-semibold text-gray-700 dark:text-slate-300">
+                      CTA Destination Link <span className="font-normal text-gray-400">(Optional)</span>
+                    </label>
+                    <input
+                      placeholder="e.g. /about or /products"
+                      value={sectionForm.ctaHref}
+                      onChange={(e) => updateSectionForm((p) => ({ ...p, ctaHref: e.target.value }))}
+                      className="w-full rounded-xl border border-[#E6DEC8] px-3 py-2"
+                    />
+                  </div>
+                </div>
+
+                {selectedKey === 'HERO_BANNER' && (
+                  <div className="grid gap-4 border-t border-[#EFE9D8] pt-3 dark:border-[#242E38] sm:grid-cols-3">
+                    <div>
+                      <label className="mb-1 block font-semibold">Hero Eyebrow Badge</label>
+                      <input
+                        value={sectionForm.badge}
+                        onChange={(e) => updateSectionForm((p) => ({ ...p, badge: e.target.value }))}
+                        placeholder="MMC GROUP • EST. 2001"
+                        className="w-full rounded-xl border border-[#E6DEC8] px-3 py-2"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block font-semibold">Secondary CTA Text</label>
+                      <input
+                        value={sectionForm.secondaryCtaLabel}
+                        onChange={(e) => updateSectionForm((p) => ({ ...p, secondaryCtaLabel: e.target.value }))}
+                        placeholder="Shop Products →"
+                        className="w-full rounded-xl border border-[#E6DEC8] px-3 py-2"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block font-semibold">Secondary CTA Link</label>
+                      <input
+                        value={sectionForm.secondaryCtaHref}
+                        onChange={(e) => updateSectionForm((p) => ({ ...p, secondaryCtaHref: e.target.value }))}
+                        placeholder="/products"
                         className="w-full rounded-xl border border-[#E6DEC8] px-3 py-2"
                       />
                     </div>
                   </div>
                 )}
               </div>
-            )}
 
-            {/* GROUP: SECTION HEADINGS & CALL-TO-ACTION */}
-            <div className="space-y-4 rounded-2xl border border-[#E6DEC8] bg-[#FAF8F3]/40 p-4 dark:border-[#242E38] dark:bg-[#192028]/40">
-              <h3 className="text-sm font-bold text-gray-900 dark:text-white">
-                {selectedKey === 'HERO_BANNER' ? '2. Default Fallback Title & Secondary CTA' : '1. Section Title & Call-To-Action'}
-              </h3>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div>
-                  <label className="mb-1 block font-semibold text-gray-700 dark:text-slate-300">
-                    Section Heading <span className="text-red-500">*</span>
-                  </label>
-                  <input
-                    value={sectionForm.title}
-                    onChange={(e) => updateSectionForm((p) => ({ ...p, title: e.target.value }))}
-                    className="w-full rounded-xl border border-[#E6DEC8] px-3 py-2"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block font-semibold text-gray-700 dark:text-slate-300">
-                    Subtitle / Eyebrow Label <span className="font-normal text-gray-400">(Optional)</span>
-                  </label>
-                  <input
-                    value={sectionForm.subtitle}
-                    onChange={(e) => updateSectionForm((p) => ({ ...p, subtitle: e.target.value }))}
-                    className="w-full rounded-xl border border-[#E6DEC8] px-3 py-2"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block font-semibold text-gray-700 dark:text-slate-300">
-                    Primary CTA Button Text <span className="font-normal text-gray-400">(Optional)</span>
-                  </label>
-                  <input
-                    placeholder="e.g. Explore Holstein India"
-                    value={sectionForm.ctaLabel}
-                    onChange={(e) => updateSectionForm((p) => ({ ...p, ctaLabel: e.target.value }))}
-                    className="w-full rounded-xl border border-[#E6DEC8] px-3 py-2"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block font-semibold text-gray-700 dark:text-slate-300">
-                    Primary CTA Link <span className="font-normal text-gray-400">(Optional)</span>
-                  </label>
-                  <input
-                    placeholder="e.g. /products or /nutritious-feed"
-                    value={sectionForm.ctaHref}
-                    onChange={(e) => updateSectionForm((p) => ({ ...p, ctaHref: e.target.value }))}
-                    className="w-full rounded-xl border border-[#E6DEC8] px-3 py-2"
-                  />
-                </div>
-              </div>
-
-              {selectedKey === 'HERO_BANNER' && (
-                <div className="grid gap-4 border-t border-[#EFE9D8] pt-3 dark:border-[#242E38] sm:grid-cols-3">
-                  <div>
-                    <label className="mb-1 block font-semibold">Hero Badge Text</label>
-                    <input
-                      value={sectionForm.badge}
-                      onChange={(e) => updateSectionForm((p) => ({ ...p, badge: e.target.value }))}
-                      placeholder="MMC GROUP • EST. 2001"
-                      className="w-full rounded-xl border border-[#E6DEC8] px-3 py-2"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block font-semibold">Secondary CTA Text</label>
-                    <input
-                      value={sectionForm.secondaryCtaLabel}
-                      onChange={(e) => updateSectionForm((p) => ({ ...p, secondaryCtaLabel: e.target.value }))}
-                      placeholder="Shop Products →"
-                      className="w-full rounded-xl border border-[#E6DEC8] px-3 py-2"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block font-semibold">Secondary CTA Link</label>
-                    <input
-                      value={sectionForm.secondaryCtaHref}
-                      onChange={(e) => updateSectionForm((p) => ({ ...p, secondaryCtaHref: e.target.value }))}
-                      placeholder="/products"
-                      className="w-full rounded-xl border border-[#E6DEC8] px-3 py-2"
-                    />
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* GROUP: RICH TEXT DESCRIPTION */}
-            <div className="space-y-2 rounded-2xl border border-[#E6DEC8] bg-[#FAF8F3]/40 p-4 dark:border-[#242E38] dark:bg-[#192028]/40">
-              <h3 className="text-sm font-bold text-gray-900 dark:text-white">
-                {selectedKey === 'HERO_BANNER' ? '3. Section Rich Text Copy' : '2. Section Rich Text Copy'}{' '}
-                <span className="text-xs font-normal text-gray-400">(Optional)</span>
-              </h3>
-              <RichTextEditor
-                value={sectionForm.body}
-                onChange={(html) => updateSectionForm((p) => ({ ...p, body: html }))}
-                placeholder="Write rich formatted section description..."
-              />
-            </div>
-
-            {/* GROUP: IMAGES (Skipped duplicating primary Hero image input when managing slides above) */}
-            {selectedKey !== 'HERO_BANNER' && (
-              <div className="space-y-4">
-                <ImageUploadField
-                  label="3. Primary Section Image / Banner"
-                  value={sectionForm.imageUrl}
-                  onChange={(url) => updateSectionForm((p) => ({ ...p, imageUrl: url }))}
-                  guideKey={sectionGuideKey}
-                  folder="holstein-sections"
-                  imageFit={sectionForm.imageFit}
-                  onImageFitChange={(fit) => updateSectionForm((p) => ({ ...p, imageFit: fit }))}
-                  imagePosition={sectionForm.imagePosition}
-                  onImagePositionChange={(pos) => updateSectionForm((p) => ({ ...p, imagePosition: pos }))}
-                />
-
-                <ImageUploadField
-                  label="Subpage Dedicated Header Banner (for /about, /breed, /nutritious-feed)"
-                  value={sectionForm.heroBannerUrl}
-                  onChange={(url) => updateSectionForm((p) => ({ ...p, heroBannerUrl: url }))}
-                  guideKey="SECTION_WIDE_BANNER"
-                  folder="holstein-subpages"
+              {/* GROUP: RICH TEXT DESCRIPTION */}
+              <div className="space-y-2 rounded-2xl border border-[#E6DEC8] bg-[#FAF8F3]/40 p-4 dark:border-[#242E38] dark:bg-[#192028]/40">
+                <h3 className="text-sm font-bold text-gray-900 dark:text-white">
+                  {selectedKey === 'HERO_BANNER' ? '3. Rich Text Body Copy' : '2. Rich Text Body Copy'}{' '}
+                  <span className="text-xs font-normal text-gray-400">(Optional)</span>
+                </h3>
+                <RichTextEditor
+                  value={sectionForm.body}
+                  onChange={(html) => updateSectionForm((p) => ({ ...p, body: html }))}
+                  placeholder="Write formatted section description..."
                 />
               </div>
-            )}
 
-            {/* GROUP: MULTI-IMAGE GALLERY */}
-            <div className="space-y-3 rounded-2xl border border-[#E6DEC8] bg-[#FAF8F3]/60 p-4 dark:border-[#242E38] dark:bg-[#192028]/60">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <div className="font-bold text-gray-800 dark:text-slate-100">
-                    Section Multi-Image Gallery ({sectionForm.images.length})
-                  </div>
-                  <div className="text-[11px] text-gray-500 dark:text-slate-400">
-                    Recommended: {CMS_IMAGE_GUIDES.PRODUCT_GALLERY.recommendedDimensions} (
-                    {CMS_IMAGE_GUIDES.PRODUCT_GALLERY.aspectRatio}) • JPG, PNG, WebP up to 5 MB.
-                  </div>
-                </div>
-                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#A57C36] px-3.5 py-2 font-bold text-white shadow-sm hover:bg-[#8E682B]">
-                  <Upload className="h-3.5 w-3.5" />
-                  {uploadingTarget === 'SECTION_GALLERY' ? 'Uploading...' : 'Add Gallery Images'}
-                  <input
-                    type="file"
-                    accept="image/png,image/jpeg,image/webp"
-                    multiple
-                    className="hidden"
-                    disabled={uploadingTarget === 'SECTION_GALLERY'}
-                    onChange={(e) => {
-                      if (e.target.files?.length) handleMultiGalleryUpload(e.target.files);
-                      e.target.value = '';
-                    }}
+              {/* GROUP: IMAGES */}
+              {selectedKey !== 'HERO_BANNER' && (
+                <div className="space-y-4">
+                  <ImageUploadField
+                    label={`3. Primary Image — ${currentSectionEntry?.label || selectedKey}`}
+                    value={sectionForm.imageUrl}
+                    onChange={(url) => updateSectionForm((p) => ({ ...p, imageUrl: url }))}
+                    guideKey={sectionGuideKey}
+                    folder="holstein-sections"
+                    imageFit={sectionForm.imageFit}
+                    onImageFitChange={(fit) => updateSectionForm((p) => ({ ...p, imageFit: fit }))}
+                    imagePosition={sectionForm.imagePosition}
+                    onImagePositionChange={(pos) => updateSectionForm((p) => ({ ...p, imagePosition: pos }))}
                   />
-                </label>
-              </div>
 
-              {sectionForm.images.length > 0 && (
-                <div className="grid gap-3 pt-2 sm:grid-cols-2 md:grid-cols-3">
-                  {sectionForm.images.map((imgUrl, idx) => (
-                    <div
-                      key={`${imgUrl}-${idx}`}
-                      className="overflow-hidden rounded-xl border border-[#E6DEC8] bg-white p-2 dark:border-[#2D3844] dark:bg-[#141A20]"
-                    >
-                      <img
-                        src={imgUrl}
-                        alt={`Section asset ${idx + 1}`}
-                        className="aspect-[4/3] w-full rounded-lg object-cover"
-                      />
-                      <div className="mt-2 flex items-center justify-between gap-1">
-                        <button
-                          type="button"
-                          onClick={() => updateSectionForm((p) => ({ ...p, imageUrl: imgUrl }))}
-                          className={`rounded-lg px-2 py-1 text-[10px] font-bold ${
-                            sectionForm.imageUrl === imgUrl
-                              ? 'bg-[#1E5B32] text-white'
-                              : 'bg-[#FAF8F3] text-gray-700 hover:bg-[#FDF3DB] dark:bg-white/10 dark:text-slate-200'
-                          }`}
-                        >
-                          {sectionForm.imageUrl === imgUrl ? 'Primary' : 'Set Primary'}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            updateSectionForm((p) => ({
-                              ...p,
-                              images: p.images.filter((_, i) => i !== idx),
-                            }))
-                          }
-                          title="Remove image"
-                          className="rounded-lg p-1 text-red-600 hover:bg-red-50 dark:text-red-400"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
+                  <ImageUploadField
+                    label="Subpage Top Header Banner (used on /about, /breed, /nutritious-feed)"
+                    value={sectionForm.heroBannerUrl}
+                    onChange={(url) => updateSectionForm((p) => ({ ...p, heroBannerUrl: url }))}
+                    guideKey="SECTION_WIDE_BANNER"
+                    folder="holstein-subpages"
+                  />
+
+                  {selectedKey === 'ABOUT_HOLSTEIN' && (
+                    <div className="grid gap-4 sm:grid-cols-3">
+                      <div>
+                        <label className="mb-1 block font-semibold">Mission Card Image URL</label>
+                        <input
+                          value={sectionForm.missionImageUrl}
+                          onChange={(e) => updateSectionForm((p) => ({ ...p, missionImageUrl: e.target.value }))}
+                          placeholder="https://hihello-iota.vercel.app/m.png"
+                          className="w-full rounded-xl border border-[#E6DEC8] px-3 py-2"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block font-semibold">Vision Card Image URL</label>
+                        <input
+                          value={sectionForm.visionImageUrl}
+                          onChange={(e) => updateSectionForm((p) => ({ ...p, visionImageUrl: e.target.value }))}
+                          placeholder="https://hihello-iota.vercel.app/v.png"
+                          className="w-full rounded-xl border border-[#E6DEC8] px-3 py-2"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block font-semibold">Future of Dairy Image URL</label>
+                        <input
+                          value={sectionForm.futureImageUrl}
+                          onChange={(e) => updateSectionForm((p) => ({ ...p, futureImageUrl: e.target.value }))}
+                          placeholder="https://hihello-iota.vercel.app/a.png"
+                          className="w-full rounded-xl border border-[#E6DEC8] px-3 py-2"
+                        />
                       </div>
                     </div>
-                  ))}
+                  )}
                 </div>
               )}
-            </div>
 
-            {/* GROUP: DYNAMIC CARDS BUILDER */}
-            <div className="space-y-3 rounded-2xl border border-[#E6DEC8] bg-[#FAF8F3]/60 p-4 dark:border-[#242E38] dark:bg-[#192028]/60">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <div className="font-bold text-gray-800 dark:text-slate-100">
-                    {selectedKey === 'HERO_BANNER' ? '4. Hero Quick-Action Solution Cards' : '4. Section Cards / Carousel Items'}{' '}
-                    ({sectionForm.items.length})
+              {/* GROUP: MULTI-IMAGE GALLERY */}
+              <div className="space-y-3 rounded-2xl border border-[#E6DEC8] bg-[#FAF8F3]/60 p-4 dark:border-[#242E38] dark:bg-[#192028]/60">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div className="font-bold text-gray-800 dark:text-slate-100">
+                      Section Image Gallery ({sectionForm.images.length})
+                    </div>
+                    <div className="text-[11px] text-gray-500 dark:text-slate-400">
+                      Recommended: {CMS_IMAGE_GUIDES.PRODUCT_GALLERY.recommendedDimensions} (
+                      {CMS_IMAGE_GUIDES.PRODUCT_GALLERY.aspectRatio}) • JPG, PNG, WebP up to 5 MB.
+                    </div>
                   </div>
-                  <div className="text-[11px] text-gray-500 dark:text-slate-400">
-                    Card Thumbnail Guide:{' '}
-                    {(CMS_IMAGE_GUIDES[sectionGuideKey] || CMS_IMAGE_GUIDES.NUTRITIOUS_FEED).recommendedDimensions} (
-                    {(CMS_IMAGE_GUIDES[sectionGuideKey] || CMS_IMAGE_GUIDES.NUTRITIOUS_FEED).aspectRatio}) • JPG, PNG, WebP max 5 MB.
-                  </div>
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#A57C36] px-3.5 py-2 font-bold text-white shadow-sm hover:bg-[#8E682B]">
+                    <Upload className="h-3.5 w-3.5" />
+                    {uploadingTarget === 'SECTION_GALLERY' ? 'Uploading...' : 'Add Gallery Images'}
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      multiple
+                      className="hidden"
+                      disabled={uploadingTarget === 'SECTION_GALLERY'}
+                      onChange={(e) => {
+                        if (e.target.files?.length) handleMultiGalleryUpload(e.target.files);
+                        e.target.value = '';
+                      }}
+                    />
+                  </label>
                 </div>
-                <button
-                  type="button"
-                  onClick={() =>
-                    updateSectionForm((p) => ({
-                      ...p,
-                      items: [
-                        ...p.items,
-                        {
-                          title: '',
-                          subtitle: '',
-                          desc: '',
-                          imageUrl: '',
-                          href: selectedKey === 'NUTRITIOUS_FEED' ? '/nutritious-feed' : '',
-                          isEnabled: true,
-                        },
-                      ],
-                    }))
-                  }
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#1E5B32] px-3.5 py-2 font-bold text-white shadow-sm hover:bg-[#174826]"
-                >
-                  <Plus className="h-3.5 w-3.5" /> Add Card
-                </button>
-              </div>
 
-              {sectionForm.items.length === 0 ? (
-                <p className="rounded-xl border border-dashed border-[#E6DEC8] py-5 text-center text-xs text-gray-500 dark:border-[#2D3844] dark:text-slate-400">
-                  No custom cards in this section yet. Click &ldquo;Add Card&rdquo; to attach dynamic items.
-                </p>
-              ) : (
-                <div className="space-y-3">
-                  {sectionForm.items.map((item, idx) => (
-                    <div
-                      key={idx}
-                      className="rounded-xl border border-[#E6DEC8] bg-white p-3.5 dark:border-[#2D3844] dark:bg-[#141A20]"
-                    >
-                      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-[11px] font-bold uppercase tracking-wider text-[#A57C36] dark:text-[#E5BD6B]">
-                          Card #{idx + 1}
-                        </span>
-                        <div className="flex items-center gap-1.5">
-                          <label className="mr-2 inline-flex cursor-pointer items-center gap-1 text-[11px] font-semibold">
-                            <input
-                              type="checkbox"
-                              checked={item.isEnabled !== false}
-                              onChange={(e) => {
-                                const next = [...sectionForm.items];
-                                next[idx] = { ...next[idx], isEnabled: e.target.checked };
-                                updateSectionForm((p) => ({ ...p, items: next }));
-                              }}
-                            />
-                            Visible
-                          </label>
+                {sectionForm.images.length > 0 && (
+                  <div className="grid gap-3 pt-2 sm:grid-cols-2 md:grid-cols-3">
+                    {sectionForm.images.map((imgUrl, idx) => (
+                      <div
+                        key={`${imgUrl}-${idx}`}
+                        className="overflow-hidden rounded-xl border border-[#E6DEC8] bg-white p-2 dark:border-[#2D3844] dark:bg-[#141A20]"
+                      >
+                        <img
+                          src={imgUrl}
+                          alt={`Section asset ${idx + 1}`}
+                          className="aspect-[4/3] w-full rounded-lg object-cover"
+                        />
+                        <div className="mt-2 flex items-center justify-between gap-1">
                           <button
                             type="button"
-                            title="Move Up"
-                            onClick={() => moveItem(idx, -1)}
-                            disabled={idx === 0}
-                            className="rounded-lg border border-[#E6DEC8] p-1 disabled:opacity-30 dark:border-[#2D3844]"
+                            onClick={() => updateSectionForm((p) => ({ ...p, imageUrl: imgUrl }))}
+                            className={`rounded-lg px-2 py-1 text-[10px] font-bold ${
+                              sectionForm.imageUrl === imgUrl
+                                ? 'bg-[#1E5B32] text-white'
+                                : 'bg-[#FAF8F3] text-gray-700 hover:bg-[#FDF3DB] dark:bg-white/10 dark:text-slate-200'
+                            }`}
                           >
-                            <ArrowUp className="h-3.5 w-3.5" />
+                            {sectionForm.imageUrl === imgUrl ? 'Primary' : 'Set Primary'}
                           </button>
                           <button
                             type="button"
-                            title="Move Down"
-                            onClick={() => moveItem(idx, 1)}
-                            disabled={idx === sectionForm.items.length - 1}
-                            className="rounded-lg border border-[#E6DEC8] p-1 disabled:opacity-30 dark:border-[#2D3844]"
-                          >
-                            <ArrowDown className="h-3.5 w-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            title="Remove Card"
                             onClick={() =>
                               updateSectionForm((p) => ({
                                 ...p,
-                                items: p.items.filter((_, i) => i !== idx),
+                                images: p.images.filter((_, i) => i !== idx),
                               }))
                             }
-                            className="rounded-lg bg-red-50 p-1 text-red-600 hover:bg-red-100"
+                            title="Remove image"
+                            className="rounded-lg p-1 text-red-600 hover:bg-red-50 dark:text-red-400"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
                         </div>
                       </div>
+                    ))}
+                  </div>
+                )}
+              </div>
 
-                      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                        <input
-                          placeholder="Card Title / Stat Label *"
-                          value={item.title || ''}
-                          onChange={(e) => {
-                            const next = [...sectionForm.items];
-                            next[idx] = { ...next[idx], title: e.target.value };
-                            updateSectionForm((p) => ({ ...p, items: next }));
-                          }}
-                          className="rounded-xl border border-[#E6DEC8] px-3 py-2"
-                        />
-                        <input
-                          placeholder="Subtitle or Stat Value (Optional)"
-                          value={item.subtitle || item.value || ''}
-                          onChange={(e) => {
-                            const next = [...sectionForm.items];
-                            next[idx] = { ...next[idx], subtitle: e.target.value, value: e.target.value };
-                            updateSectionForm((p) => ({ ...p, items: next }));
-                          }}
-                          className="rounded-xl border border-[#E6DEC8] px-3 py-2"
-                        />
-                        <input
-                          placeholder="Link URL (e.g. /nutritious-feed)"
-                          value={item.href || ''}
-                          onChange={(e) => {
-                            const next = [...sectionForm.items];
-                            next[idx] = { ...next[idx], href: e.target.value };
-                            updateSectionForm((p) => ({ ...p, items: next }));
-                          }}
-                          className="rounded-xl border border-[#E6DEC8] px-3 py-2"
-                        />
-                        <div className="flex gap-2 sm:col-span-2 lg:col-span-3">
+              {/* GROUP: DYNAMIC CARDS BUILDER */}
+              <div className="space-y-3 rounded-2xl border border-[#E6DEC8] bg-[#FAF8F3]/60 p-4 dark:border-[#242E38] dark:bg-[#192028]/60">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div className="font-bold text-gray-800 dark:text-slate-100">
+                      {selectedKey === 'HERO_BANNER'
+                        ? '4. Hero Quick-Action Solution Cards'
+                        : `4. ${currentSectionEntry?.label || 'Section'} Cards & Highlights`}{' '}
+                      ({sectionForm.items.length})
+                    </div>
+                    <div className="text-[11px] text-gray-500 dark:text-slate-400">
+                      Card Thumbnail Spec:{' '}
+                      {(CMS_IMAGE_GUIDES[sectionGuideKey] || CMS_IMAGE_GUIDES.NUTRITIOUS_FEED).recommendedDimensions} (
+                      {(CMS_IMAGE_GUIDES[sectionGuideKey] || CMS_IMAGE_GUIDES.NUTRITIOUS_FEED).aspectRatio}) • JPG, PNG, WebP.
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateSectionForm((p) => ({
+                        ...p,
+                        items: [
+                          ...p.items,
+                          {
+                            title: '',
+                            subtitle: '',
+                            desc: '',
+                            imageUrl: '',
+                            href: selectedKey === 'NUTRITIOUS_FEED' ? '/nutritious-feed' : '',
+                            isEnabled: true,
+                          },
+                        ],
+                      }))
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#1E5B32] px-3.5 py-2 font-bold text-white shadow-sm hover:bg-[#174826]"
+                  >
+                    <Plus className="h-3.5 w-3.5" /> Add Card
+                  </button>
+                </div>
+
+                {sectionForm.items.length === 0 ? (
+                  <p className="rounded-xl border border-dashed border-[#E6DEC8] py-5 text-center text-xs text-gray-500 dark:border-[#2D3844] dark:text-slate-400">
+                    No custom cards in this section yet. Click &ldquo;Add Card&rdquo; to attach dynamic items.
+                  </p>
+                ) : (
+                  <div className="space-y-3">
+                    {sectionForm.items.map((item, idx) => (
+                      <div
+                        key={idx}
+                        className="rounded-xl border border-[#E6DEC8] bg-white p-3.5 dark:border-[#2D3844] dark:bg-[#141A20]"
+                      >
+                        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-[11px] font-bold uppercase tracking-wider text-[#A57C36] dark:text-[#E5BD6B]">
+                            Card #{idx + 1}
+                          </span>
+                          <div className="flex items-center gap-1.5">
+                            <label className="mr-2 inline-flex cursor-pointer items-center gap-1 text-[11px] font-semibold">
+                              <input
+                                type="checkbox"
+                                checked={item.isEnabled !== false}
+                                onChange={(e) => {
+                                  const next = [...sectionForm.items];
+                                  next[idx] = { ...next[idx], isEnabled: e.target.checked };
+                                  updateSectionForm((p) => ({ ...p, items: next }));
+                                }}
+                              />
+                              Visible
+                            </label>
+                            <button
+                              type="button"
+                              title="Move Up"
+                              onClick={() => moveItem(idx, -1)}
+                              disabled={idx === 0}
+                              className="rounded-lg border border-[#E6DEC8] p-1 disabled:opacity-30 dark:border-[#2D3844]"
+                            >
+                              <ArrowUp className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              title="Move Down"
+                              onClick={() => moveItem(idx, 1)}
+                              disabled={idx === sectionForm.items.length - 1}
+                              className="rounded-lg border border-[#E6DEC8] p-1 disabled:opacity-30 dark:border-[#2D3844]"
+                            >
+                              <ArrowDown className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              title="Remove Card"
+                              onClick={() =>
+                                updateSectionForm((p) => ({
+                                  ...p,
+                                  items: p.items.filter((_, i) => i !== idx),
+                                }))
+                              }
+                              className="rounded-lg bg-red-50 p-1 text-red-600 hover:bg-red-100"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                           <input
-                            placeholder="Card Image URL (Optional)"
-                            value={item.imageUrl || ''}
+                            placeholder="Card Title / Stat Label *"
+                            value={item.title || ''}
                             onChange={(e) => {
                               const next = [...sectionForm.items];
-                              next[idx] = { ...next[idx], imageUrl: e.target.value };
+                              next[idx] = { ...next[idx], title: e.target.value };
                               updateSectionForm((p) => ({ ...p, items: next }));
                             }}
-                            className="flex-1 rounded-xl border border-[#E6DEC8] px-3 py-2"
+                            className="rounded-xl border border-[#E6DEC8] px-3 py-2"
                           />
-                          <label className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-[#A57C36] px-3 py-2 font-semibold text-[#A57C36] hover:bg-[#FDF3DB]">
-                            <Upload className="h-3.5 w-3.5" />
-                            Upload
+                          <input
+                            placeholder="Subtitle or Stat Value (Optional)"
+                            value={item.subtitle || item.value || ''}
+                            onChange={(e) => {
+                              const next = [...sectionForm.items];
+                              next[idx] = { ...next[idx], subtitle: e.target.value, value: e.target.value };
+                              updateSectionForm((p) => ({ ...p, items: next }));
+                            }}
+                            className="rounded-xl border border-[#E6DEC8] px-3 py-2"
+                          />
+                          <input
+                            placeholder="Destination Link (/nutritious-feed)"
+                            value={item.href || ''}
+                            onChange={(e) => {
+                              const next = [...sectionForm.items];
+                              next[idx] = { ...next[idx], href: e.target.value };
+                              updateSectionForm((p) => ({ ...p, items: next }));
+                            }}
+                            className="rounded-xl border border-[#E6DEC8] px-3 py-2"
+                          />
+                          <div className="flex gap-2 sm:col-span-2 lg:col-span-3">
                             <input
-                              type="file"
-                              accept="image/png,image/jpeg,image/webp"
-                              className="hidden"
-                              onChange={async (e) => {
-                                const file = e.target.files?.[0];
-                                if (!file) return;
-                                setUploadingTarget(`ITEM_${idx}`);
-                                try {
-                                  const url = await uploadSingleImage(file, 'holstein-cards');
-                                  const next = [...sectionForm.items];
-                                  next[idx] = { ...next[idx], imageUrl: url };
-                                  updateSectionForm((p) => ({ ...p, items: next }));
-                                } finally {
-                                  setUploadingTarget(null);
-                                  e.target.value = '';
-                                }
+                              placeholder="Card Image URL (Optional)"
+                              value={item.imageUrl || ''}
+                              onChange={(e) => {
+                                const next = [...sectionForm.items];
+                                next[idx] = { ...next[idx], imageUrl: e.target.value };
+                                updateSectionForm((p) => ({ ...p, items: next }));
                               }}
+                              className="flex-1 rounded-xl border border-[#E6DEC8] px-3 py-2"
                             />
-                          </label>
-                          {item.imageUrl && (
-                            <img
-                              src={item.imageUrl}
-                              alt={item.title || 'Card'}
-                              className="h-9 w-12 shrink-0 rounded-lg border object-cover"
-                            />
-                          )}
+                            <label className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-[#A57C36] px-3 py-2 font-semibold text-[#A57C36] hover:bg-[#FDF3DB]">
+                              <Upload className="h-3.5 w-3.5" />
+                              Upload
+                              <input
+                                type="file"
+                                accept="image/png,image/jpeg,image/webp"
+                                className="hidden"
+                                onChange={async (e) => {
+                                  const file = e.target.files?.[0];
+                                  if (!file) return;
+                                  setUploadingTarget(`ITEM_${idx}`);
+                                  try {
+                                    const url = await uploadSingleImage(file, 'holstein-cards');
+                                    const next = [...sectionForm.items];
+                                    next[idx] = { ...next[idx], imageUrl: url };
+                                    updateSectionForm((p) => ({ ...p, items: next }));
+                                  } finally {
+                                    setUploadingTarget(null);
+                                    e.target.value = '';
+                                  }
+                                }}
+                              />
+                            </label>
+                            {item.imageUrl && (
+                              <img
+                                src={item.imageUrl}
+                                alt={item.title || 'Card'}
+                                className="h-9 w-12 shrink-0 rounded-lg border object-cover"
+                              />
+                            )}
+                          </div>
+                          <textarea
+                            rows={2}
+                            placeholder="Card Description / Supporting Copy"
+                            value={item.desc || ''}
+                            onChange={(e) => {
+                              const next = [...sectionForm.items];
+                              next[idx] = { ...next[idx], desc: e.target.value };
+                              updateSectionForm((p) => ({ ...p, items: next }));
+                            }}
+                            className="rounded-xl border border-[#E6DEC8] px-3 py-2 sm:col-span-2 lg:col-span-3"
+                          />
                         </div>
-                        <textarea
-                          rows={2}
-                          placeholder="Card Description / Supporting Copy"
-                          value={item.desc || ''}
-                          onChange={(e) => {
-                            const next = [...sectionForm.items];
-                            next[idx] = { ...next[idx], desc: e.target.value };
-                            updateSectionForm((p) => ({ ...p, items: next }));
-                          }}
-                          className="rounded-xl border border-[#E6DEC8] px-3 py-2 sm:col-span-2 lg:col-span-3"
-                        />
                       </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
+                    ))}
+                  </div>
+                )}
+              </div>
 
-            <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
-              {hasUnsavedChanges && (
+              <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
+                {hasUnsavedChanges && (
+                  <button
+                    type="button"
+                    onClick={() => populateSectionForm(selectedKey, sections)}
+                    className="rounded-xl border border-[#E6DEC8] px-4 py-2.5 text-xs font-semibold text-gray-600 hover:bg-[#FAF8F3] dark:border-[#2D3844] dark:text-slate-300"
+                  >
+                    Cancel Changes
+                  </button>
+                )}
                 <button
                   type="button"
-                  onClick={() => populateSectionForm(selectedKey, sections)}
-                  className="rounded-xl border border-[#E6DEC8] px-4 py-2.5 text-xs font-semibold text-gray-600 hover:bg-[#FAF8F3] dark:border-[#2D3844] dark:text-slate-300"
+                  onClick={() => saveSectionMutation.mutate()}
+                  disabled={saveSectionMutation.isPending || Boolean(uploadingTarget)}
+                  className="inline-flex items-center gap-2 rounded-xl bg-[#1E5B32] px-6 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-[#174826] disabled:opacity-50"
                 >
-                  Cancel Changes
+                  <Check className="h-4 w-4" />
+                  {saveSectionMutation.isPending ? 'Publishing...' : 'Publish Section Changes'}
                 </button>
-              )}
-              <button
-                type="button"
-                onClick={() => saveSectionMutation.mutate()}
-                disabled={saveSectionMutation.isPending || Boolean(uploadingTarget)}
-                className="inline-flex items-center gap-2 rounded-xl bg-[#1E5B32] px-6 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-[#174826] disabled:opacity-50"
-              >
-                <Check className="h-4 w-4" />
-                {saveSectionMutation.isPending ? 'Publishing...' : 'Publish Section Changes'}
-              </button>
+              </div>
             </div>
           </div>
         </div>

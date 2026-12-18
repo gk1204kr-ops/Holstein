@@ -380,9 +380,12 @@ export default async function HomePage() {
             </div>
 
             <div className="space-y-4">
-              <span className="text-xs font-bold uppercase tracking-widest text-[#A37835]">
-                {about?.subtitle || 'WHO WE ARE'}
-              </span>
+              <div className="inline-flex items-center gap-2.5">
+                <span className="h-0.5 w-6 bg-[#C99C4D]" />
+                <span className="text-sm font-bold uppercase tracking-[0.14em] text-[#A37835] sm:text-base">
+                  {about?.subtitle || 'WHO WE ARE'}
+                </span>
+              </div>
               <h2 className="text-2xl font-extrabold tracking-tight text-[#111827] sm:text-3xl lg:text-4xl">
                 {about?.title || 'Building the Future of Dairy in India'}
               </h2>
@@ -408,10 +411,14 @@ export default async function HomePage() {
       {isVisible(whyChoose) && (
         <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6">
           <div className="mb-8 text-center">
-            <span className="text-xs font-bold uppercase tracking-widest text-[#A37835]">
-              {whyChoose?.subtitle || 'Holistic Dairy Care'}
-            </span>
-            <h2 className="mt-1 text-2xl font-extrabold tracking-tight text-[#111827] sm:text-3xl lg:text-4xl">
+            <div className="inline-flex items-center justify-center gap-2.5">
+              <span className="h-0.5 w-6 bg-[#C99C4D]" />
+              <span className="text-sm font-bold uppercase tracking-[0.14em] text-[#A37835] sm:text-base">
+                {whyChoose?.subtitle || 'Holistic Dairy Care'}
+              </span>
+              <span className="h-0.5 w-6 bg-[#C99C4D]" />
+            </div>
+            <h2 className="mt-1.5 text-2xl font-extrabold tracking-tight text-[#111827] sm:text-3xl lg:text-4xl">
               {whyChoose?.title || 'Why Vets & Farmers Choose Holstein'}
             </h2>
             {whyChoose?.body && (
@@ -466,10 +473,14 @@ export default async function HomePage() {
       {isVisible(testimonialsSection) && (
         <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6">
           <div className="mb-8 text-center">
-            <span className="text-xs font-bold uppercase tracking-widest text-[#A37835]">
-              {testimonialsSection?.subtitle || 'Trusted Voices of Dairy Success'}
-            </span>
-            <h2 className="mt-1 text-2xl font-extrabold tracking-tight text-[#111827] sm:text-3xl lg:text-4xl">
+            <div className="inline-flex items-center justify-center gap-2.5">
+              <span className="h-0.5 w-6 bg-[#C99C4D]" />
+              <span className="text-sm font-bold uppercase tracking-[0.14em] text-[#A37835] sm:text-base">
+                {testimonialsSection?.subtitle || 'Trusted Voices of Dairy Success'}
+              </span>
+              <span className="h-0.5 w-6 bg-[#C99C4D]" />
+            </div>
+            <h2 className="mt-1.5 text-2xl font-extrabold tracking-tight text-[#111827] sm:text-3xl lg:text-4xl">
               {testimonialsSection?.title || 'Farmer & Veterinary Video Testimonials'}
             </h2>
             {testimonialsSection?.body && (
@@ -508,10 +519,13 @@ export default async function HomePage() {
         <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6">
           <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
             <div>
-              <span className="text-xs font-bold uppercase tracking-widest text-[#A37835]">
-                {featuredSection?.subtitle || 'FORMULATED FOR HIGH LACTATION'}
-              </span>
-              <h2 className="mt-1 text-2xl font-extrabold tracking-tight text-[#111827] sm:text-3xl lg:text-4xl">
+              <div className="inline-flex items-center gap-2.5">
+                <span className="hidden h-0.5 w-6 bg-[#C99C4D] sm:inline-block" />
+                <span className="text-sm font-bold uppercase tracking-[0.14em] text-[#A37835] sm:text-base">
+                  {featuredSection?.subtitle || 'FORMULATED FOR HIGH LACTATION'}
+                </span>
+              </div>
+              <h2 className="mt-1.5 text-2xl font-extrabold tracking-tight text-[#111827] sm:text-3xl lg:text-4xl">
                 {featuredSection?.title || 'Featured Products & Feeds'}
               </h2>
             </div>
@@ -541,10 +555,14 @@ export default async function HomePage() {
       {isVisible(productGallery) && galleryImages.length > 0 && (
         <section className="mx-auto max-w-7xl px-4 pb-12 sm:px-6">
           <div className="mb-6 text-center">
-            <span className="text-xs font-bold uppercase tracking-widest text-[#A37835]">
-              {productGallery?.subtitle || 'SHOWCASE'}
-            </span>
-            <h2 className="mt-1 text-2xl font-extrabold text-[#111827] sm:text-3xl">
+            <div className="inline-flex items-center justify-center gap-2.5">
+              <span className="h-0.5 w-6 bg-[#C99C4D]" />
+              <span className="text-sm font-bold uppercase tracking-[0.14em] text-[#A37835] sm:text-base">
+                {productGallery?.subtitle || 'SHOWCASE'}
+              </span>
+              <span className="h-0.5 w-6 bg-[#C99C4D]" />
+            </div>
+            <h2 className="mt-1.5 text-2xl font-extrabold tracking-tight text-[#111827] sm:text-3xl lg:text-4xl">
               {productGallery?.title || 'Holstein Product Gallery'}
             </h2>
           </div>

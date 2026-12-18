@@ -102,10 +102,13 @@ export default async function NutritiousFeedPage() {
 
         <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <span className="text-xs font-bold uppercase tracking-widest text-[#A37835]">
-              PRECISION NUTRITION STAGES
-            </span>
-            <h2 className="mt-1 text-2xl font-extrabold text-[#111827] sm:text-3xl">
+            <div className="inline-flex items-center gap-2.5">
+              <span className="hidden h-0.5 w-6 bg-[#C99C4D] sm:inline-block" />
+              <span className="text-sm font-bold uppercase tracking-[0.14em] text-[#A37835] sm:text-base">
+                PRECISION NUTRITION STAGES
+              </span>
+            </div>
+            <h2 className="mt-1.5 text-2xl font-extrabold tracking-tight text-[#111827] sm:text-3xl">
               Specialized Cattle Feed Programs
             </h2>
           </div>
