@@ -255,10 +255,40 @@ export default function UsersAndRolesPage() {
   });
 
   const createUser = useMutation({
-    mutationFn: () => adminApiClient.erp.createUser(form),
+    mutationFn: () => {
+      const name = form.name.trim();
+      const email = form.email.trim().toLowerCase();
+      const normalizedPhone = form.phone
+        .replace(/[\s()-]/g, '')
+        .replace(/^\+?91(?=\d{10}$)/, '')
+        .replace(/^0(?=\d{10}$)/, '');
+      const password = form.password.trim() || 'Password@123';
+
+      if (name.length < 2) {
+        throw new Error('Please enter the employee full name (at least 2 characters).');
+      }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        throw new Error('Please enter a valid email address.');
+      }
+      if (!/^\d{10}$/.test(normalizedPhone)) {
+        throw new Error('Please enter a valid 10-digit mobile number.');
+      }
+      if (password.length < 8) {
+        throw new Error('Password must be at least 8 characters.');
+      }
+      return adminApiClient.erp.createUser({
+        name,
+        email,
+        phone: normalizedPhone,
+        password,
+        roleCode: form.roleCode,
+      });
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin-users'] });
-      setForm({ ...form, name: '', email: '', phone: '' });
+      queryClient.invalidateQueries({ queryKey: ['admin-hrm-employees'] });
+      queryClient.invalidateQueries({ queryKey: ['crm-sales-team'] });
+      setForm({ ...form, name: '', email: '', phone: '', password: 'Password@123' });
       setFeedback({ type: 'success', text: 'Enterprise employee account created successfully.' });
     },
     onError: (err: Error) => {
@@ -560,29 +590,47 @@ export default function UsersAndRolesPage() {
 
       {activeTab === 'USERS' && (
         <div className="space-y-6">
-          <div className="grid gap-3 rounded-2xl border border-[#E6DEC8] bg-white p-5 text-xs shadow-sm sm:grid-cols-2 lg:grid-cols-5">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              setFeedback(null);
+              createUser.mutate();
+            }}
+            className="grid gap-3 rounded-2xl border border-[#E6DEC8] bg-white p-5 text-xs shadow-sm sm:grid-cols-2 lg:grid-cols-6 dark:border-[#242E38] dark:bg-[#141A20]"
+          >
             <input
-              placeholder="Employee Name"
+              required
+              placeholder="Employee Name *"
               value={form.name}
               onChange={(e) => setForm({ ...form, name: e.target.value })}
-              className="rounded-xl border px-3 py-2"
+              className="rounded-xl border border-[#E6DEC8] bg-white px-3 py-2 text-gray-900 dark:border-[#242E38] dark:bg-[#0D1117] dark:text-white"
             />
             <input
-              placeholder="Email"
+              required
+              type="email"
+              placeholder="Email *"
               value={form.email}
               onChange={(e) => setForm({ ...form, email: e.target.value })}
-              className="rounded-xl border px-3 py-2"
+              className="rounded-xl border border-[#E6DEC8] bg-white px-3 py-2 text-gray-900 dark:border-[#242E38] dark:bg-[#0D1117] dark:text-white"
             />
             <input
-              placeholder="10-digit Phone"
+              required
+              placeholder="10-digit Phone *"
               value={form.phone}
               onChange={(e) => setForm({ ...form, phone: e.target.value })}
-              className="rounded-xl border px-3 py-2"
+              className="rounded-xl border border-[#E6DEC8] bg-white px-3 py-2 text-gray-900 dark:border-[#242E38] dark:bg-[#0D1117] dark:text-white"
+            />
+            <input
+              type="text"
+              placeholder="Password (min 8 chars)"
+              value={form.password}
+              onChange={(e) => setForm({ ...form, password: e.target.value })}
+              className="rounded-xl border border-[#E6DEC8] bg-white px-3 py-2 text-gray-900 dark:border-[#242E38] dark:bg-[#0D1117] dark:text-white"
             />
             <select
               value={form.roleCode}
               onChange={(e) => setForm({ ...form, roleCode: e.target.value })}
-              className="rounded-xl border px-3 py-2"
+              className="rounded-xl border border-[#E6DEC8] bg-white px-3 py-2 text-gray-900 dark:border-[#242E38] dark:bg-[#0D1117] dark:text-white"
             >
               {Object.values(ROLES)
                 .filter((r) => r !== 'CUSTOMER')
@@ -593,14 +641,13 @@ export default function UsersAndRolesPage() {
                 ))}
             </select>
             <button
-              type="button"
-              onClick={() => createUser.mutate()}
+              type="submit"
               disabled={createUser.isPending}
               className="rounded-xl bg-gradient-to-r from-[#C89F4E] to-[#A67C36] px-4 py-2 font-bold text-white shadow-xs disabled:opacity-50"
             >
               {createUser.isPending ? 'Creating...' : '+ Create User'}
             </button>
-          </div>
+          </form>
 
           <div className="grid gap-6 lg:grid-cols-3">
             <div className="rounded-2xl border border-[#E6DEC8] bg-white p-5 shadow-sm lg:col-span-2">

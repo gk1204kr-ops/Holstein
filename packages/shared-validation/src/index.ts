@@ -467,10 +467,17 @@ export const holidaySchema = z.object({
 });
 
 export const createUserSchema = z.object({
-  name: z.string().trim().min(2).max(120),
-  email: z.string().trim().email().toLowerCase(),
-  phone: z.string().trim().regex(/^[6-9]\d{9}$/, 'Valid 10-digit mobile number required'),
-  password: z.string().min(8).max(128),
+  name: z.string().trim().min(2, 'Full name must be at least 2 characters').max(120),
+  email: z.string().trim().email('Valid email address required').toLowerCase(),
+  phone: z.preprocess(
+    (v) => {
+      if (typeof v !== 'string') return v;
+      const digits = v.replace(/[\s()-]/g, '').replace(/^\+?91(?=\d{10}$)/, '').replace(/^0(?=\d{10}$)/, '');
+      return digits;
+    },
+    z.string().regex(/^\d{10}$/, 'Valid 10-digit mobile number required'),
+  ),
+  password: z.string().min(8, 'Password must be at least 8 characters').max(128).default('Password@123'),
   roleCode: z.enum(Object.values(ROLES) as [string, ...string[]]),
   organizationId: objectIdSchema.optional(),
   branchId: objectIdSchema.optional(),

@@ -91,7 +91,13 @@ export class ClientApiError extends Error {
     isNetworkError?: boolean;
     details?: Array<{ field?: string; message: string }>;
   }) {
-    super(params.message);
+    const detailSummary =
+      params.details && params.details.length > 0 && params.message === 'Validation failed'
+        ? params.details
+            .map((d) => (d.field ? `${d.field}: ${d.message}` : d.message))
+            .join(' • ')
+        : '';
+    super(detailSummary || params.message);
     this.name = 'ClientApiError';
     this.status = params.status ?? 500;
     this.code = params.code ?? 'API_ERROR';

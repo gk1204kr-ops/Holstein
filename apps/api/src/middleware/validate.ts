@@ -10,7 +10,8 @@ export function validateBody<T>(schema: ZodSchema<T>) {
         field: issue.path.join('.'),
         message: issue.message,
       }));
-      return next(new AppError('Validation failed', 422, 'VALIDATION_ERROR', errors));
+      const summary = errors.map((e) => (e.field ? `${e.field}: ${e.message}` : e.message)).join(', ');
+      return next(new AppError(`Validation failed: ${summary}`, 422, 'VALIDATION_ERROR', errors));
     }
     req.body = parsed.data;
     return next();

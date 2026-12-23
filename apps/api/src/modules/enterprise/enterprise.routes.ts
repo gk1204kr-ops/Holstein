@@ -1,6 +1,6 @@
 import bcrypt from 'bcryptjs';
 import { Router } from 'express';
-import { MODULES, PERMISSION_ACTIONS } from '@holstein/constants';
+import { MODULES, PERMISSION_ACTIONS, ROLES } from '@holstein/constants';
 import { createUserSchema } from '@holstein/shared-validation';
 import {
   AnimalModel,
@@ -215,12 +215,73 @@ enterpriseRouter.post(
       const existing = await UserModel.findOne({ email: req.body.email.toLowerCase(), isDeleted: false });
       if (existing) return next(new AppError('User with this email already exists', 409, 'EMAIL_EXISTS'));
 
-      const passwordHash = await bcrypt.hash(req.body.password, 12);
+      const [org, branch, region] = await Promise.all([
+        req.body.organizationId
+          ? Promise.resolve({ _id: req.body.organizationId })
+          : OrganizationModel.findOne({ isDeleted: false }).select('_id').lean(),
+        req.body.branchId
+          ? Promise.resolve({ _id: req.body.branchId })
+          : BranchModel.findOne({ isDeleted: false }).select('_id').lean(),
+        req.body.regionId
+          ? Promise.resolve({ _id: req.body.regionId })
+          : RegionModel.findOne({ isDeleted: false }).select('_id').lean(),
+      ]);
+
+      const passwordHash = await bcrypt.hash(req.body.password || 'Password@123', 12);
       const created = await UserModel.create({
         ...req.body,
         email: req.body.email.toLowerCase(),
         passwordHash,
+        organizationId: org?._id,
+        branchId: branch?._id,
+        regionId: region?._id,
       });
+
+      if (created.roleCode !== ROLES.DEALER && created.roleCode !== ROLES.CUSTOMER) {
+        const salesRoles = new Set<string>([
+          ROLES.SALESMAN,
+          ROLES.SALES_OFFICER,
+          ROLES.SALES_MANAGER,
+          ROLES.AREA_MANAGER,
+          ROLES.TERRITORY_MANAGER,
+          ROLES.CRM_MANAGER,
+          ROLES.NATIONAL_SALES_MANAGER,
+          ROLES.REGIONAL_MANAGER,
+        ]);
+        const isSales = salesRoles.has(created.roleCode);
+        const empCount = await EmployeeModel.countDocuments();
+        let empCode = `EMP-${empCount + 1001}`;
+        while (await EmployeeModel.exists({ employeeCode: empCode })) {
+          empCode = `EMP-${empCount + 1001 + Math.floor(Math.random() * 900)}`;
+        }
+        await EmployeeModel.findOneAndUpdate(
+          { userId: created._id },
+          {
+            userId: created._id,
+            employeeCode: empCode,
+            fullName: created.name,
+            email: created.email,
+            mobile: created.phone,
+            department: created.roleCode.includes('HR')
+              ? 'Human Resources'
+              : isSales
+                ? 'Sales'
+                : 'Operations',
+            designation: created.roleCode.replace(/_/g, ' '),
+            assignedRoleCode: created.roleCode,
+            employmentStatus: 'ACTIVE',
+            employmentType: 'FULL_TIME',
+            isSalesman: isSales,
+            crmAssignmentEligible: isSales && created.isActive,
+            organizationId: org?._id,
+            branchId: branch?._id,
+            regionId: region?._id,
+            isActive: created.isActive,
+          },
+          { upsert: true },
+        );
+      }
+
       await recordAuditLog({
         req,
         action: 'CREATE_USER',

@@ -850,4 +850,27 @@ describe('Holstein Centralized API Integration Suite', () => {
     expect(salesmanLeads.status).toBe(200);
     expect(salesmanLeads.body.data.some((l: { _id: string }) => l._id === leadId)).toBe(true);
   });
+
+  it('validates and creates enterprise user with auto-linked Employee profile from /users', async () => {
+    const badRes = await request(app)
+      .post('/api/v1/users')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ name: '', email: 'not-an-email', phone: '123', roleCode: 'SALESMAN' });
+    expect(badRes.status).toBe(422);
+    expect(badRes.body.message).toContain('Validation failed:');
+    expect(badRes.body.message).toContain('name');
+
+    const goodRes = await request(app)
+      .post('/api/v1/users')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        name: 'Gurmeet Salesman',
+        email: 'gurmeet.sales@holstein.in',
+        phone: '+91 98100 00199',
+        roleCode: 'SALESMAN',
+      });
+    expect(goodRes.status).toBe(201);
+    expect(goodRes.body.data.phone).toBe('9810000199');
+    expect(goodRes.body.data.roleCode).toBe('SALESMAN');
+  });
 });
