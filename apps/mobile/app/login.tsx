@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Link, useRouter } from 'expo-router';
 import { Button, Card, TextInput } from 'react-native-paper';
 import { colors } from '@holstein/design-tokens';
@@ -37,9 +37,11 @@ export default function MobileLoginScreen() {
   return (
     <ScrollView contentContainerStyle={styles.container}>
       <View style={styles.brandHeader}>
-        <View style={styles.logoBadge}>
-          <Text style={styles.logoText}>HN</Text>
-        </View>
+        <Image
+          source={require('../assets/logo.png')}
+          style={styles.logoImage}
+          resizeMode="contain"
+        />
         <Text style={styles.title}>Holstein Nutrition</Text>
         <Text style={styles.subtitle}>
           Unified App for Customers, Farms, Veterinary, Milk Collectors, Sales & Dealers
@@ -89,11 +91,12 @@ export default function MobileLoginScreen() {
 
       <View style={styles.roleHints}>
         <Text style={styles.roleHintTitle}>Unified Role Accounts (Password: Password@123):</Text>
+        <Text style={styles.roleHintItem}>• CRM Manager: crm@holstein.in</Text>
+        <Text style={styles.roleHintItem}>• Salesman: salesman@holstein.in</Text>
+        <Text style={styles.roleHintItem}>• HR Manager: hr@holstein.in</Text>
         <Text style={styles.roleHintItem}>• Customer: customer@holstein.in</Text>
         <Text style={styles.roleHintItem}>• Milk Collector: collector@holstein.in</Text>
         <Text style={styles.roleHintItem}>• Veterinary Officer: vet@holstein.in</Text>
-        <Text style={styles.roleHintItem}>• Farm Manager: farmmanager@holstein.in</Text>
-        <Text style={styles.roleHintItem}>• Sales Officer: sales@holstein.in</Text>
         <Text style={styles.roleHintItem}>• Dealer: dealer@holstein.in</Text>
       </View>
     </ScrollView>
@@ -103,16 +106,12 @@ export default function MobileLoginScreen() {
 const styles = StyleSheet.create({
   container: { flexGrow: 1, justifyContent: 'center', padding: 20, backgroundColor: colors.background },
   brandHeader: { alignItems: 'center', marginBottom: 24 },
-  logoBadge: {
-    width: 60,
-    height: 60,
-    borderRadius: 16,
-    backgroundColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
+  logoImage: {
+    width: 78,
+    height: 78,
+    borderRadius: 18,
     marginBottom: 12,
   },
-  logoText: { color: '#fff', fontSize: 22, fontWeight: '800' },
   title: { fontSize: 24, fontWeight: '800', color: colors.text },
   subtitle: { fontSize: 12, color: colors.textMuted, textAlign: 'center', marginTop: 4 },
   card: { borderRadius: 16, backgroundColor: '#fff' },

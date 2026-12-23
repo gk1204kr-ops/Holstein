@@ -1,16 +1,27 @@
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 
-Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowAlert: true,
-    shouldPlaySound: true,
-    shouldSetBadge: true,
-  }),
-});
+let handlerConfigured = false;
+
+function ensureNotificationHandler() {
+  if (handlerConfigured) return;
+  handlerConfigured = true;
+  try {
+    Notifications.setNotificationHandler({
+      handleNotification: async () => ({
+        shouldShowAlert: true,
+        shouldPlaySound: true,
+        shouldSetBadge: true,
+      }),
+    });
+  } catch {
+    // Ignore on devices/environments without notification native module support
+  }
+}
 
 export async function registerForPushNotificationsAsync(): Promise<string | undefined> {
   try {
+    ensureNotificationHandler();
     if (Platform.OS === 'android') {
       await Notifications.setNotificationChannelAsync('default', {
         name: 'Holstein Alerts',
