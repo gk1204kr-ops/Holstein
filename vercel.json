@@ -4,7 +4,7 @@
     "website": {
       "root": "apps/website",
       "framework": "nextjs",
-      "buildCommand": "cd ../.. && pnpm --filter @holstein/website... build",
+      "buildCommand": "cd ../.. && node scripts/build-packages-once.mjs && pnpm --filter @holstein/website build",
       "bindings": [
         {
           "type": "service",
@@ -17,7 +17,7 @@
     "admin": {
       "root": "apps/admin",
       "framework": "nextjs",
-      "buildCommand": "cd ../.. && pnpm --filter @holstein/admin... build",
+      "buildCommand": "cd ../.. && node scripts/build-packages-once.mjs && pnpm --filter @holstein/admin build",
       "bindings": [
         {
           "type": "service",
@@ -31,7 +31,7 @@
       "root": "apps/api",
       "framework": "express",
       "entrypoint": "api/index.ts",
-      "buildCommand": "cd ../.. && pnpm --filter './packages/*' build && pnpm --filter @holstein/api run build:vercel"
+      "buildCommand": "cd ../.. && node scripts/build-packages-once.mjs && pnpm --filter @holstein/api run build:vercel"
     }
   },
   "rewrites": [
