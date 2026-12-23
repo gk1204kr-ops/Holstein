@@ -9,7 +9,7 @@
     "scheme": "holstein",
     "userInterfaceStyle": "light",
     "backgroundColor": "#FAF6ED",
-    "newArchEnabled": false,
+    "newArchEnabled": true,
     "splash": {
       "image": "./assets/splash.png",
       "resizeMode": "contain",
@@ -17,7 +17,7 @@
     },
     "android": {
       "package": "com.holsteinnutrition.app",
-      "versionCode": 3,
+      "versionCode": 4,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#0F291A"
@@ -30,15 +30,6 @@
     },
     "plugins": [
       "expo-router",
-      [
-        "expo-splash-screen",
-        {
-          "image": "./assets/logo.png",
-          "imageWidth": 200,
-          "resizeMode": "contain",
-          "backgroundColor": "#0F291A"
-        }
-      ],
       "expo-secure-store",
       [
         "expo-notifications",
