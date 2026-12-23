@@ -557,3 +557,44 @@ export const testimonialSchema = z.object({
   isFeatured: z.boolean().default(true),
   isActive: z.boolean().default(true),
 });
+
+export const farmerSchema = z.object({
+  farmerCode: z.string().trim().min(2).max(30).toUpperCase().optional(),
+  name: z.string().trim().min(2, 'Farmer name is required').max(140),
+  phone: z.string().trim().regex(/^[6-9]\d{9}$/, 'Valid 10-digit mobile number required'),
+  email: z.string().trim().email('Valid email required').optional().or(z.literal('')),
+  village: z.string().trim().max(100).optional(),
+  city: z.string().trim().min(2, 'City is required').max(100),
+  district: z.string().trim().min(2, 'District is required').max(100),
+  state: z.string().trim().min(2, 'State is required').max(100),
+  status: z.enum(['ACTIVE', 'INACTIVE']).default('ACTIVE'),
+  assignedUserIds: z.array(objectIdSchema).optional(),
+});
+
+export const collectionCenterSchema = z.object({
+  code: z.string().trim().min(2).max(30).toUpperCase().optional(),
+  name: z.string().trim().min(2, 'Center name is required').max(140),
+  village: z.string().trim().max(100).optional(),
+  city: z.string().trim().min(2).max(100),
+  district: z.string().trim().max(100).optional(),
+  state: z.string().trim().min(2).max(100),
+  phone: z.string().trim().max(20).optional(),
+  inchargeUserId: objectIdSchema.optional(),
+  assignedUserIds: z.array(objectIdSchema).optional(),
+  capacityLitres: z.coerce.number().positive().default(1000),
+  isActive: z.boolean().default(true),
+});
+
+export const crmCreateOrderSchema = z.object({
+  customerId: objectIdSchema,
+  items: z
+    .array(
+      z.object({
+        productId: objectIdSchema,
+        quantity: z.coerce.number().int().min(1).max(1000),
+      }),
+    )
+    .min(1, 'At least one order item is required'),
+  paymentMethod: z.enum(['RAZORPAY', 'OFFLINE', 'CREDIT']).default('OFFLINE'),
+  notes: z.string().trim().max(500).optional(),
+});

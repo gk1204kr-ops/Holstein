@@ -1,70 +1,159 @@
 import React from 'react';
 import { Tabs } from 'expo-router';
+import { StyleSheet, Text, View } from 'react-native';
+import { useQuery } from '@tanstack/react-query';
 import {
+  BarChart3,
+  Briefcase,
+  Boxes,
   ClipboardList,
+  Droplets,
   Home,
+  LayoutDashboard,
   Package,
   ShoppingBag,
   ShoppingCart,
+  Stethoscope,
+  Tractor,
   User,
 } from 'lucide-react-native';
-import { ROLES } from '@holstein/constants';
 import { colors } from '@holstein/design-tokens';
 import { useMobileAuthStore } from '../../src/store/mobileAuthStore';
+import { mobileApiClient } from '../../src/lib/api';
+import {
+  canAccessAnyModule,
+  canAccessModule,
+  MODULE_CODES,
+  resolveMobilePersona,
+} from '../../src/lib/rbac';
 
-const SALES_ROLES = new Set<string>([
-  ROLES.SALESMAN,
-  ROLES.SALES_OFFICER,
-  ROLES.SALES_MANAGER,
-  ROLES.CRM_MANAGER,
-  ROLES.AREA_MANAGER,
-  ROLES.TERRITORY_MANAGER,
-  ROLES.NATIONAL_SALES_MANAGER,
-  ROLES.REGIONAL_MANAGER,
-]);
+function CartTabIcon({ color, count }: { color: string; count: number }) {
+  return (
+    <View style={styles.cartWrap}>
+      <ShoppingCart size={21} color={color} />
+      {count > 0 ? (
+        <View style={styles.badge}>
+          <Text style={styles.badgeText}>{count > 99 ? '99+' : count}</Text>
+        </View>
+      ) : null}
+    </View>
+  );
+}
 
-export default function RoleAdaptiveTabsLayout() {
+export default function MobileTabsLayout() {
   const user = useMobileAuthStore((s) => s.user);
-  const role = user?.roleCode || '';
+  const persona = resolveMobilePersona(user?.roleCode);
+  const isCustomer = persona === 'CUSTOMER';
 
-  const isCommerceUser = role === ROLES.CUSTOMER || role === ROLES.DEALER;
-  const isSalesUser = SALES_ROLES.has(role);
-  const isFieldOperationsUser = !isCommerceUser;
+  const cartQuery = useQuery({
+    queryKey: ['mobile-cart-badge', user?._id],
+    queryFn: () => mobileApiClient.commerce.getCart().then((r) => r.data),
+    enabled: Boolean(user && isCustomer),
+  });
 
-  const fieldLabel =
-    role === ROLES.MILK_COLLECTOR
-      ? 'Milk Entry'
-      : role === ROLES.VETERINARY_OFFICER
-        ? 'Vet Care'
-        : isSalesUser
-          ? 'Sales CRM'
-          : role === ROLES.HR_MANAGER || role === ROLES.HR_EXECUTIVE || role === ROLES.EMPLOYEE
-            ? 'Workforce'
-            : 'Herd & Ops';
+  const cartCount =
+    cartQuery.data?.items?.reduce((acc, item) => acc + item.quantity, 0) ?? 0;
+
+  const showCatalogTab =
+    isCustomer ||
+    ((persona === 'SALES_OFFICER' || persona === 'SALES_MANAGER') &&
+      canAccessAnyModule(user, [MODULE_CODES.PRODUCTS, MODULE_CODES.INVENTORY]));
+
+  const showOrdersTab =
+    (isCustomer || persona === 'SALES_OFFICER' || persona === 'SALES_MANAGER') &&
+    (isCustomer || canAccessModule(user, MODULE_CODES.ORDERS));
+
+  const showOpsTab =
+    !isCustomer &&
+    ((persona === 'FARM_MANAGER' &&
+      canAccessAnyModule(user, [MODULE_CODES.FARMS, MODULE_CODES.ANIMALS])) ||
+      (persona === 'MILK_COLLECTOR' &&
+        canAccessAnyModule(user, [
+          MODULE_CODES.MILK_COLLECTION,
+          MODULE_CODES.MILK_QUALITY,
+          MODULE_CODES.FARMS,
+        ])) ||
+      ((persona === 'SALES_OFFICER' || persona === 'SALES_MANAGER') &&
+        canAccessAnyModule(user, [
+          MODULE_CODES.SALES_CRM,
+          MODULE_CODES.LEADS,
+          MODULE_CODES.CUSTOMERS,
+        ])) ||
+      (persona === 'VETERINARY_OFFICER' &&
+        canAccessAnyModule(user, [
+          MODULE_CODES.VETERINARY,
+          MODULE_CODES.ANIMALS,
+        ])) ||
+      (persona === 'HR_STAFF' &&
+        canAccessAnyModule(user, [
+          MODULE_CODES.HRMS,
+          MODULE_CODES.ATTENDANCE,
+        ])));
+
+  const showReportsTab =
+    !isCustomer &&
+    persona !== 'MILK_COLLECTOR' &&
+    canAccessAnyModule(user, [
+      MODULE_CODES.REPORTS,
+      MODULE_CODES.SALES_TARGETS,
+      MODULE_CODES.VETERINARY,
+      MODULE_CODES.FARMS,
+    ]);
+
+  const opsTitle =
+    persona === 'FARM_MANAGER'
+      ? 'Farm Ops'
+      : persona === 'MILK_COLLECTOR'
+        ? 'Milk Ops'
+        : persona === 'VETERINARY_OFFICER'
+          ? 'Vet Care'
+          : persona === 'HR_STAFF'
+            ? 'HRM Ops'
+            : 'Sales CRM';
 
   return (
     <Tabs
       screenOptions={{
+        headerShown: false,
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.textMuted,
-        headerStyle: { backgroundColor: colors.surface },
-        headerTitleStyle: { fontWeight: '700', color: colors.text },
+        tabBarStyle: {
+          backgroundColor: colors.surface,
+          borderTopColor: colors.borderSubtle,
+          height: 64,
+          paddingBottom: 8,
+          paddingTop: 6,
+        },
+        tabBarLabelStyle: {
+          fontSize: 11,
+          fontWeight: '600',
+        },
       }}
     >
       <Tabs.Screen
         name="index"
         options={{
-          title: 'Dashboard',
-          tabBarIcon: ({ color, size }) => <Home color={color} size={size} />,
+          title: isCustomer ? 'Home' : 'Dashboard',
+          tabBarIcon: ({ color }) =>
+            isCustomer ? (
+              <Home size={21} color={color} />
+            ) : (
+              <LayoutDashboard size={21} color={color} />
+            ),
         }}
       />
 
       <Tabs.Screen
         name="catalog"
         options={{
-          title: 'Feeds',
-          href: isCommerceUser || isSalesUser ? '/(tabs)/catalog' : null,
-          tabBarIcon: ({ color, size }) => <ShoppingBag color={color} size={size} />,
+          title: isCustomer ? 'Shop' : 'Stock',
+          href: showCatalogTab ? undefined : null,
+          tabBarIcon: ({ color }) =>
+            isCustomer ? (
+              <ShoppingBag size={21} color={color} />
+            ) : (
+              <Boxes size={21} color={color} />
+            ),
         }}
       />
 
@@ -72,8 +161,8 @@ export default function RoleAdaptiveTabsLayout() {
         name="cart"
         options={{
           title: 'Cart',
-          href: isCommerceUser ? '/(tabs)/cart' : null,
-          tabBarIcon: ({ color, size }) => <ShoppingCart color={color} size={size} />,
+          href: isCustomer ? undefined : null,
+          tabBarIcon: ({ color }) => <CartTabIcon color={color} count={cartCount} />,
         }}
       />
 
@@ -81,17 +170,33 @@ export default function RoleAdaptiveTabsLayout() {
         name="orders"
         options={{
           title: 'Orders',
-          href: isCommerceUser ? '/(tabs)/orders' : null,
-          tabBarIcon: ({ color, size }) => <Package color={color} size={size} />,
+          href: showOrdersTab ? undefined : null,
+          tabBarIcon: ({ color }) => <Package size={21} color={color} />,
         }}
       />
 
       <Tabs.Screen
         name="field"
         options={{
-          title: fieldLabel,
-          href: isFieldOperationsUser ? '/(tabs)/field' : null,
-          tabBarIcon: ({ color, size }) => <ClipboardList color={color} size={size} />,
+          title: opsTitle,
+          href: showOpsTab ? undefined : null,
+          tabBarIcon: ({ color }) => {
+            if (persona === 'FARM_MANAGER') return <Tractor size={21} color={color} />;
+            if (persona === 'MILK_COLLECTOR') return <Droplets size={21} color={color} />;
+            if (persona === 'VETERINARY_OFFICER')
+              return <Stethoscope size={21} color={color} />;
+            if (persona === 'HR_STAFF') return <ClipboardList size={21} color={color} />;
+            return <Briefcase size={21} color={color} />;
+          },
+        }}
+      />
+
+      <Tabs.Screen
+        name="reports"
+        options={{
+          title: 'Reports',
+          href: showReportsTab ? undefined : null,
+          tabBarIcon: ({ color }) => <BarChart3 size={21} color={color} />,
         }}
       />
 
@@ -99,9 +204,32 @@ export default function RoleAdaptiveTabsLayout() {
         name="profile"
         options={{
           title: 'Profile',
-          tabBarIcon: ({ color, size }) => <User color={color} size={size} />,
+          tabBarIcon: ({ color }) => <User size={21} color={color} />,
         }}
       />
     </Tabs>
   );
 }
+
+const styles = StyleSheet.create({
+  cartWrap: {
+    position: 'relative',
+  },
+  badge: {
+    position: 'absolute',
+    top: -6,
+    right: -10,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: colors.secondary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 4,
+  },
+  badgeText: {
+    color: '#FFFFFF',
+    fontSize: 10,
+    fontWeight: '800',
+  },
+});

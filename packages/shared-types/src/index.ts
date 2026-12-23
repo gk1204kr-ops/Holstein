@@ -392,11 +392,49 @@ export interface StockMovementDTO {
 // Dairy, Farm, Animal, Veterinary & Milk Modules
 // ============================================================================
 
+export interface FarmerDTO {
+  _id: string;
+  farmerCode: string;
+  name: string;
+  phone: string;
+  email?: string;
+  village?: string;
+  city: string;
+  district: string;
+  state: string;
+  status: 'ACTIVE' | 'INACTIVE';
+  assignedUserIds?: string[];
+  assignedUsers?: Array<{ _id: string; name: string; roleCode: string }>;
+  totalFarms?: number;
+  totalAnimals?: number;
+  createdAt: string;
+}
+
+export interface CollectionCenterDTO {
+  _id: string;
+  code: string;
+  name: string;
+  village?: string;
+  city: string;
+  district?: string;
+  state: string;
+  phone?: string;
+  inchargeUserId?: string;
+  inchargeUserName?: string;
+  assignedUserIds?: string[];
+  capacityLitres: number;
+  isActive: boolean;
+  createdAt: string;
+}
+
 export interface FarmDTO {
   _id: string;
   organizationId: string;
   branchId?: string;
   regionId?: string;
+  farmerId?: string;
+  assignedUserIds?: string[];
+  assignedUsers?: Array<{ _id: string; name: string; roleCode: string }>;
   code: string;
   name: string;
   ownerName: string;
@@ -493,6 +531,7 @@ export interface MilkQualityRecordDTO {
   _id: string;
   milkCollectionId?: string;
   farmId: string;
+  farmName?: string;
   animalId?: string;
   animalCode?: string;
   fatPercent: number;
@@ -503,6 +542,7 @@ export interface MilkQualityRecordDTO {
   result: 'PASSED' | 'RETEST_REQUIRED' | 'FAILED';
   testedBy: string;
   testedAt: string;
+  notes?: string;
 }
 
 // ============================================================================

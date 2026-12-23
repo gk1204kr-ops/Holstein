@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import type { AuthSessionResponse, AuthUserDTO } from '@holstein/shared-types';
+import { ClientApiError } from '@holstein/shared-utils';
 import {
   mobileApiClient,
   registerSessionExpiredHandler,
@@ -20,6 +21,7 @@ interface MobileAuthState {
   user: AuthUserDTO | null;
   isHydrated: boolean;
   setSession: (session: AuthSessionResponse) => Promise<void>;
+  refreshUser: () => Promise<AuthUserDTO | null>;
   hydrate: () => Promise<void>;
   logout: () => Promise<void>;
 }
@@ -37,6 +39,21 @@ export const useMobileAuthStore = create<MobileAuthState>((set) => {
       await secureTokenStorage.setTokens(session.tokens);
       await AsyncStorage.setItem(CACHED_USER_KEY, JSON.stringify(session.user)).catch(() => undefined);
       set({ user: session.user, isHydrated: true });
+    },
+    refreshUser: async () => {
+      try {
+        const res = await mobileApiClient.auth.me();
+        await AsyncStorage.setItem(CACHED_USER_KEY, JSON.stringify(res.data)).catch(() => undefined);
+        set({ user: res.data, isHydrated: true });
+        return res.data;
+      } catch (err) {
+        if (err instanceof ClientApiError && (err.status === 401 || err.status === 403)) {
+          await AsyncStorage.removeItem(CACHED_USER_KEY).catch(() => undefined);
+          await Promise.resolve(secureTokenStorage.clearTokens()).catch(() => undefined);
+          set({ user: null, isHydrated: true });
+        }
+        return null;
+      }
     },
     hydrate: async () => {
       try {
@@ -60,21 +77,24 @@ export const useMobileAuthStore = create<MobileAuthState>((set) => {
           }
         }
 
-        // Unblock initial app render immediately using cached session if available
         if (cachedUser) {
           set({ user: cachedUser, isHydrated: true });
-          // Refresh profile silently in background
           mobileApiClient.auth
             .me()
             .then((res) => {
               AsyncStorage.setItem(CACHED_USER_KEY, JSON.stringify(res.data)).catch(() => undefined);
               set({ user: res.data, isHydrated: true });
             })
-            .catch(() => undefined);
+            .catch(async (err) => {
+              if (err instanceof ClientApiError && (err.status === 401 || err.status === 403)) {
+                await AsyncStorage.removeItem(CACHED_USER_KEY).catch(() => undefined);
+                await Promise.resolve(secureTokenStorage.clearTokens()).catch(() => undefined);
+                set({ user: null, isHydrated: true });
+              }
+            });
           return;
         }
 
-        // No cached user yet: resolve quickly with a short timeout so splash never hangs
         const meRes = await withTimeout(
           mobileApiClient.auth
             .me()

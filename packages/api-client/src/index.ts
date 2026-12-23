@@ -12,6 +12,7 @@ import type {
   CartDTO,
   CategoryDTO,
   CmsSectionDTO,
+  CollectionCenterDTO,
   CouponValidationResultDTO,
   CrmDashboardMetricsDTO,
   CrmTaskDTO,
@@ -21,6 +22,7 @@ import type {
   DesignationDTO,
   EmployeeDTO,
   EnquiryDTO,
+  FarmerDTO,
   FarmDTO,
   HolidayDTO,
   HrmDashboardMetricsDTO,
@@ -190,6 +192,11 @@ export class HolsteinApiClient {
         body: JSON.stringify(body),
       }),
     me: () => this.request<AuthUserDTO>('/auth/me'),
+    updateProfile: (body: { name?: string; phone?: string; avatarUrl?: string }) =>
+      this.request<AuthUserDTO>('/auth/me', {
+        method: 'PATCH',
+        body: JSON.stringify(body),
+      }),
     logout: (refreshToken?: string) =>
       this.request<null>('/auth/logout', {
         method: 'POST',
@@ -344,6 +351,13 @@ export class HolsteinApiClient {
     getOrders: (params: Record<string, unknown> = {}) =>
       this.request<OrderDTO[]>(`/orders${buildQueryString(params)}`),
     getOrderById: (id: string) => this.request<OrderDTO>(`/orders/${id}`),
+    cancelOrder: (id: string, reason?: string) =>
+      this.request<OrderDTO>(`/orders/${id}/cancel`, {
+        method: 'POST',
+        body: JSON.stringify({ reason }),
+      }),
+    reorderOrder: (id: string) =>
+      this.request<CartDTO>(`/orders/${id}/reorder`, { method: 'POST' }),
     updateOrderStatus: (id: string, body: { status: string; note?: string }) =>
       this.request<OrderDTO>(`/orders/${id}/status`, { method: 'PATCH', body: JSON.stringify(body) }),
 
@@ -404,8 +418,67 @@ export class HolsteinApiClient {
 
     getFarms: (params: Record<string, unknown> = {}) =>
       this.request<FarmDTO[]>(`/farms${buildQueryString(params)}`),
+    getFarmById: (id: string) =>
+      this.request<FarmDTO & { animals: AnimalDTO[]; animalsRestricted: boolean }>(`/farms/${id}`),
     createFarm: (body: Record<string, unknown>) =>
       this.request<FarmDTO>('/farms', { method: 'POST', body: JSON.stringify(body) }),
+    updateFarm: (id: string, body: Record<string, unknown>) =>
+      this.request<FarmDTO>(`/farms/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+    assignFarmUsers: (id: string, userIds: string[]) =>
+      this.request<FarmDTO>(`/farms/${id}/assign-users`, {
+        method: 'POST',
+        body: JSON.stringify({ userIds }),
+      }),
+
+    getFarmers: (params: Record<string, unknown> = {}) =>
+      this.request<FarmerDTO[]>(`/farmers${buildQueryString(params)}`),
+    getFarmerById: (id: string) =>
+      this.request<{
+        farmer: FarmerDTO;
+        farms: FarmDTO[];
+        animals: AnimalDTO[];
+        animalsRestricted: boolean;
+      }>(`/farmers/${id}`),
+    createFarmer: (body: Record<string, unknown>) =>
+      this.request<FarmerDTO>('/farmers', { method: 'POST', body: JSON.stringify(body) }),
+    updateFarmer: (id: string, body: Record<string, unknown>) =>
+      this.request<FarmerDTO>(`/farmers/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+
+    getCollectionCenters: (params: Record<string, unknown> = {}) =>
+      this.request<CollectionCenterDTO[]>(`/collection-centers${buildQueryString(params)}`),
+    createCollectionCenter: (body: Record<string, unknown>) =>
+      this.request<CollectionCenterDTO>('/collection-centers', {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
+    updateCollectionCenter: (id: string, body: Record<string, unknown>) =>
+      this.request<CollectionCenterDTO>(`/collection-centers/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(body),
+      }),
+
+    getDairyReports: (params: Record<string, unknown> = {}) =>
+      this.request<{
+        summary: {
+          totalFarms: number;
+          activeFarms: number;
+          totalFarmers: number;
+          activeFarmers: number;
+          totalAnimals: number;
+          healthyAnimals: number;
+          totalVetVisits: number;
+          pendingVetVisits: number;
+          breedingEventsCount: number;
+          totalMilkLitres: number;
+        };
+        farms: FarmDTO[];
+        farmers: FarmerDTO[];
+        animals: AnimalDTO[];
+        breedingRecords: Array<Record<string, unknown>>;
+        pedigreeRecords: Array<Record<string, unknown>>;
+        vetRecords: VeterinaryRecordDTO[];
+        milkCollections: MilkCollectionDTO[];
+      }>(`/dairy/reports${buildQueryString(params)}`),
 
     getAnimals: (params: Record<string, unknown> = {}) =>
       this.request<AnimalDTO[]>(`/animals${buildQueryString(params)}`),
@@ -419,6 +492,11 @@ export class HolsteinApiClient {
       this.request<VeterinaryRecordDTO[]>(`/veterinary${buildQueryString(params)}`),
     createVeterinaryRecord: (body: Record<string, unknown>) =>
       this.request<VeterinaryRecordDTO>('/veterinary', { method: 'POST', body: JSON.stringify(body) }),
+    updateVeterinaryRecord: (id: string, body: Record<string, unknown>) =>
+      this.request<VeterinaryRecordDTO>(`/veterinary/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(body),
+      }),
     getMedicines: (params: Record<string, unknown> = {}) =>
       this.request<MedicineDTO[]>(`/medicines${buildQueryString(params)}`),
 
@@ -426,11 +504,21 @@ export class HolsteinApiClient {
       this.request<MilkCollectionDTO[]>(`/milk-collections${buildQueryString(params)}`),
     createMilkCollection: (body: Record<string, unknown>) =>
       this.request<MilkCollectionDTO>('/milk-collections', { method: 'POST', body: JSON.stringify(body) }),
+    updateMilkCollection: (id: string, body: Record<string, unknown>) =>
+      this.request<MilkCollectionDTO>(`/milk-collections/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(body),
+      }),
 
     getMilkQualityRecords: (params: Record<string, unknown> = {}) =>
       this.request<MilkQualityRecordDTO[]>(`/milk-quality${buildQueryString(params)}`),
     createMilkQualityRecord: (body: Record<string, unknown>) =>
       this.request<MilkQualityRecordDTO>('/milk-quality', { method: 'POST', body: JSON.stringify(body) }),
+    updateMilkQualityRecord: (id: string, body: Record<string, unknown>) =>
+      this.request<MilkQualityRecordDTO>(`/milk-quality/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(body),
+      }),
 
     getLeads: (params: Record<string, unknown> = {}) =>
       this.request<LeadDTO[]>(`/leads${buildQueryString(params)}`),
@@ -571,6 +659,18 @@ export class HolsteinApiClient {
       this.request<SalesTargetDTO>('/sales-targets', { method: 'POST', body: JSON.stringify(body) }),
     updateTarget: (id: string, body: Record<string, unknown>) =>
       this.request<SalesTargetDTO>(`/sales-targets/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+
+    createOrder: (body: Record<string, unknown>) =>
+      this.request<OrderDTO>('/crm/orders', { method: 'POST', body: JSON.stringify(body) }),
+    bulkImportOrders: (orders: Array<Record<string, unknown>>) =>
+      this.request<{
+        createdCount: number;
+        skippedCount: number;
+        errors: Array<{ row: number; reason: string }>;
+      }>('/crm/orders/bulk-import', {
+        method: 'POST',
+        body: JSON.stringify({ orders }),
+      }),
   };
 
   // ==========================================================================

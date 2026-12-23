@@ -100,21 +100,51 @@ authRouter.post('/verify-email', validateBody(verifyEmailSchema), async (req, re
   }
 });
 
-authRouter.get('/me', authenticate, async (req, res) => {
-  return sendSuccess(res, {
-    _id: req.auth!.userId,
-    userType: req.auth!.userType,
-    name: req.auth!.name,
-    email: req.auth!.email,
-    roleCode: req.auth!.roleCode,
-    permissions: req.auth!.permissions,
-    organizationId: req.auth!.organizationId,
-    branchId: req.auth!.branchId,
-    regionId: req.auth!.regionId,
-    assignedFarmIds: req.auth!.assignedFarmIds,
-    emailVerified: true,
-    isActive: true,
-  });
+authRouter.get('/me', authenticate, async (req, res, next) => {
+  try {
+    let phone: string | undefined;
+    let username: string | undefined;
+    let avatarUrl: string | undefined;
+    let assignedFarmIds = req.auth!.assignedFarmIds;
+
+    if (req.auth!.userType === 'CUSTOMER') {
+      const c = await CustomerModel.findById(req.auth!.userId)
+        .select('phone username avatarUrl')
+        .lean();
+      phone = c?.phone;
+      username = c?.username;
+      avatarUrl = c?.avatarUrl;
+    } else {
+      const u = await UserModel.findById(req.auth!.userId)
+        .select('phone avatarUrl assignedFarmIds')
+        .lean();
+      phone = u?.phone;
+      avatarUrl = u?.avatarUrl;
+      if (u?.assignedFarmIds) {
+        assignedFarmIds = u.assignedFarmIds.map((id) => String(id));
+      }
+    }
+
+    return sendSuccess(res, {
+      _id: req.auth!.userId,
+      userType: req.auth!.userType,
+      name: req.auth!.name,
+      username,
+      email: req.auth!.email,
+      phone,
+      avatarUrl,
+      roleCode: req.auth!.roleCode,
+      permissions: req.auth!.permissions,
+      organizationId: req.auth!.organizationId,
+      branchId: req.auth!.branchId,
+      regionId: req.auth!.regionId,
+      assignedFarmIds,
+      emailVerified: true,
+      isActive: true,
+    });
+  } catch (err) {
+    return next(err);
+  }
 });
 
 authRouter.patch('/me', authenticate, async (req, res, next) => {

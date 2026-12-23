@@ -2,6 +2,7 @@ import bcrypt from 'bcryptjs';
 import { Router } from 'express';
 import { MODULES, PERMISSION_ACTIONS, ROLES } from '@holstein/constants';
 import {
+  crmCreateOrderSchema,
   crmCustomerSchema,
   crmTaskSchema,
   enquirySchema,
@@ -9,7 +10,9 @@ import {
   salesmanSchema,
   salesPlanSchema,
 } from '@holstein/shared-validation';
+import { calculateGstBreakdown, roundMoney } from '@holstein/shared-utils';
 import {
+  AddressModel,
   AttendanceModel,
   CustomerModel,
   CrmTaskModel,
@@ -18,8 +21,11 @@ import {
   EnquiryModel,
   LeadModel,
   NotificationModel,
+  OrderItemModel,
   OrderModel,
   OrganizationModel,
+  PaymentModel,
+  ProductModel,
   RoundRobinDistributionLogModel,
   RoundRobinRuleModel,
   SalesPlanModel,
@@ -2241,6 +2247,291 @@ crmRouter.patch(
       );
       if (!updated) return next(new AppError('Enquiry not found', 404, 'ENQUIRY_NOT_FOUND'));
       return sendSuccess(res, updated, 'Enquiry updated');
+    } catch (err) {
+      return next(err);
+    }
+  },
+);
+
+// ============================================================================
+// CRM Sales Orders Creation & CSV Bulk Import
+// ============================================================================
+crmRouter.post(
+  '/crm/orders',
+  authenticate,
+  requirePermission(MODULES.ORDERS, PERMISSION_ACTIONS.CREATE),
+  validateBody(crmCreateOrderSchema),
+  async (req, res, next) => {
+    try {
+      const customer = await CustomerModel.findOne({ _id: req.body.customerId, isDeleted: false }).lean();
+      if (!customer) return next(new AppError('Customer not found', 404, 'CUSTOMER_NOT_FOUND'));
+
+      const addr = await AddressModel.findOne({ customerId: customer._id, isDeleted: false })
+        .sort({ isDefault: -1 })
+        .lean();
+
+      const productIds = (req.body.items as Array<{ productId: string }>).map((i) => i.productId);
+      const products = await ProductModel.find({
+        _id: { $in: productIds },
+        isActive: true,
+        isDeleted: false,
+      });
+      const prodMap = new Map(products.map((p) => [String(p._id), p]));
+
+      let subtotal = 0;
+      let taxAmount = 0;
+      const lineItems: Array<{
+        productId: unknown;
+        sku: string;
+        name: string;
+        imageUrl?: string;
+        quantity: number;
+        unitPrice: number;
+        mrp: number;
+        gstPercent: number;
+        taxAmount: number;
+        lineTotal: number;
+      }> = [];
+
+      for (const reqItem of req.body.items as Array<{ productId: string; quantity: number }>) {
+        const prod = prodMap.get(reqItem.productId);
+        if (!prod) return next(new AppError('One or more products are invalid or inactive', 404, 'PRODUCT_NOT_FOUND'));
+        const available = Math.max(0, prod.stockQuantity - prod.reservedQuantity);
+        if (available < reqItem.quantity) {
+          return next(
+            new AppError(`Insufficient stock for ${prod.name} (available: ${available})`, 409, 'INSUFFICIENT_STOCK'),
+          );
+        }
+        const calc = calculateGstBreakdown(prod.sellingPrice, reqItem.quantity, prod.gstPercent);
+        subtotal = roundMoney(subtotal + calc.lineSubtotal);
+        taxAmount = roundMoney(taxAmount + calc.lineTax);
+        lineItems.push({
+          productId: prod._id,
+          sku: prod.sku,
+          name: prod.name,
+          imageUrl: prod.images?.[0],
+          quantity: reqItem.quantity,
+          unitPrice: prod.sellingPrice,
+          mrp: prod.mrp,
+          gstPercent: prod.gstPercent,
+          taxAmount: calc.lineTax,
+          lineTotal: calc.lineTotal,
+        });
+      }
+
+      for (const item of lineItems) {
+        await ProductModel.updateOne(
+          { _id: item.productId },
+          { $inc: { reservedQuantity: item.quantity } },
+        );
+      }
+
+      const shippingFee = subtotal >= 5000 ? 0 : 150;
+      const grandTotal = roundMoney(subtotal + taxAmount + shippingFee);
+      const orderNumber = `HN-${Date.now().toString().slice(-8)}-${Math.floor(100 + Math.random() * 900)}`;
+
+      const order = await OrderModel.create({
+        orderNumber,
+        customerId: customer._id,
+        customerType: 'CUSTOMER',
+        customerName: customer.name,
+        customerEmail: customer.email,
+        orderSource: 'ANDROID',
+        items: lineItems,
+        shippingAddress: {
+          label: addr?.label || 'Registered Location',
+          recipientName: addr?.recipientName || customer.name,
+          phone: addr?.phone || customer.phone,
+          line1: addr?.line1 || customer.address || customer.city || 'India',
+          city: addr?.city || customer.city || 'Mohali',
+          state: addr?.state || customer.state || 'Punjab',
+          pincode: addr?.pincode || customer.pincode || '140301',
+          country: addr?.country || 'India',
+        },
+        subtotal,
+        discountAmount: 0,
+        taxAmount,
+        shippingFee,
+        grandTotal,
+        orderStatus: 'PENDING_REVIEW',
+        paymentStatus: 'PENDING',
+        idempotencyKey: `CRM_ORD_${Date.now()}_${customer._id}`,
+        stockDeducted: false,
+        adminNotes: req.body.notes || `Booked via Sales App by ${req.auth!.name}`,
+        statusHistory: [
+          {
+            status: 'PENDING_REVIEW',
+            note: req.body.notes || `Sales order booked by ${req.auth!.name}`,
+            updatedBy: req.auth!.userId,
+            updatedAt: new Date(),
+          },
+        ],
+      });
+
+      await OrderItemModel.insertMany(
+        lineItems.map((item) => ({
+          orderId: order._id,
+          productId: item.productId,
+          sku: item.sku,
+          name: item.name,
+          quantity: item.quantity,
+          unitPrice: item.unitPrice,
+          gstPercent: item.gstPercent,
+          taxAmount: item.taxAmount,
+          lineTotal: item.lineTotal,
+        })),
+      );
+
+      await PaymentModel.create({
+        orderId: order._id,
+        orderNumber: order.orderNumber,
+        customerId: customer._id,
+        provider: 'OFFLINE',
+        amount: grandTotal,
+        currency: 'INR',
+        status: 'PENDING',
+      });
+
+      await recordAuditLog({
+        req,
+        action: 'CRM_CREATE_ORDER',
+        module: MODULES.ORDERS,
+        entityType: 'Order',
+        entityId: String(order._id),
+      });
+
+      return sendSuccess(res, order, 'Sales order created', 201);
+    } catch (err) {
+      return next(err);
+    }
+  },
+);
+
+crmRouter.post(
+  '/crm/orders/bulk-import',
+  authenticate,
+  requirePermission(MODULES.ORDERS, PERMISSION_ACTIONS.CREATE),
+  async (req, res, next) => {
+    try {
+      const rows = Array.isArray(req.body.orders) ? req.body.orders : [];
+      if (rows.length === 0) return next(new AppError('No order rows provided', 400, 'EMPTY_IMPORT'));
+
+      let createdCount = 0;
+      let skippedCount = 0;
+      const errors: Array<{ row: number; reason: string }> = [];
+
+      for (let idx = 0; idx < Math.min(rows.length, 200); idx += 1) {
+        const row = rows[idx] as Record<string, unknown>;
+        const customerKey = String(row.customerEmail || row.customerPhone || '').trim();
+        const sku = String(row.sku || '').trim().toUpperCase();
+        const quantity = Number(row.quantity || 0);
+
+        if (!customerKey || !sku || !Number.isFinite(quantity) || quantity < 1) {
+          skippedCount += 1;
+          errors.push({ row: idx + 1, reason: 'Missing valid customerEmail/customerPhone, sku, or quantity' });
+          continue;
+        }
+
+        const customer = await CustomerModel.findOne({
+          isDeleted: false,
+          $or: [{ email: customerKey.toLowerCase() }, { phone: customerKey }],
+        }).lean();
+        if (!customer) {
+          skippedCount += 1;
+          errors.push({ row: idx + 1, reason: `Customer not found: ${customerKey}` });
+          continue;
+        }
+
+        const prod = await ProductModel.findOne({ sku, isActive: true, isDeleted: false });
+        if (!prod) {
+          skippedCount += 1;
+          errors.push({ row: idx + 1, reason: `Product SKU not found/inactive: ${sku}` });
+          continue;
+        }
+        const available = Math.max(0, prod.stockQuantity - prod.reservedQuantity);
+        if (available < quantity) {
+          skippedCount += 1;
+          errors.push({ row: idx + 1, reason: `Insufficient stock for ${sku} (available ${available})` });
+          continue;
+        }
+
+        const calc = calculateGstBreakdown(prod.sellingPrice, quantity, prod.gstPercent);
+        const shippingFee = calc.lineSubtotal >= 5000 ? 0 : 150;
+        const grandTotal = roundMoney(calc.lineTotal + shippingFee);
+        const orderNumber = `HN-${Date.now().toString().slice(-8)}-${Math.floor(100 + Math.random() * 900)}`;
+
+        await ProductModel.updateOne({ _id: prod._id }, { $inc: { reservedQuantity: quantity } });
+        const order = await OrderModel.create({
+          orderNumber,
+          customerId: customer._id,
+          customerType: 'CUSTOMER',
+          customerName: customer.name,
+          customerEmail: customer.email,
+          orderSource: 'ANDROID',
+          items: [
+            {
+              productId: prod._id,
+              sku: prod.sku,
+              name: prod.name,
+              imageUrl: prod.images?.[0],
+              quantity,
+              unitPrice: prod.sellingPrice,
+              mrp: prod.mrp,
+              gstPercent: prod.gstPercent,
+              taxAmount: calc.lineTax,
+              lineTotal: calc.lineTotal,
+            },
+          ],
+          shippingAddress: {
+            label: 'CSV Import',
+            recipientName: customer.name,
+            phone: customer.phone,
+            line1: customer.address || customer.city || 'India',
+            city: customer.city || 'Mohali',
+            state: customer.state || 'Punjab',
+            pincode: customer.pincode || '140301',
+            country: 'India',
+          },
+          subtotal: calc.lineSubtotal,
+          discountAmount: 0,
+          taxAmount: calc.lineTax,
+          shippingFee,
+          grandTotal,
+          orderStatus: 'PENDING_REVIEW',
+          paymentStatus: 'PENDING',
+          idempotencyKey: `CSV_ORD_${Date.now()}_${idx}_${customer._id}`,
+          stockDeducted: false,
+          adminNotes: row.notes ? String(row.notes) : `CSV import by ${req.auth!.name}`,
+          statusHistory: [
+            {
+              status: 'PENDING_REVIEW',
+              note: `Imported via CSV by ${req.auth!.name}`,
+              updatedBy: req.auth!.userId,
+              updatedAt: new Date(),
+            },
+          ],
+        });
+
+        await OrderItemModel.create({
+          orderId: order._id,
+          productId: prod._id,
+          sku: prod.sku,
+          name: prod.name,
+          quantity,
+          unitPrice: prod.sellingPrice,
+          gstPercent: prod.gstPercent,
+          taxAmount: calc.lineTax,
+          lineTotal: calc.lineTotal,
+        });
+
+        createdCount += 1;
+      }
+
+      return sendSuccess(
+        res,
+        { createdCount, skippedCount, errors },
+        'Order CSV import completed',
+      );
     } catch (err) {
       return next(err);
     }

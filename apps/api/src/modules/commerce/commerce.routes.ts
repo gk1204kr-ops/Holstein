@@ -410,6 +410,102 @@ commerceRouter.get('/orders/:id', authenticate, async (req, res, next) => {
   }
 });
 
+commerceRouter.post('/orders/:id/cancel', authenticate, requireCommerceActor, async (req, res, next) => {
+  try {
+    const order = await OrderModel.findOne({
+      _id: req.params.id,
+      customerId: req.auth!.userId,
+      isDeleted: false,
+    }).lean();
+    if (!order) return next(new AppError('Order not found', 404, 'ORDER_NOT_FOUND'));
+
+    const cancellable = ['PENDING_PAYMENT', 'PENDING_REVIEW', 'CONFIRMED'];
+    if (!cancellable.includes(order.orderStatus)) {
+      return next(
+        new AppError(
+          `Orders in ${order.orderStatus} status cannot be cancelled online`,
+          400,
+          'ORDER_CANNOT_CANCEL',
+        ),
+      );
+    }
+
+    const reason =
+      typeof req.body?.reason === 'string' && req.body.reason.trim()
+        ? req.body.reason.trim()
+        : 'Cancelled by customer';
+
+    // If physical stock was already deducted at CONFIRMED stage, restore it cleanly
+    if (order.stockDeducted) {
+      for (const item of order.items) {
+        await ProductModel.updateOne(
+          { _id: item.productId },
+          { $inc: { stockQuantity: item.quantity } },
+        );
+      }
+    }
+
+    const updated = await commerceService.updateOrderStatusByAdmin({
+      orderId: req.params.id,
+      nextStatus: 'CANCELLED',
+      note: reason,
+      adminUserId: req.auth!.userId,
+    });
+    return sendSuccess(res, updated, 'Order cancelled');
+  } catch (err) {
+    return next(err);
+  }
+});
+
+commerceRouter.post('/orders/:id/reorder', authenticate, requireCommerceActor, async (req, res, next) => {
+  try {
+    const order = await OrderModel.findOne({
+      _id: req.params.id,
+      customerId: req.auth!.userId,
+      isDeleted: false,
+    }).lean();
+    if (!order) return next(new AppError('Order not found', 404, 'ORDER_NOT_FOUND'));
+
+    const ownerType = req.auth!.userType === 'DEALER' ? 'DEALER' : 'CUSTOMER';
+    let cart = await CartModel.findOne({ ownerId: req.auth!.userId });
+    if (!cart) {
+      cart = await CartModel.create({ ownerId: req.auth!.userId, ownerType, items: [] });
+    }
+
+    let addedCount = 0;
+    for (const item of order.items) {
+      const prod = await ProductModel.findOne({
+        _id: item.productId,
+        isActive: true,
+        isDeleted: false,
+      }).lean();
+      if (!prod) continue;
+      const available = Math.max(0, prod.stockQuantity - prod.reservedQuantity);
+      if (available <= 0) continue;
+      const qtyToAdd = Math.min(item.quantity, available);
+      const idx = cart.items.findIndex((i) => String(i.productId) === String(prod._id));
+      if (idx >= 0) {
+        cart.items[idx].quantity = Math.min(available, cart.items[idx].quantity + qtyToAdd);
+      } else {
+        cart.items.push({ productId: prod._id, quantity: qtyToAdd });
+      }
+      addedCount += 1;
+    }
+
+    if (addedCount === 0) {
+      return next(
+        new AppError('Items from this order are currently unavailable or out of stock', 409, 'OUT_OF_STOCK'),
+      );
+    }
+
+    await cart.save();
+    const breakdown = await computeCartBreakdown(req.auth!.userId, ownerType);
+    return sendSuccess(res, { _id: breakdown.cartId, ...breakdown }, 'Items added to cart');
+  } catch (err) {
+    return next(err);
+  }
+});
+
 commerceRouter.patch(
   '/orders/:id/status',
   authenticate,

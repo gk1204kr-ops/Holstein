@@ -10,11 +10,81 @@ import {
   MilkShift,
 } from '@holstein/constants';
 
+export interface IFarmer extends Document {
+  organizationId: mongoose.Types.ObjectId;
+  farmerCode: string;
+  name: string;
+  phone: string;
+  email?: string;
+  village?: string;
+  city: string;
+  district: string;
+  state: string;
+  status: 'ACTIVE' | 'INACTIVE';
+  assignedUserIds: mongoose.Types.ObjectId[];
+  isDeleted: boolean;
+}
+
+const farmerSchema = new Schema<IFarmer>(
+  {
+    organizationId: { type: Schema.Types.ObjectId, ref: 'Organization', required: true, index: true },
+    farmerCode: { type: String, required: true, unique: true, uppercase: true, trim: true },
+    name: { type: String, required: true, trim: true },
+    phone: { type: String, required: true, trim: true, index: true },
+    email: { type: String, trim: true, lowercase: true },
+    village: { type: String, trim: true },
+    city: { type: String, required: true, trim: true, index: true },
+    district: { type: String, required: true, trim: true },
+    state: { type: String, required: true, trim: true },
+    status: { type: String, enum: ['ACTIVE', 'INACTIVE'], default: 'ACTIVE', index: true },
+    assignedUserIds: [{ type: Schema.Types.ObjectId, ref: 'User' }],
+    isDeleted: { type: Boolean, default: false },
+  },
+  { timestamps: true, collection: 'farmers' },
+);
+
+export interface ICollectionCenter extends Document {
+  organizationId: mongoose.Types.ObjectId;
+  code: string;
+  name: string;
+  village?: string;
+  city: string;
+  district?: string;
+  state: string;
+  phone?: string;
+  inchargeUserId?: mongoose.Types.ObjectId;
+  assignedUserIds: mongoose.Types.ObjectId[];
+  capacityLitres: number;
+  isActive: boolean;
+  isDeleted: boolean;
+}
+
+const collectionCenterSchema = new Schema<ICollectionCenter>(
+  {
+    organizationId: { type: Schema.Types.ObjectId, ref: 'Organization', required: true, index: true },
+    code: { type: String, required: true, unique: true, uppercase: true, trim: true },
+    name: { type: String, required: true, trim: true },
+    village: { type: String, trim: true },
+    city: { type: String, required: true, trim: true },
+    district: { type: String, trim: true },
+    state: { type: String, required: true, trim: true },
+    phone: { type: String, trim: true },
+    inchargeUserId: { type: Schema.Types.ObjectId, ref: 'User' },
+    assignedUserIds: [{ type: Schema.Types.ObjectId, ref: 'User' }],
+    capacityLitres: { type: Number, default: 1000, min: 1 },
+    isActive: { type: Boolean, default: true },
+    isDeleted: { type: Boolean, default: false },
+  },
+  { timestamps: true, collection: 'collectionCenters' },
+);
+
 export interface IFarm extends Document {
   organizationId: mongoose.Types.ObjectId;
   branchId?: mongoose.Types.ObjectId;
   regionId?: mongoose.Types.ObjectId;
+  farmerId?: mongoose.Types.ObjectId;
   ownerUserId?: mongoose.Types.ObjectId;
+  assignedUserIds: mongoose.Types.ObjectId[];
   code: string;
   name: string;
   ownerName: string;
@@ -32,7 +102,9 @@ const farmSchema = new Schema<IFarm>(
     organizationId: { type: Schema.Types.ObjectId, ref: 'Organization', required: true, index: true },
     branchId: { type: Schema.Types.ObjectId, ref: 'Branch', index: true },
     regionId: { type: Schema.Types.ObjectId, ref: 'Region', index: true },
+    farmerId: { type: Schema.Types.ObjectId, ref: 'Farmer', index: true },
     ownerUserId: { type: Schema.Types.ObjectId, ref: 'User' },
+    assignedUserIds: [{ type: Schema.Types.ObjectId, ref: 'User' }],
     code: { type: String, required: true, unique: true, uppercase: true, trim: true },
     name: { type: String, required: true, trim: true },
     ownerName: { type: String, required: true, trim: true },
@@ -305,6 +377,11 @@ const milkQualitySchema = new Schema<IMilkQualityRecord>(
   { timestamps: true, collection: 'milkQualityRecords' },
 );
 
+export const FarmerModel = mongoose.model<IFarmer>('Farmer', farmerSchema);
+export const CollectionCenterModel = mongoose.model<ICollectionCenter>(
+  'CollectionCenter',
+  collectionCenterSchema,
+);
 export const FarmModel = mongoose.model<IFarm>('Farm', farmSchema);
 export const AnimalModel = mongoose.model<IAnimal>('Animal', animalSchema);
 export const PedigreeRecordModel = mongoose.model<IPedigreeRecord>('PedigreeRecord', pedigreeSchema);
