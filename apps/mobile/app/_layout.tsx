@@ -99,7 +99,7 @@ function AuthAndConnectivityGate({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!isHydrated || !rootNavState?.key) return;
     const first = segments[0];
-    if (!first) return;
+    if (!first || first === 'index') return;
     const inAuthGroup = first === 'login' || first === 'register';
     if (!user && !inAuthGroup) {
       router.replace('/login');
@@ -134,7 +134,6 @@ export default function RootLayout() {
               screenOptions={{
                 headerShown: false,
                 contentStyle: { backgroundColor: colors.background },
-                animation: 'fade',
               }}
             >
               <Stack.Screen name="index" />
