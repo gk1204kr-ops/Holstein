@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit",
     "build:preview-apk": "eas build --platform android --profile preview",
     "build:production-aab": "eas build --platform android --profile production",
+    "eas-build-post-install": "cd ../.. && pnpm --filter \"./packages/*\" build",
     "clean": "node -e \"require('fs').rmSync('.expo',{recursive:true,force:true})\""
   },
   "dependencies": {
