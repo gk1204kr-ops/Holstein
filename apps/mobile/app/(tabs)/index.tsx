@@ -1,20 +1,23 @@
 import React from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Card, Chip } from 'react-native-paper';
-import { ROLES } from '@holstein/constants';
+import { MODULES, ROLES } from '@holstein/constants';
 import { colors } from '@holstein/design-tokens';
-import { formatCurrency } from '@holstein/shared-utils';
+import { formatCurrency, hasPermission } from '@holstein/shared-utils';
 import { mobileApiClient } from '../../src/lib/api';
 import { useMobileAuthStore } from '../../src/store/mobileAuthStore';
 
 export default function RoleDashboardScreen() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const user = useMobileAuthStore((s) => s.user);
   const role = user?.roleCode;
 
   const isCommerce = role === ROLES.CUSTOMER || role === ROLES.DEALER;
+  const canUseHrm = !isCommerce && (user ? hasPermission(user, MODULES.ATTENDANCE, 'VIEW') : false);
+  const canUseCrm = !isCommerce && (user ? hasPermission(user, MODULES.LEADS, 'VIEW') : false);
 
   const { data: cmsData, refetch: refetchCms, isFetching } = useQuery({
     queryKey: ['mobile-cms-public'],
@@ -28,16 +31,44 @@ export default function RoleDashboardScreen() {
     enabled: Boolean(user && !isCommerce),
   });
 
+  const { data: hrmDash, refetch: refetchHrm } = useQuery({
+    queryKey: ['mobile-hrm-dash', user?._id],
+    queryFn: async () => (await mobileApiClient.hrm.getDashboard()).data,
+    enabled: Boolean(user && canUseHrm),
+  });
+
+  const { data: crmDash, refetch: refetchCrm } = useQuery({
+    queryKey: ['mobile-crm-dash', user?._id],
+    queryFn: async () => (await mobileApiClient.crm.getDashboard({ range: 'MONTH' })).data,
+    enabled: Boolean(user && canUseCrm),
+  });
+
   const { data: myOrders } = useQuery({
     queryKey: ['mobile-my-orders', user?._id],
     queryFn: async () => (await mobileApiClient.commerce.getMyOrders({ limit: 5 })).data,
     enabled: Boolean(user && isCommerce),
   });
 
+  const punchMutation = useMutation({
+    mutationFn: (isPunchedIn: boolean) =>
+      isPunchedIn
+        ? mobileApiClient.hrm.checkOut({ source: 'Mobile App' })
+        : mobileApiClient.hrm.checkIn({ source: 'Mobile App' }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['mobile-hrm-dash'] });
+      queryClient.invalidateQueries({ queryKey: ['mobile-hrm-att'] });
+    },
+  });
+
   const onRefresh = () => {
     refetchCms();
     if (!isCommerce) refetchMetrics();
+    if (canUseHrm) refetchHrm();
+    if (canUseCrm) refetchCrm();
   };
+
+  const myAtt = hrmDash?.myTodayAttendance;
+  const isPunchedIn = Boolean(myAtt?.checkInTime && !myAtt?.checkOutTime);
 
   return (
     <ScrollView
@@ -102,7 +133,82 @@ export default function RoleDashboardScreen() {
         </View>
       ) : (
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Live Dairy & Field Operations</Text>
+          {canUseHrm && (
+            <Card style={styles.card}>
+              <Card.Title
+                title="Today's Attendance"
+                subtitle={
+                  isPunchedIn
+                    ? `Checked in at ${myAtt?.inFormatted || 'Today'} (${myAtt?.inSource})`
+                    : myAtt?.outFormatted
+                      ? `Checked out • Worked ${myAtt.durationFormatted}`
+                      : 'You have not punched in today'
+                }
+              />
+              <Card.Content style={{ gap: 10 }}>
+                <View style={styles.row}>
+                  <Button
+                    mode="contained"
+                    buttonColor={isPunchedIn ? colors.error : colors.primary}
+                    style={styles.flexBtn}
+                    loading={punchMutation.isPending}
+                    onPress={() => punchMutation.mutate(isPunchedIn)}
+                  >
+                    {isPunchedIn ? 'Check Out' : 'Check In'}
+                  </Button>
+                  <Button
+                    mode="outlined"
+                    textColor={colors.secondary}
+                    style={styles.flexBtn}
+                    onPress={() => router.push('/hrm')}
+                  >
+                    HRM &amp; Leaves
+                  </Button>
+                </View>
+                {hrmDash?.myLeaveSummary && (
+                  <Text style={styles.cardMeta}>
+                    Leave Balance: {hrmDash.myLeaveSummary.available} / {hrmDash.myLeaveSummary.totalLeaves} available • Pending: {hrmDash.myLeaveSummary.pending}
+                  </Text>
+                )}
+              </Card.Content>
+            </Card>
+          )}
+
+          {canUseCrm && crmDash && (
+            <>
+              <Text style={styles.sectionTitle}>Sales CRM Snapshot</Text>
+              <View style={styles.kpiGrid}>
+                <Card style={styles.kpiCard}>
+                  <Card.Content>
+                    <Text style={styles.kpiLabel}>Active Leads</Text>
+                    <Text style={styles.kpiValue}>{crmDash.summary.activeLeads}</Text>
+                  </Card.Content>
+                </Card>
+                <Card style={styles.kpiCard}>
+                  <Card.Content>
+                    <Text style={styles.kpiLabel}>Won / Converted</Text>
+                    <Text style={styles.kpiValue}>{crmDash.summary.convertedLeads}</Text>
+                  </Card.Content>
+                </Card>
+                <Card style={styles.kpiCard}>
+                  <Card.Content>
+                    <Text style={styles.kpiLabel}>Pending Tasks</Text>
+                    <Text style={styles.kpiValue}>{crmDash.summary.pendingTasks}</Text>
+                  </Card.Content>
+                </Card>
+                <Card style={styles.kpiCard}>
+                  <Card.Content>
+                    <Text style={styles.kpiLabel}>Overdue Tasks</Text>
+                    <Text style={[styles.kpiValue, { color: colors.error }]}>
+                      {crmDash.summary.overdueTasks}
+                    </Text>
+                  </Card.Content>
+                </Card>
+              </View>
+            </>
+          )}
+
+          <Text style={styles.sectionTitle}>Live Dairy &amp; Field Operations</Text>
           <View style={styles.kpiGrid}>
             <Card style={styles.kpiCard}>
               <Card.Content>
@@ -133,10 +239,10 @@ export default function RoleDashboardScreen() {
           <Button
             mode="contained"
             buttonColor={colors.secondary}
-            style={{ marginTop: 14, borderRadius: 12 }}
+            style={{ marginTop: 10, borderRadius: 12 }}
             onPress={() => router.push('/(tabs)/field')}
           >
-            Open {role === ROLES.MILK_COLLECTOR ? 'Milk Collection Entry' : 'Field Operations'}
+            Open {role === ROLES.MILK_COLLECTOR ? 'Milk Collection Entry' : canUseCrm ? 'Sales CRM & Visits' : 'Field Operations'}
           </Button>
         </View>
       )}
@@ -158,10 +264,10 @@ const styles = StyleSheet.create({
   welcome: { fontSize: 22, fontWeight: '800', color: '#fff' },
   subtitle: { fontSize: 12, color: '#E8F3EC', marginTop: 4 },
   section: { gap: 10 },
-  sectionTitle: { fontSize: 16, fontWeight: '700', color: colors.text },
+  sectionTitle: { fontSize: 16, fontWeight: '700', color: colors.text, marginTop: 6 },
   row: { flexDirection: 'row', gap: 10 },
   flexBtn: { flex: 1, borderRadius: 10 },
-  card: { backgroundColor: '#fff', borderRadius: 14, marginBottom: 8 },
+  card: { backgroundColor: '#fff', borderRadius: 14, marginBottom: 6 },
   productRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   cardTitle: { fontSize: 15, fontWeight: '700', color: colors.text },
   cardMeta: { fontSize: 12, color: colors.textMuted, marginTop: 2 },

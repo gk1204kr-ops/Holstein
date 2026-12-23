@@ -1,10 +1,19 @@
 import type {
   AnimalCategory,
   AnimalHealthStatus,
+  AttendanceStatus,
   CaseSeverity,
   CmsSectionKey,
+  CrmTaskStatus,
+  CrmTaskType,
+  EmploymentStatus,
+  EmploymentType,
   EnquiryType,
+  HolidayType,
+  LeadPriority,
+  LeadSource,
   LeadStage,
+  LeaveStatus,
   MilkShift,
   ModuleCode,
   OrderStatus,
@@ -160,10 +169,33 @@ export interface AddressDTO {
 
 export interface CustomerDTO {
   _id: string;
+  customerCode?: string;
   name: string;
   username?: string;
+  companyName?: string;
+  contactPerson?: string;
   email: string;
   phone: string;
+  alternatePhone?: string;
+  address?: string;
+  state?: string;
+  city?: string;
+  pincode?: string;
+  region?: string;
+  area?: string;
+  territory?: string;
+  customerCategory?: string;
+  customerType?: 'DIRECT_FARM' | 'DEALER' | 'DISTRIBUTOR' | 'RETAIL' | 'INSTITUTIONAL' | 'ECOMMERCE';
+  sourceLeadId?: string;
+  assignedSalesmanId?: string;
+  assignedSalesmanName?: string;
+  accountManagerId?: string;
+  accountManagerName?: string;
+  customerStatus?: 'ACTIVE' | 'INACTIVE' | 'PROSPECT' | 'VIP' | 'CHURNED';
+  lastContactDate?: string;
+  nextFollowUpDate?: string;
+  notes?: string;
+  notesList?: Array<{ text: string; authorName?: string; createdAt: string }>;
   avatarUrl?: string;
   emailVerified: boolean;
   isActive: boolean;
@@ -477,22 +509,530 @@ export interface MilkQualityRecordDTO {
 // Sales CRM, Enquiries, CMS & Analytics
 // ============================================================================
 
+export interface LeadHistoryEntry {
+  fromStage?: string;
+  toStage?: string;
+  changedById?: string;
+  changedByName?: string;
+  note?: string;
+  timestamp: string;
+}
+
+export interface LeadAssignmentHistoryEntry {
+  fromUserId?: string;
+  fromUserName?: string;
+  toUserId: string;
+  toUserName: string;
+  method: 'ROUND_ROBIN' | 'MANUAL' | 'BULK' | 'SELF';
+  assignedById?: string;
+  assignedByName?: string;
+  reason?: string;
+  timestamp: string;
+}
+
+export interface LeadNoteEntry {
+  _id?: string;
+  text: string;
+  authorId?: string;
+  authorName?: string;
+  createdAt: string;
+}
+
+export interface LeadCallLogEntry {
+  _id?: string;
+  direction: 'OUTGOING' | 'INCOMING';
+  outcome: string;
+  durationSec?: number;
+  notes?: string;
+  loggedById?: string;
+  loggedByName?: string;
+  loggedAt: string;
+}
+
 export interface LeadDTO {
   _id: string;
+  leadNumber?: string;
   name: string;
   phone: string;
+  alternatePhone?: string;
   email?: string;
+  companyName?: string;
   farmOrBusinessName?: string;
+  address?: string;
   city?: string;
   state?: string;
-  source: 'WEBSITE' | 'FIELD_VISIT' | 'DEALER_REFERRAL' | 'PHONE' | 'ANDROID';
-  stage: LeadStage;
+  pincode?: string;
+  region?: string;
+  area?: string;
+  territory?: string;
+  source: LeadSource | string;
+  leadCategory?: string;
+  productInterest?: string;
+  businessRequirement?: string;
+  stage: LeadStage | string;
+  priority?: LeadPriority;
+  estimatedBusinessValue?: number;
   estimatedMonthlyOrderValue?: number;
   assignedToId?: string;
   assignedToName?: string;
+  assignedManagerId?: string;
+  assignedManagerName?: string;
+  createdById?: string;
+  createdByName?: string;
   nextFollowUpDate?: string;
+  expectedConversionDate?: string;
+  convertedCustomerId?: string;
+  convertedAt?: string;
   notes?: string;
+  statusHistory?: LeadHistoryEntry[];
+  assignmentHistory?: LeadAssignmentHistoryEntry[];
+  notesList?: LeadNoteEntry[];
+  callLogs?: LeadCallLogEntry[];
+  customFields?: Record<string, string>;
+  isArchived?: boolean;
   createdAt: string;
+  updatedAt?: string;
+}
+
+export interface CrmTaskDTO {
+  _id: string;
+  taskNumber: string;
+  title: string;
+  description?: string;
+  taskType: CrmTaskType;
+  relatedType: 'LEAD' | 'CUSTOMER' | 'GENERAL';
+  leadId?: string;
+  leadName?: string;
+  leadNumber?: string;
+  customerId?: string;
+  customerName?: string;
+  planId?: string;
+  assignedToId: string;
+  assignedToName?: string;
+  assignedById?: string;
+  assignedByName?: string;
+  createdById?: string;
+  createdByName?: string;
+  priority: LeadPriority;
+  startDate?: string;
+  dueDate: string;
+  dueTime?: string;
+  status: CrmTaskStatus;
+  stageAtCreation?: string;
+  followUpRequired?: boolean;
+  totalCalls?: number;
+  outgoingCalls?: number;
+  startedAt?: string;
+  completedAt?: string;
+  remarks?: string;
+  isRecurring?: boolean;
+  recurrenceRule?: string;
+  history?: Array<{
+    action: string;
+    fromStatus?: string;
+    toStatus?: string;
+    note?: string;
+    byName?: string;
+    at: string;
+  }>;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SalesPlanDTO {
+  _id: string;
+  planNumber: string;
+  title: string;
+  planType: 'DAILY' | 'WEEKLY';
+  planDate: string;
+  endDate?: string;
+  salesmanId: string;
+  salesmanName?: string;
+  managerId?: string;
+  region?: string;
+  area?: string;
+  territory?: string;
+  plannedVisitsCount: number;
+  completedVisitsCount: number;
+  plannedFollowUpsCount: number;
+  completedFollowUpsCount: number;
+  status: 'DRAFT' | 'ACTIVE' | 'COMPLETED' | 'CANCELLED';
+  notes?: string;
+  items?: Array<{
+    kind: 'CUSTOMER_VISIT' | 'LEAD_FOLLOWUP' | 'TASK';
+    leadId?: string;
+    customerId?: string;
+    targetName: string;
+    scheduledTime?: string;
+    location?: string;
+    completed: boolean;
+    outcome?: string;
+  }>;
+  createdAt: string;
+}
+
+export interface SalesVisitDTO {
+  _id: string;
+  salesOfficerId: string;
+  salesOfficerName?: string;
+  leadId?: string;
+  customerId?: string;
+  dealerId?: string;
+  planId?: string;
+  customerName: string;
+  location: string;
+  visitDate: string;
+  purpose: string;
+  outcome: string;
+  status: 'PLANNED' | 'COMPLETED' | 'CANCELLED' | 'RESCHEDULED';
+  remarks?: string;
+  nextFollowUpDate?: string;
+  geoLocation?: { lat: number; lng: number; accuracy?: number };
+  createdAt: string;
+}
+
+export interface SalesTargetDTO {
+  _id: string;
+  salesOfficerId: string;
+  salesOfficerName?: string;
+  hierarchyLevel: 'NATIONAL' | 'REGIONAL' | 'AREA' | 'TERRITORY' | 'SALESMAN';
+  region?: string;
+  area?: string;
+  territory?: string;
+  periodLabel: string;
+  targetRevenue: number;
+  achievedRevenue: number;
+  targetNewDealers: number;
+  achievedNewDealers: number;
+  targetLeads: number;
+  achievedLeads: number;
+  targetVisits: number;
+  achievedVisits: number;
+  createdAt: string;
+}
+
+export interface CrmPipelineStageDTO {
+  key: string;
+  label: string;
+  color: string;
+  order: number;
+  isDefault?: boolean;
+  isWonStage?: boolean;
+  isLostStage?: boolean;
+  isActive: boolean;
+}
+
+export interface RoundRobinRuleDTO {
+  _id: string;
+  name: string;
+  isEnabled: boolean;
+  isPaused: boolean;
+  autoAssignOnLeadCreate: boolean;
+  onlyPresentEmployees: boolean;
+  respectRegion: boolean;
+  respectArea: boolean;
+  respectTerritory: boolean;
+  region?: string;
+  area?: string;
+  territory?: string;
+  teamName?: string;
+  eligibleUserIds: string[];
+  currentCursorIndex: number;
+  totalAssignedCount: number;
+  preventDuplicateByPhone: boolean;
+  preventDuplicateByEmail: boolean;
+  pipelineStages: CrmPipelineStageDTO[];
+  customLeadFields?: Array<{ key: string; label: string; required?: boolean }>;
+  updatedAt: string;
+}
+
+export interface RoundRobinDistributionLogDTO {
+  _id: string;
+  mode: 'ROUND_ROBIN' | 'MANUAL' | 'BULK';
+  leadIds: string[];
+  leadCount: number;
+  employeeBreakdown: Array<{ userId: string; name: string; email: string; count: number }>;
+  triggeredById?: string;
+  triggeredByName?: string;
+  ruleName?: string;
+  createdAt: string;
+}
+
+export interface SalesmanDTO {
+  userId: string;
+  employeeId?: string;
+  employeeCode?: string;
+  name: string;
+  email: string;
+  phone: string;
+  roleCode: RoleCode;
+  department?: string;
+  designation?: string;
+  managerId?: string;
+  managerName?: string;
+  teamName?: string;
+  region?: string;
+  area?: string;
+  territory?: string;
+  employmentStatus: EmploymentStatus;
+  isActive: boolean;
+  crmAssignmentEligible: boolean;
+  assignedLeadsCount: number;
+  convertedLeadsCount: number;
+  pendingTasksCount: number;
+  completedTasksCount: number;
+  isPresentToday?: boolean;
+}
+
+export interface CrmDashboardMetricsDTO {
+  summary: {
+    totalLeads: number;
+    newLeads: number;
+    assignedLeads: number;
+    unassignedLeads: number;
+    activeLeads: number;
+    convertedLeads: number;
+    lostLeads: number;
+    totalCustomers: number;
+    activeCustomers: number;
+    todaysTasks: number;
+    pendingTasks: number;
+    overdueTasks: number;
+    completedTasks: number;
+    todaysVisits: number;
+    upcomingFollowUps: number;
+    salesTarget: number;
+    salesAchievement: number;
+  };
+  leadStatusBreakdown: Array<{ stage: string; label: string; count: number; value: number }>;
+  leadSourceBreakdown: Array<{ source: string; count: number }>;
+  salesmanPerformance: Array<{
+    userId: string;
+    name: string;
+    totalLeads: number;
+    convertedLeads: number;
+    conversionRate: number;
+    completedTasks: number;
+    overdueTasks: number;
+    visitsCount: number;
+    targetRevenue: number;
+    achievedRevenue: number;
+  }>;
+  regionPerformance: Array<{ region: string; leads: number; converted: number; customers: number }>;
+  recentAssignments: RoundRobinDistributionLogDTO[];
+  upcomingFollowUpsList: LeadDTO[];
+  recentActivities: Array<{ id: string; kind: string; title: string; actor?: string; createdAt: string }>;
+}
+
+// ============================================================================
+// Enterprise HRM Module DTOs
+// ============================================================================
+
+export interface EmployeeDTO {
+  _id: string;
+  userId: string;
+  employeeCode: string;
+  fullName: string;
+  email: string;
+  mobile: string;
+  alternateContact?: string;
+  profilePhoto?: string;
+  dateOfBirth?: string;
+  gender?: 'MALE' | 'FEMALE' | 'OTHER';
+  joiningDate: string;
+  employmentStatus: EmploymentStatus;
+  employmentType: EmploymentType;
+  department: string;
+  designation: string;
+  reportingManagerId?: string;
+  reportingManagerName?: string;
+  teamName?: string;
+  region?: string;
+  area?: string;
+  territory?: string;
+  workLocation?: string;
+  assignedRoleCode: RoleCode;
+  address?: string;
+  emergencyContact?: { name?: string; phone?: string; relation?: string };
+  documents?: Array<{ name: string; category: string; url: string; uploadedAt: string }>;
+  notes?: string;
+  shiftId?: string;
+  shiftName?: string;
+  leaveBalances?: Record<string, { total: number; used: number; available: number }>;
+  isSalesman: boolean;
+  crmAssignmentEligible: boolean;
+  isActive: boolean;
+  createdAt: string;
+}
+
+export interface DepartmentDTO {
+  _id: string;
+  name: string;
+  code: string;
+  description?: string;
+  headEmployeeId?: string;
+  isActive: boolean;
+}
+
+export interface DesignationDTO {
+  _id: string;
+  name: string;
+  code: string;
+  department?: string;
+  level: number;
+  isActive: boolean;
+}
+
+export interface TeamDTO {
+  _id: string;
+  name: string;
+  code: string;
+  department?: string;
+  teamLeadId?: string;
+  teamLeadName?: string;
+  region?: string;
+  area?: string;
+  territory?: string;
+  memberCount?: number;
+  isActive: boolean;
+}
+
+export interface WorkShiftDTO {
+  _id: string;
+  name: string;
+  code: string;
+  startTime: string;
+  endTime: string;
+  graceMinutes: number;
+  halfDayMinutes: number;
+  weeklyOffDays: number[];
+  timezone: string;
+  isDefault: boolean;
+}
+
+export interface AttendanceRecordDTO {
+  _id: string;
+  employeeId: string;
+  employeeCode?: string;
+  employeeName?: string;
+  department?: string;
+  teamName?: string;
+  userId: string;
+  date: string;
+  displayDate?: string;
+  checkInTime?: string;
+  checkOutTime?: string;
+  inFormatted?: string;
+  outFormatted?: string;
+  inSource: string;
+  outSource?: string;
+  durationSeconds: number;
+  durationFormatted: string;
+  timezone: string;
+  status: AttendanceStatus;
+  isLate: boolean;
+  isEarlyCheckout: boolean;
+  notes?: string;
+  sessions?: Array<{
+    checkInTime: string;
+    checkOutTime?: string;
+    inSource: string;
+    outSource?: string;
+    durationSeconds: number;
+  }>;
+  correctionRequest?: {
+    requestedIn?: string;
+    requestedOut?: string;
+    reason: string;
+    status: 'PENDING' | 'APPROVED' | 'REJECTED';
+    reviewedByName?: string;
+    reviewedAt?: string;
+    remarks?: string;
+  };
+  createdAt: string;
+}
+
+export interface LeaveTypeDTO {
+  _id: string;
+  name: string;
+  code: string;
+  annualQuota: number;
+  isPaid: boolean;
+  carryForward: boolean;
+  isActive: boolean;
+}
+
+export interface LeaveRequestDTO {
+  _id: string;
+  leaveNumber: string;
+  employeeId: string;
+  employeeCode?: string;
+  employeeName?: string;
+  department?: string;
+  userId: string;
+  leaveTypeCode: string;
+  leaveTypeName: string;
+  startDate: string;
+  endDate: string;
+  daysCount: number;
+  dayMode: 'FULL_DAY' | 'FIRST_HALF' | 'SECOND_HALF';
+  reason: string;
+  documentUrl?: string;
+  status: LeaveStatus;
+  approverId?: string;
+  approverName?: string;
+  approvalRemarks?: string;
+  createdAt: string;
+}
+
+export interface HolidayDTO {
+  _id: string;
+  name: string;
+  date: string;
+  holidayType: HolidayType;
+  description?: string;
+  applicableRegion?: string;
+  applicableDepartment?: string;
+  isMandatory: boolean;
+  isActive: boolean;
+}
+
+export interface HrmDashboardMetricsDTO {
+  summary: {
+    totalEmployees: number;
+    activeEmployees: number;
+    inactiveEmployees: number;
+    presentToday: number;
+    absentToday: number;
+    onLeaveToday: number;
+    lateArrivalsToday: number;
+    earlyCheckoutsToday: number;
+    pendingLeaveRequests: number;
+    pendingRegularizations: number;
+    attendancePercentage: number;
+  };
+  attendanceTrend: Array<{
+    date: string;
+    label: string;
+    present: number;
+    absent: number;
+    late: number;
+    onLeave: number;
+    hoursWorked: number;
+  }>;
+  departmentBreakdown: Array<{ department: string; count: number; presentToday: number }>;
+  upcomingHolidays: HolidayDTO[];
+  upcomingBirthdays: Array<{ employeeId: string; fullName: string; dateOfBirth: string; dayLabel: string }>;
+  workAnniversaries: Array<{ employeeId: string; fullName: string; joiningDate: string; years: number }>;
+  myTodayAttendance?: AttendanceRecordDTO | null;
+  myLeaveSummary?: {
+    available: number;
+    taken: number;
+    totalLeaves: number;
+    pending: number;
+    rejected: number;
+    byType: Array<{ code: string; name: string; total: number; used: number; available: number }>;
+  };
 }
 
 export interface EnquiryDTO {
@@ -601,7 +1141,7 @@ export interface NotificationDTO {
   _id: string;
   title: string;
   message: string;
-  category: 'ORDER' | 'PAYMENT' | 'FARM' | 'VETERINARY' | 'MILK' | 'SYSTEM';
+  category: 'ORDER' | 'PAYMENT' | 'FARM' | 'VETERINARY' | 'MILK' | 'CRM' | 'HRM' | 'SYSTEM';
   isRead: boolean;
   actionUrl?: string;
   createdAt: string;

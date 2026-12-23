@@ -60,6 +60,11 @@ export interface IUser extends Document {
   organizationId?: mongoose.Types.ObjectId;
   branchId?: mongoose.Types.ObjectId;
   regionId?: mongoose.Types.ObjectId;
+  managerId?: mongoose.Types.ObjectId;
+  teamName?: string;
+  region?: string;
+  area?: string;
+  territory?: string;
   assignedFarmIds: mongoose.Types.ObjectId[];
   avatarUrl?: string;
   fcmTokens: string[];
@@ -78,6 +83,11 @@ const userSchema = new Schema<IUser>(
     organizationId: { type: Schema.Types.ObjectId, ref: 'Organization', index: true },
     branchId: { type: Schema.Types.ObjectId, ref: 'Branch', index: true },
     regionId: { type: Schema.Types.ObjectId, ref: 'Region', index: true },
+    managerId: { type: Schema.Types.ObjectId, ref: 'User', index: true },
+    teamName: { type: String, trim: true },
+    region: { type: String, trim: true },
+    area: { type: String, trim: true },
+    territory: { type: String, trim: true },
     assignedFarmIds: [{ type: Schema.Types.ObjectId, ref: 'Farm' }],
     avatarUrl: { type: String },
     fcmTokens: [{ type: String }],
@@ -91,8 +101,33 @@ const userSchema = new Schema<IUser>(
 export interface IEmployee extends Document {
   userId: mongoose.Types.ObjectId;
   employeeCode: string;
+  fullName?: string;
+  profilePhoto?: string;
+  mobile?: string;
+  email?: string;
+  alternateContact?: string;
+  dateOfBirth?: Date;
+  gender?: 'MALE' | 'FEMALE' | 'OTHER';
   department: string;
   designation: string;
+  reportingManagerId?: mongoose.Types.ObjectId;
+  teamName?: string;
+  region?: string;
+  area?: string;
+  territory?: string;
+  workLocation?: string;
+  employmentStatus: 'ACTIVE' | 'INACTIVE' | 'ON_LEAVE' | 'SUSPENDED' | 'TERMINATED';
+  employmentType: 'FULL_TIME' | 'PART_TIME' | 'CONTRACT' | 'FIELD_EXECUTIVE' | 'INTERN';
+  assignedRoleCode?: RoleCode;
+  address?: string;
+  emergencyContact?: { name?: string; phone?: string; relation?: string };
+  documents: Array<{ name: string; category: string; url: string; uploadedAt: Date }>;
+  notes?: string;
+  shiftId?: mongoose.Types.ObjectId;
+  leaveBalances: Record<string, { total: number; used: number }>;
+  history: Array<{ action: string; detail: string; byName?: string; at: Date }>;
+  isSalesman: boolean;
+  crmAssignmentEligible: boolean;
   organizationId: mongoose.Types.ObjectId;
   branchId?: mongoose.Types.ObjectId;
   regionId?: mongoose.Types.ObjectId;
@@ -104,23 +139,97 @@ const employeeSchema = new Schema<IEmployee>(
   {
     userId: { type: Schema.Types.ObjectId, ref: 'User', required: true, unique: true },
     employeeCode: { type: String, required: true, unique: true, uppercase: true },
-    department: { type: String, required: true, trim: true },
+    fullName: { type: String, trim: true },
+    profilePhoto: { type: String },
+    mobile: { type: String, trim: true },
+    email: { type: String, lowercase: true, trim: true },
+    alternateContact: { type: String, trim: true },
+    dateOfBirth: { type: Date },
+    gender: { type: String, enum: ['MALE', 'FEMALE', 'OTHER'] },
+    department: { type: String, required: true, trim: true, index: true },
     designation: { type: String, required: true, trim: true },
+    reportingManagerId: { type: Schema.Types.ObjectId, ref: 'User', index: true },
+    teamName: { type: String, trim: true, index: true },
+    region: { type: String, trim: true, index: true },
+    area: { type: String, trim: true },
+    territory: { type: String, trim: true },
+    workLocation: { type: String, trim: true },
+    employmentStatus: {
+      type: String,
+      enum: ['ACTIVE', 'INACTIVE', 'ON_LEAVE', 'SUSPENDED', 'TERMINATED'],
+      default: 'ACTIVE',
+      index: true,
+    },
+    employmentType: {
+      type: String,
+      enum: ['FULL_TIME', 'PART_TIME', 'CONTRACT', 'FIELD_EXECUTIVE', 'INTERN'],
+      default: 'FULL_TIME',
+    },
+    assignedRoleCode: { type: String, enum: Object.values(ROLES) },
+    address: { type: String, trim: true },
+    emergencyContact: {
+      name: String,
+      phone: String,
+      relation: String,
+    },
+    documents: [
+      {
+        name: String,
+        category: String,
+        url: String,
+        uploadedAt: { type: Date, default: Date.now },
+      },
+    ],
+    notes: { type: String },
+    shiftId: { type: Schema.Types.ObjectId, ref: 'WorkShift' },
+    leaveBalances: { type: Schema.Types.Mixed, default: {} },
+    history: [
+      {
+        action: String,
+        detail: String,
+        byName: String,
+        at: { type: Date, default: Date.now },
+      },
+    ],
+    isSalesman: { type: Boolean, default: false, index: true },
+    crmAssignmentEligible: { type: Boolean, default: false, index: true },
     organizationId: { type: Schema.Types.ObjectId, ref: 'Organization', required: true },
     branchId: { type: Schema.Types.ObjectId, ref: 'Branch' },
     regionId: { type: Schema.Types.ObjectId, ref: 'Region' },
     joiningDate: { type: Date, default: Date.now },
-    isActive: { type: Boolean, default: true },
+    isActive: { type: Boolean, default: true, index: true },
   },
   { timestamps: true, collection: 'employees' },
 );
 
 export interface ICustomer extends Document {
+  customerCode?: string;
   name: string;
   username?: string;
+  companyName?: string;
+  contactPerson?: string;
   email: string;
   phone: string;
-  passwordHash: string;
+  alternatePhone?: string;
+  address?: string;
+  state?: string;
+  city?: string;
+  pincode?: string;
+  region?: string;
+  area?: string;
+  territory?: string;
+  customerCategory?: string;
+  customerType?: 'DIRECT_FARM' | 'DEALER' | 'DISTRIBUTOR' | 'RETAIL' | 'INSTITUTIONAL' | 'ECOMMERCE';
+  sourceLeadId?: mongoose.Types.ObjectId;
+  assignedSalesmanId?: mongoose.Types.ObjectId;
+  accountManagerId?: mongoose.Types.ObjectId;
+  customerStatus?: 'ACTIVE' | 'INACTIVE' | 'PROSPECT' | 'VIP' | 'CHURNED';
+  lastContactDate?: Date;
+  nextFollowUpDate?: Date;
+  notes?: string;
+  notesList?: Array<{ text: string; authorId?: mongoose.Types.ObjectId; authorName?: string; createdAt: Date }>;
+  leadTimeline?: Array<Record<string, unknown>>;
+  passwordHash?: string;
   avatarUrl?: string;
   emailVerified: boolean;
   emailVerificationTokenHash?: string;
@@ -136,11 +245,49 @@ export interface ICustomer extends Document {
 
 const customerSchema = new Schema<ICustomer>(
   {
+    customerCode: { type: String, trim: true, uppercase: true, index: true },
     name: { type: String, required: true, trim: true },
     username: { type: String, trim: true, lowercase: true, unique: true, sparse: true },
+    companyName: { type: String, trim: true },
+    contactPerson: { type: String, trim: true },
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
-    phone: { type: String, required: true, trim: true },
-    passwordHash: { type: String, required: true, select: false },
+    phone: { type: String, required: true, trim: true, index: true },
+    alternatePhone: { type: String, trim: true },
+    address: { type: String, trim: true },
+    state: { type: String, trim: true },
+    city: { type: String, trim: true },
+    pincode: { type: String, trim: true },
+    region: { type: String, trim: true, index: true },
+    area: { type: String, trim: true },
+    territory: { type: String, trim: true },
+    customerCategory: { type: String, trim: true },
+    customerType: {
+      type: String,
+      enum: ['DIRECT_FARM', 'DEALER', 'DISTRIBUTOR', 'RETAIL', 'INSTITUTIONAL', 'ECOMMERCE'],
+      default: 'ECOMMERCE',
+    },
+    sourceLeadId: { type: Schema.Types.ObjectId, ref: 'Lead', index: true },
+    assignedSalesmanId: { type: Schema.Types.ObjectId, ref: 'User', index: true },
+    accountManagerId: { type: Schema.Types.ObjectId, ref: 'User' },
+    customerStatus: {
+      type: String,
+      enum: ['ACTIVE', 'INACTIVE', 'PROSPECT', 'VIP', 'CHURNED'],
+      default: 'ACTIVE',
+      index: true,
+    },
+    lastContactDate: { type: Date },
+    nextFollowUpDate: { type: Date },
+    notes: { type: String },
+    notesList: [
+      {
+        text: String,
+        authorId: Schema.Types.ObjectId,
+        authorName: String,
+        createdAt: { type: Date, default: Date.now },
+      },
+    ],
+    leadTimeline: [{ type: Schema.Types.Mixed }],
+    passwordHash: { type: String, select: false },
     avatarUrl: { type: String },
     emailVerified: { type: Boolean, default: false },
     emailVerificationTokenHash: { type: String, select: false },

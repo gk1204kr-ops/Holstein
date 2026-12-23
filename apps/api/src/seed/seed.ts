@@ -1,6 +1,7 @@
 import bcrypt from 'bcryptjs';
 import {
   DEFAULT_ROLE_PERMISSIONS,
+  LEAD_STAGES,
   MODULES,
   PERMISSION_ACTIONS,
   ROLES,
@@ -12,12 +13,17 @@ import {
   BannerModel,
   BranchModel,
   CategoryModel,
+  CrmTaskModel,
   CustomerModel,
   DealerModel,
+  DepartmentModel,
+  DesignationModel,
   EmployeeModel,
   EnquiryModel,
   FarmModel,
+  HolidayModel,
   LeadModel,
+  LeaveTypeModel,
   MedicineModel,
   MilkCollectionModel,
   MilkQualityRecordModel,
@@ -27,11 +33,14 @@ import {
   PromotionModel,
   RegionModel,
   RoleModel,
+  RoundRobinRuleModel,
   StockMovementModel,
+  TeamModel,
   TestimonialModel,
   UserModel,
   VeterinaryRecordModel,
   WebsiteContentModel,
+  WorkShiftModel,
 } from '../models';
 
 export async function runSeed() {
@@ -149,9 +158,11 @@ export async function runSeed() {
     { name: 'Dr. Amit Sharma', email: 'vet@holstein.in', phone: '9810000003', roleCode: ROLES.VETERINARY_OFFICER, assignedFarmIds: [farmGreenValley._id, farmKaveri._id] },
     { name: 'Ankit Sharma', email: 'farmmanager@holstein.in', phone: '9810000004', roleCode: ROLES.FARM_MANAGER, assignedFarmIds: [farmGreenValley._id, farmKaveri._id] },
     { name: 'Rohit Kumar', email: 'collector@holstein.in', phone: '9810000005', roleCode: ROLES.MILK_COLLECTOR, assignedFarmIds: [farmGreenValley._id, farmKaveri._id] },
-    { name: 'Vikramjit Singh', email: 'sales@holstein.in', phone: '9810000006', roleCode: ROLES.SALES_OFFICER },
+    { name: 'Vikramjit Singh', email: 'sales@holstein.in', phone: '9810000006', roleCode: ROLES.SALES_OFFICER, region: 'North', area: 'Ludhiana', territory: 'Punjab West', teamName: 'Punjab Field Sales' },
     { name: 'Harpreet Singh', email: 'farmowner@holstein.in', phone: '9810000007', roleCode: ROLES.FARM_OWNER, assignedFarmIds: [farmGreenValley._id] },
     { name: 'Punjab Agro Dealers', email: 'dealer@holstein.in', phone: '9810000008', roleCode: ROLES.DEALER },
+    { name: 'Meera Nair', email: 'hr@holstein.in', phone: '9810000009', roleCode: ROLES.HR_MANAGER, region: 'North', area: 'Ludhiana' },
+    { name: 'Raghav Verma', email: 'crm@holstein.in', phone: '9810000010', roleCode: ROLES.CRM_MANAGER, region: 'North', area: 'Ludhiana', teamName: 'Punjab Field Sales' },
   ];
 
   const userMap: Record<string, string> = {};
@@ -170,16 +181,35 @@ export async function runSeed() {
     );
     userMap[u.roleCode] = String(doc._id);
     if (u.roleCode !== ROLES.DEALER) {
+      const isSales = u.roleCode === ROLES.SALES_OFFICER;
+      const dept = u.roleCode.includes('HR')
+        ? 'Human Resources'
+        : u.roleCode.includes('SALES') || u.roleCode.includes('CRM')
+          ? 'Sales'
+          : 'Operations';
       await EmployeeModel.findOneAndUpdate(
         { userId: doc._id },
         {
           userId: doc._id,
           employeeCode: `EMP-${u.roleCode}`,
-          department: 'Operations',
+          fullName: u.name,
+          email: u.email,
+          mobile: u.phone,
+          department: dept,
           designation: u.roleCode.replace(/_/g, ' '),
+          assignedRoleCode: u.roleCode,
+          employmentStatus: 'ACTIVE',
+          employmentType: 'FULL_TIME',
+          isSalesman: isSales,
+          crmAssignmentEligible: isSales,
+          region: (u as any).region || 'North',
+          area: (u as any).area || 'Ludhiana',
+          territory: (u as any).territory,
+          teamName: (u as any).teamName,
           organizationId: org._id,
           branchId: branch._id,
           regionId: region._id,
+          isActive: true,
         },
         { upsert: true },
       );
@@ -804,21 +834,136 @@ export async function runSeed() {
     ]);
   }
 
-  // CRM Leads & Enquiries
+  // CRM Leads, Tasks, Round-Robin & HRM Reference Data
   if ((await LeadModel.countDocuments()) === 0) {
-    await LeadModel.create({
+    const seededLead = await LeadModel.create({
+      leadNumber: 'LD-1001',
       name: 'Balwinder Dairy Enterprises',
       phone: '9876500112',
       email: 'balwinder@example.in',
+      companyName: 'Balwinder 80-Cow Dairy Unit',
       farmOrBusinessName: 'Balwinder 80-Cow Dairy Unit',
       city: 'Jalandhar',
       state: 'Punjab',
+      region: 'North',
+      area: 'Jalandhar',
+      territory: 'Punjab West',
       source: 'FIELD_VISIT',
-      stage: 'QUALIFIED',
+      stage: 'CONTACTED',
+      priority: 'HIGH',
+      productInterest: 'Xtra Milk 8000 & Calf Starter',
+      estimatedBusinessValue: 85000,
       estimatedMonthlyOrderValue: 85000,
       assignedToId: userMap[ROLES.SALES_OFFICER],
+      assignedManagerId: userMap[ROLES.CRM_MANAGER],
       notes: 'Interested in monthly bulk supply of Xtra Milk 8000 & Calf Starter.',
     });
+
+    if ((await CrmTaskModel.countDocuments()) === 0) {
+      await CrmTaskModel.create({
+        taskNumber: 'TASK-1001',
+        title: 'Follow up with Balwinder Dairy Enterprises',
+        description: 'Confirm monthly feed requirement and sample trial bag dispatch.',
+        taskType: 'FOLLOW_UP',
+        relatedType: 'LEAD',
+        leadId: seededLead._id,
+        assignedToId: userMap[ROLES.SALES_OFFICER],
+        assignedById: userMap[ROLES.CRM_MANAGER],
+        createdById: userMap[ROLES.CRM_MANAGER],
+        priority: 'HIGH',
+        dueDate: new Date(Date.now() + 86400000 * 2),
+        status: 'PENDING',
+        followUpRequired: true,
+      });
+    }
+  }
+
+  if ((await RoundRobinRuleModel.countDocuments()) === 0) {
+    await RoundRobinRuleModel.create({
+      name: 'Default Sales Lead Distribution',
+      isEnabled: true,
+      isPaused: false,
+      autoAssignOnLeadCreate: true,
+      onlyPresentEmployees: false,
+      respectRegion: false,
+      respectArea: false,
+      respectTerritory: false,
+      preventDuplicateByPhone: true,
+      preventDuplicateByEmail: true,
+      pipelineStages: LEAD_STAGES.map((stage, idx) => ({
+        key: stage,
+        label: stage.replace(/_/g, ' '),
+        color: stage === 'WON' ? '#15803d' : stage === 'LOST' ? '#dc2626' : idx <= 2 ? '#1d4ed8' : '#a57c36',
+        order: idx + 1,
+        isDefault: stage === 'NEW',
+        isWonStage: stage === 'WON',
+        isLostStage: stage === 'LOST',
+        isActive: true,
+      })),
+    });
+  }
+
+  // HRM Seed Reference Data
+  for (const d of [
+    { name: 'Sales', code: 'SALES', description: 'Field sales, territory distribution & dealer onboarding' },
+    { name: 'Operations', code: 'OPS', description: 'Dairy farm, milk procurement & logistics' },
+    { name: 'Human Resources', code: 'HR', description: 'People operations, attendance & leave administration' },
+    { name: 'Veterinary', code: 'VET', description: 'Animal health & nutrition advisory' },
+  ]) {
+    await DepartmentModel.findOneAndUpdate({ code: d.code }, d, { upsert: true });
+  }
+  for (const dg of [
+    { name: 'Sales Officer', code: 'SALES_OFFICER', department: 'Sales', level: 2 },
+    { name: 'Sales Manager', code: 'SALES_MANAGER', department: 'Sales', level: 4 },
+    { name: 'HR Manager', code: 'HR_MANAGER', department: 'Human Resources', level: 5 },
+    { name: 'Veterinary Officer', code: 'VET_OFFICER', department: 'Veterinary', level: 4 },
+  ]) {
+    await DesignationModel.findOneAndUpdate({ code: dg.code }, dg, { upsert: true });
+  }
+  await TeamModel.findOneAndUpdate(
+    { code: 'PB-FIELD' },
+    {
+      name: 'Punjab Field Sales',
+      code: 'PB-FIELD',
+      department: 'Sales',
+      teamLeadId: userMap[ROLES.CRM_MANAGER],
+      region: 'North',
+      area: 'Ludhiana',
+      territory: 'Punjab West',
+      isActive: true,
+    },
+    { upsert: true },
+  );
+  await WorkShiftModel.findOneAndUpdate(
+    { code: 'GEN-IST' },
+    {
+      name: 'General Shift (09:30 - 18:30)',
+      code: 'GEN-IST',
+      startTime: '09:30',
+      endTime: '18:30',
+      graceMinutes: 15,
+      halfDayMinutes: 240,
+      weeklyOffDays: [0],
+      timezone: 'India Standard Time',
+      isDefault: true,
+    },
+    { upsert: true },
+  );
+  for (const lt of [
+    { name: 'Casual Leave', code: 'CL', annualQuota: 12, isPaid: true, carryForward: false, isActive: true },
+    { name: 'Sick Leave', code: 'SL', annualQuota: 10, isPaid: true, carryForward: false, isActive: true },
+    { name: 'Earned Leave', code: 'EL', annualQuota: 15, isPaid: true, carryForward: true, isActive: true },
+  ]) {
+    await LeaveTypeModel.findOneAndUpdate({ code: lt.code }, lt, { upsert: true });
+  }
+  const currentYear = new Date().getFullYear();
+  for (const h of [
+    { name: 'Republic Day', date: `${currentYear}-01-26`, holidayType: 'NATIONAL', isMandatory: true },
+    { name: 'Independence Day', date: `${currentYear}-08-15`, holidayType: 'NATIONAL', isMandatory: true },
+    { name: 'Gandhi Jayanti', date: `${currentYear}-10-02`, holidayType: 'NATIONAL', isMandatory: true },
+    { name: 'Diwali Festival Holiday', date: `${currentYear}-11-01`, holidayType: 'FESTIVAL', isMandatory: true },
+  ]) {
+    await HolidayModel.findOneAndUpdate({ date: h.date, name: h.name }, { ...h, isActive: true }, { upsert: true });
   }
 
   if ((await EnquiryModel.countDocuments()) === 0) {

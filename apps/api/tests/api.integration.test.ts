@@ -509,4 +509,288 @@ describe('Holstein Centralized API Integration Suite', () => {
     expect(apply2.status).toBe(400);
     expect(apply2.body.code).toBe('COUPON_INVALID');
   });
+
+  it('supports HRM-linked salesman onboarding, concurrent round-robin assignment, duplicate prevention, lead conversion & CRM tasks', async () => {
+    // 1. Create two regional salesmen via unified CRM Sales Team endpoint (auto-creates User + Employee)
+    const s1Res = await request(app)
+      .post('/api/v1/crm/sales-team')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        name: 'Aarav West Sales',
+        email: 'rr.alpha@holstein.in',
+        phone: '9822000101',
+        password: 'Password@123',
+        roleCode: 'SALES_OFFICER',
+        region: 'West',
+        area: 'Pune',
+        territory: 'Maharashtra West',
+        teamName: 'West Zone Dairy',
+        crmAssignmentEligible: true,
+        isActive: true,
+      });
+    expect(s1Res.status).toBe(201);
+    const s1UserId = s1Res.body.data.userId;
+    const s1EmpId = s1Res.body.data.employeeId;
+    expect(s1EmpId).toBeTruthy();
+
+    const s2Res = await request(app)
+      .post('/api/v1/crm/sales-team')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        name: 'Bhavesh West Sales',
+        email: 'rr.beta@holstein.in',
+        phone: '9822000102',
+        password: 'Password@123',
+        roleCode: 'SALES_OFFICER',
+        region: 'West',
+        area: 'Pune',
+        territory: 'Maharashtra West',
+        teamName: 'West Zone Dairy',
+        crmAssignmentEligible: true,
+        isActive: true,
+      });
+    expect(s2Res.status).toBe(201);
+    const s2UserId = s2Res.body.data.userId;
+
+    // 2. Configure Round-Robin rule to respect region so West leads isolate to West salesmen
+    const settingsRes = await request(app)
+      .put('/api/v1/crm/settings')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        isEnabled: true,
+        isPaused: false,
+        autoAssignOnLeadCreate: true,
+        respectRegion: true,
+        preventDuplicateByPhone: true,
+        preventDuplicateByEmail: true,
+      });
+    expect(settingsRes.status).toBe(200);
+
+    // 3. Concurrent batch creation of 4 West leads must distribute evenly across s1 & s2 without race collisions
+    const concurrentLeads = await Promise.all(
+      [1, 2, 3, 4].map((idx) =>
+        request(app)
+          .post('/api/v1/leads')
+          .set('Authorization', `Bearer ${adminToken}`)
+          .send({
+            name: `Sahyadri Farm ${idx}`,
+            phone: `982211000${idx}`,
+            email: `sahyadri${idx}@example.in`,
+            region: 'West',
+            area: 'Pune',
+            territory: 'Maharashtra West',
+            source: 'WEBSITE',
+            priority: 'HIGH',
+          }),
+      ),
+    );
+    for (const r of concurrentLeads) {
+      expect(r.status).toBe(201);
+      expect(r.body.data.stage).toBe('ASSIGNED');
+      expect([s1UserId, s2UserId]).toContain(String(r.body.data.assignedToId));
+    }
+    const counts = concurrentLeads.reduce<Record<string, number>>((acc, r) => {
+      const id = String(r.body.data.assignedToId);
+      acc[id] = (acc[id] || 0) + 1;
+      return acc;
+    }, {});
+    expect(counts[s1UserId]).toBe(2);
+    expect(counts[s2UserId]).toBe(2);
+
+    // 4. Duplicate lead by phone is blocked
+    const dupRes = await request(app)
+      .post('/api/v1/leads')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        name: 'Duplicate Sahyadri',
+        phone: '9822110001',
+        region: 'West',
+      });
+    expect(dupRes.status).toBe(409);
+    expect(dupRes.body.code).toBe('DUPLICATE_LEAD');
+
+    // 5. Deactivate s2 via HRM/Sales Team -> new West leads must all go to s1
+    const disableS2 = await request(app)
+      .patch(`/api/v1/crm/sales-team/${s2UserId}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ crmAssignmentEligible: false });
+    expect(disableS2.status).toBe(200);
+
+    const onlyS1Lead = await request(app)
+      .post('/api/v1/leads')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        name: 'Deccan Dairy Hub',
+        phone: '9822110099',
+        region: 'West',
+      });
+    expect(onlyS1Lead.status).toBe(201);
+    expect(String(onlyS1Lead.body.data.assignedToId)).toBe(s1UserId);
+
+    // 6. Unmatched region falls back cleanly to UNASSIGNED
+    const eastLead = await request(app)
+      .post('/api/v1/leads')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        name: 'Assam Dairy Co-op',
+        phone: '9822110088',
+        region: 'East',
+      });
+    expect(eastLead.status).toBe(201);
+    expect(eastLead.body.data.stage).toBe('UNASSIGNED');
+    expect(eastLead.body.data.assignedToId).toBeUndefined();
+
+    // 7. Lead notes + conversion creates Customer without duplicating on repeat conversion
+    const targetLeadId = onlyS1Lead.body.data._id;
+    const noteRes = await request(app)
+      .post(`/api/v1/leads/${targetLeadId}/notes`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ text: 'Requested 50-bag monthly ration schedule' });
+    expect(noteRes.status).toBe(200);
+
+    const conv1 = await request(app)
+      .post(`/api/v1/leads/${targetLeadId}/convert`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ customerType: 'DIRECT_FARM' });
+    expect(conv1.status).toBe(200);
+    expect(conv1.body.data.customer._id).toBeTruthy();
+    expect(String(conv1.body.data.customer.sourceLeadId)).toBe(targetLeadId);
+
+    const conv2 = await request(app)
+      .post(`/api/v1/leads/${targetLeadId}/convert`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ customerType: 'DIRECT_FARM' });
+    expect(conv2.status).toBe(200);
+    expect(String(conv2.body.data.customer._id)).toBe(String(conv1.body.data.customer._id));
+
+    // 8. CRM Task creation (past due triggers OVERDUE sync) and completion
+    const taskRes = await request(app)
+      .post('/api/v1/crm/tasks')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        title: 'Onboarding Ration Review',
+        taskType: 'FOLLOW_UP',
+        relatedType: 'LEAD',
+        leadId: targetLeadId,
+        assignedToId: s1UserId,
+        priority: 'HIGH',
+        dueDate: new Date(Date.now() - 86400000 * 2).toISOString(),
+        followUpRequired: true,
+      });
+    expect(taskRes.status).toBe(201);
+    const taskId = taskRes.body.data._id;
+
+    const listTasks = await request(app)
+      .get('/api/v1/crm/tasks?tab=overdue')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(listTasks.status).toBe(200);
+    expect(listTasks.body.data.some((t: { _id: string; status: string }) => t._id === taskId && t.status === 'OVERDUE')).toBe(true);
+
+    const doneTask = await request(app)
+      .patch(`/api/v1/crm/tasks/${taskId}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ status: 'COMPLETED', remarks: 'Completed visit' });
+    expect(doneTask.status).toBe(200);
+    expect(doneTask.body.data.status).toBe('COMPLETED');
+  });
+
+  it('executes HRM Attendance Check-In/Out CSV metrics, Regularization, Holidays & Leave balance sync', async () => {
+    const hrLogin = await request(app).post('/api/v1/auth/login').send({
+      email: 'hr@holstein.in',
+      password: 'Password@123',
+      portal: 'EMPLOYEE',
+    });
+    expect(hrLogin.status).toBe(200);
+    const hrToken = hrLogin.body.data.tokens.accessToken;
+
+    const salesLogin = await request(app).post('/api/v1/auth/login').send({
+      email: 'sales@holstein.in',
+      password: 'Password@123',
+      portal: 'EMPLOYEE',
+    });
+    expect(salesLogin.status).toBe(200);
+    const salesToken = salesLogin.body.data.tokens.accessToken;
+
+    // 1. Check-in & Check-out as salesman
+    const checkInRes = await request(app)
+      .post('/api/v1/hrm/attendance/check-in')
+      .set('Authorization', `Bearer ${salesToken}`)
+      .send({ source: 'Mobile App' });
+    expect(checkInRes.status).toBe(200);
+    expect(checkInRes.body.data.inSource).toBe('Mobile App');
+    expect(checkInRes.body.data.timezone).toBe('India Standard Time');
+    expect(checkInRes.body.data.displayDate).toMatch(/^\d{2}\/\d{2}\/\d{4}$/);
+
+    const checkOutRes = await request(app)
+      .post('/api/v1/hrm/attendance/check-out')
+      .set('Authorization', `Bearer ${salesToken}`)
+      .send({ source: 'Mobile App' });
+    expect(checkOutRes.status).toBe(200);
+    expect(checkOutRes.body.data.outSource).toBe('Mobile App');
+    expect(checkOutRes.body.data.durationFormatted).toMatch(/^\d{2}:\d{2}:\d{2}$/);
+    const attId = checkOutRes.body.data._id;
+
+    // 2. Submit attendance correction and approve via HR Manager
+    const corrRes = await request(app)
+      .post(`/api/v1/hrm/attendance/${attId}/correction`)
+      .set('Authorization', `Bearer ${salesToken}`)
+      .send({ reason: 'Field client call before network connectivity' });
+    expect(corrRes.status).toBe(200);
+    expect(corrRes.body.data.status).toBe('REGULARIZATION_PENDING');
+
+    const reviewRes = await request(app)
+      .patch(`/api/v1/hrm/attendance/${attId}/review`)
+      .set('Authorization', `Bearer ${hrToken}`)
+      .send({ status: 'APPROVED', remarks: 'Verified field visit' });
+    expect(reviewRes.status).toBe(200);
+    expect(reviewRes.body.data.status).toBe('PRESENT');
+
+    // 3. Create a holiday and apply for leave spanning that holiday (holiday must be excluded from day count)
+    // Pick a fixed non-Sunday weekday pair: Mon 2027-05-10 & Tue 2027-05-11 with Tue 2027-05-11 as Holiday -> 1 working day
+    const holRes = await request(app)
+      .post('/api/v1/hrm/holidays')
+      .set('Authorization', `Bearer ${hrToken}`)
+      .send({
+        name: 'Founders Dairy Day',
+        date: '2027-05-11',
+        holidayType: 'COMPANY',
+        isMandatory: true,
+        isActive: true,
+      });
+    expect(holRes.status).toBe(201);
+
+    const leaveApply = await request(app)
+      .post('/api/v1/hrm/leaves')
+      .set('Authorization', `Bearer ${salesToken}`)
+      .send({
+        leaveTypeCode: 'CL',
+        startDate: '2027-05-10',
+        endDate: '2027-05-11',
+        dayMode: 'FULL_DAY',
+        reason: 'Family function out of station',
+      });
+    expect(leaveApply.status).toBe(201);
+    expect(leaveApply.body.data.daysCount).toBe(1);
+    const leaveId = leaveApply.body.data._id;
+
+    const leaveApprove = await request(app)
+      .patch(`/api/v1/hrm/leaves/${leaveId}/status`)
+      .set('Authorization', `Bearer ${hrToken}`)
+      .send({ status: 'APPROVED', remarks: 'Approved' });
+    expect(leaveApprove.status).toBe(200);
+    expect(leaveApprove.body.data.status).toBe('APPROVED');
+
+    // 4. Verify leave balance updated & LEAVE attendance record created for 2027-05-10
+    const attOnLeave = await request(app)
+      .get('/api/v1/hrm/attendance?startDate=2027-05-10&endDate=2027-05-10')
+      .set('Authorization', `Bearer ${salesToken}`);
+    expect(attOnLeave.status).toBe(200);
+    expect(attOnLeave.body.data.some((r: { status: string; date: string }) => r.date === '2027-05-10' && r.status === 'LEAVE')).toBe(true);
+
+    const hrmDash = await request(app)
+      .get('/api/v1/hrm/dashboard')
+      .set('Authorization', `Bearer ${salesToken}`);
+    expect(hrmDash.status).toBe(200);
+    expect(hrmDash.body.data.myLeaveSummary.taken).toBeGreaterThanOrEqual(1);
+  });
 });

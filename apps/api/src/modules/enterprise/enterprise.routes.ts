@@ -8,6 +8,7 @@ import {
   BranchModel,
   CustomerModel,
   DealerModel,
+  EmployeeModel,
   FarmModel,
   LeadModel,
   MilkCollectionModel,
@@ -254,6 +255,18 @@ enterpriseRouter.patch(
         { new: true },
       ).lean();
       if (!updated) return next(new AppError('User not found', 404, 'USER_NOT_FOUND'));
+      const empSync: Record<string, unknown> = {};
+      if (updates.name) empSync.fullName = updates.name;
+      if (updates.phone) empSync.mobile = updates.phone;
+      if (updates.roleCode) empSync.assignedRoleCode = updates.roleCode;
+      if (typeof updates.isActive === 'boolean') {
+        empSync.isActive = updates.isActive;
+        empSync.employmentStatus = updates.isActive ? 'ACTIVE' : 'INACTIVE';
+        if (!updates.isActive) empSync.crmAssignmentEligible = false;
+      }
+      if (Object.keys(empSync).length > 0) {
+        await EmployeeModel.findOneAndUpdate({ userId: updated._id }, empSync);
+      }
       await recordAuditLog({
         req,
         action: 'UPDATE_USER',

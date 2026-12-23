@@ -12,28 +12,34 @@ import { ROLES } from '@holstein/constants';
 import { colors } from '@holstein/design-tokens';
 import { useMobileAuthStore } from '../../src/store/mobileAuthStore';
 
+const SALES_ROLES = new Set<string>([
+  ROLES.SALES_OFFICER,
+  ROLES.SALES_MANAGER,
+  ROLES.CRM_MANAGER,
+  ROLES.AREA_MANAGER,
+  ROLES.TERRITORY_MANAGER,
+  ROLES.NATIONAL_SALES_MANAGER,
+  ROLES.REGIONAL_MANAGER,
+]);
+
 export default function RoleAdaptiveTabsLayout() {
   const user = useMobileAuthStore((s) => s.user);
-  const role = user?.roleCode;
+  const role = user?.roleCode || '';
 
   const isCommerceUser = role === ROLES.CUSTOMER || role === ROLES.DEALER;
-  const isFieldOperationsUser =
-    role === ROLES.FARM_OWNER ||
-    role === ROLES.FARM_MANAGER ||
-    role === ROLES.VETERINARY_OFFICER ||
-    role === ROLES.MILK_COLLECTOR ||
-    role === ROLES.SALES_OFFICER ||
-    role === ROLES.ADMIN ||
-    role === ROLES.SUPER_ADMIN;
+  const isSalesUser = SALES_ROLES.has(role);
+  const isFieldOperationsUser = !isCommerceUser;
 
   const fieldLabel =
     role === ROLES.MILK_COLLECTOR
       ? 'Milk Entry'
       : role === ROLES.VETERINARY_OFFICER
         ? 'Vet Care'
-        : role === ROLES.SALES_OFFICER
+        : isSalesUser
           ? 'Sales CRM'
-          : 'Herd & Farm';
+          : role === ROLES.HR_MANAGER || role === ROLES.HR_EXECUTIVE || role === ROLES.EMPLOYEE
+            ? 'Workforce'
+            : 'Herd & Ops';
 
   return (
     <Tabs
@@ -56,7 +62,7 @@ export default function RoleAdaptiveTabsLayout() {
         name="catalog"
         options={{
           title: 'Feeds',
-          href: isCommerceUser || role === ROLES.SALES_OFFICER ? '/(tabs)/catalog' : null,
+          href: isCommerceUser || isSalesUser ? '/(tabs)/catalog' : null,
           tabBarIcon: ({ color, size }) => <ShoppingBag color={color} size={size} />,
         }}
       />

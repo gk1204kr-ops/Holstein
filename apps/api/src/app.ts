@@ -16,6 +16,7 @@ import { catalogRouter } from './modules/catalog/catalog.routes';
 import { commerceRouter } from './modules/commerce/commerce.routes';
 import { dairyRouter } from './modules/dairy/dairy.routes';
 import { crmRouter } from './modules/crm/crm.routes';
+import { hrmRouter } from './modules/hrm/hrm.routes';
 import { enterpriseRouter } from './modules/enterprise/enterprise.routes';
 import { cmsRouter } from './modules/cms/cms.routes';
 import { sendSuccess } from './utils/apiResponse';
@@ -87,6 +88,7 @@ export function createApp(): express.Express {
   app.use('/api/v1', commerceRouter);
   app.use('/api/v1', dairyRouter);
   app.use('/api/v1', crmRouter);
+  app.use('/api/v1', hrmRouter);
   app.use('/api/v1', enterpriseRouter);
   app.use('/api/v1', cmsRouter);
 

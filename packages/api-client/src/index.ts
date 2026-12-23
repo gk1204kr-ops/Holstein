@@ -3,6 +3,7 @@ import type {
   AdminDashboardMetricsDTO,
   AnimalDTO,
   ApiResponse,
+  AttendanceRecordDTO,
   AuthSessionResponse,
   AuthTokensDTO,
   AuthUserDTO,
@@ -12,11 +13,20 @@ import type {
   CategoryDTO,
   CmsSectionDTO,
   CouponValidationResultDTO,
+  CrmDashboardMetricsDTO,
+  CrmTaskDTO,
   CustomerDTO,
   DealerDTO,
+  DepartmentDTO,
+  DesignationDTO,
+  EmployeeDTO,
   EnquiryDTO,
   FarmDTO,
+  HolidayDTO,
+  HrmDashboardMetricsDTO,
   LeadDTO,
+  LeaveRequestDTO,
+  LeaveTypeDTO,
   MedicineDTO,
   MilkCollectionDTO,
   MilkQualityRecordDTO,
@@ -29,9 +39,17 @@ import type {
   QuotationDTO,
   RegionDTO,
   RoleDTO,
+  RoundRobinDistributionLogDTO,
+  RoundRobinRuleDTO,
+  SalesmanDTO,
+  SalesPlanDTO,
+  SalesTargetDTO,
+  SalesVisitDTO,
   StockMovementDTO,
+  TeamDTO,
   TestimonialDTO,
   VeterinaryRecordDTO,
+  WorkShiftDTO,
 } from '@holstein/shared-types';
 import { buildQueryString, ClientApiError } from '@holstein/shared-utils';
 
@@ -433,6 +451,211 @@ export class HolsteinApiClient {
     getNotifications: () => this.request<NotificationDTO[]>('/notifications'),
     markNotificationRead: (id: string) =>
       this.request<NotificationDTO>(`/notifications/${id}/read`, { method: 'PATCH' }),
+  };
+
+  // ==========================================================================
+  // Advanced CRM Ecosystem Endpoints
+  // ==========================================================================
+  public readonly crm = {
+    getDashboard: (params: Record<string, unknown> = {}) =>
+      this.request<CrmDashboardMetricsDTO>(`/crm/dashboard${buildQueryString(params)}`),
+
+    getLeads: (params: Record<string, unknown> = {}) =>
+      this.request<LeadDTO[]>(`/leads${buildQueryString(params)}`),
+    getLeadById: (id: string) => this.request<LeadDTO>(`/leads/${id}`),
+    createLead: (body: Record<string, unknown>) =>
+      this.request<LeadDTO>('/leads', { method: 'POST', body: JSON.stringify(body) }),
+    updateLead: (id: string, body: Record<string, unknown>) =>
+      this.request<LeadDTO>(`/leads/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+    deleteLead: (id: string, archive = false) =>
+      this.request<null>(`/leads/${id}?archive=${archive ? 'true' : 'false'}`, { method: 'DELETE' }),
+    addLeadNote: (id: string, text: string) =>
+      this.request<LeadDTO>(`/leads/${id}/notes`, { method: 'POST', body: JSON.stringify({ text }) }),
+    addLeadCallLog: (id: string, body: Record<string, unknown>) =>
+      this.request<LeadDTO>(`/leads/${id}/call-logs`, { method: 'POST', body: JSON.stringify(body) }),
+    assignLead: (id: string, body: { assignedToId: string; reason?: string }) =>
+      this.request<LeadDTO>(`/leads/${id}/assign`, { method: 'POST', body: JSON.stringify(body) }),
+    bulkImportLeads: (leads: Array<Record<string, unknown>>, useAutoAssign = true) =>
+      this.request<{ createdCount: number; skippedCount: number; assignedCount: number }>(
+        '/crm/leads/bulk-import',
+        { method: 'POST', body: JSON.stringify({ leads, useAutoAssign }) },
+      ),
+    bulkAssignLeads: (body: {
+      leadIds: string[];
+      mode: 'ROUND_ROBIN' | 'MANUAL';
+      assignedToId?: string;
+      ruleId?: string;
+      reason?: string;
+    }) =>
+      this.request<{ assignedCount: number; log: RoundRobinDistributionLogDTO }>(
+        '/crm/leads/bulk-assign',
+        { method: 'POST', body: JSON.stringify(body) },
+      ),
+    bulkUpdateLeadStatus: (leadIds: string[], stage: string, note?: string) =>
+      this.request<{ updatedCount: number }>('/crm/leads/bulk-status', {
+        method: 'POST',
+        body: JSON.stringify({ leadIds, stage, note }),
+      }),
+    convertLeadToCustomer: (id: string, body: Record<string, unknown> = {}) =>
+      this.request<{ lead: LeadDTO; customer: CustomerDTO }>(`/leads/${id}/convert`, {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
+
+    getCustomers: (params: Record<string, unknown> = {}) =>
+      this.request<CustomerDTO[]>(`/customers${buildQueryString(params)}`),
+    getCustomerById: (id: string) =>
+      this.request<{
+        customer: CustomerDTO;
+        sourceLead?: LeadDTO;
+        tasks: CrmTaskDTO[];
+        visits: SalesVisitDTO[];
+        orders: OrderDTO[];
+      }>(`/crm/customers/${id}`),
+    createCustomer: (body: Record<string, unknown>) =>
+      this.request<CustomerDTO>('/crm/customers', { method: 'POST', body: JSON.stringify(body) }),
+    updateCustomer: (id: string, body: Record<string, unknown>) =>
+      this.request<CustomerDTO>(`/crm/customers/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+    addCustomerNote: (id: string, text: string) =>
+      this.request<CustomerDTO>(`/crm/customers/${id}/notes`, {
+        method: 'POST',
+        body: JSON.stringify({ text }),
+      }),
+
+    getSalesTeam: (params: Record<string, unknown> = {}) =>
+      this.request<SalesmanDTO[]>(`/crm/sales-team${buildQueryString(params)}`),
+    upsertSalesman: (body: Record<string, unknown>) =>
+      this.request<SalesmanDTO>('/crm/sales-team', { method: 'POST', body: JSON.stringify(body) }),
+    updateSalesman: (userId: string, body: Record<string, unknown>) =>
+      this.request<SalesmanDTO>(`/crm/sales-team/${userId}`, {
+        method: 'PATCH',
+        body: JSON.stringify(body),
+      }),
+
+    getAssignmentRules: () => this.request<RoundRobinRuleDTO[]>('/crm/assignment/rules'),
+    updateAssignmentRule: (id: string, body: Record<string, unknown>) =>
+      this.request<RoundRobinRuleDTO>(`/crm/assignment/rules/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify(body),
+      }),
+    getAssignmentLogs: (params: Record<string, unknown> = {}) =>
+      this.request<RoundRobinDistributionLogDTO[]>(`/crm/assignment/logs${buildQueryString(params)}`),
+    getCrmSettings: () => this.request<RoundRobinRuleDTO>('/crm/settings'),
+    updateCrmSettings: (body: Record<string, unknown>) =>
+      this.request<RoundRobinRuleDTO>('/crm/settings', { method: 'PUT', body: JSON.stringify(body) }),
+
+    getTasks: (params: Record<string, unknown> = {}) =>
+      this.request<CrmTaskDTO[]>(`/crm/tasks${buildQueryString(params)}`),
+    createTask: (body: Record<string, unknown>) =>
+      this.request<CrmTaskDTO>('/crm/tasks', { method: 'POST', body: JSON.stringify(body) }),
+    updateTask: (id: string, body: Record<string, unknown>) =>
+      this.request<CrmTaskDTO>(`/crm/tasks/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+
+    getPlans: (params: Record<string, unknown> = {}) =>
+      this.request<SalesPlanDTO[]>(`/crm/plans${buildQueryString(params)}`),
+    createPlan: (body: Record<string, unknown>) =>
+      this.request<SalesPlanDTO>('/crm/plans', { method: 'POST', body: JSON.stringify(body) }),
+    updatePlan: (id: string, body: Record<string, unknown>) =>
+      this.request<SalesPlanDTO>(`/crm/plans/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+
+    getVisits: (params: Record<string, unknown> = {}) =>
+      this.request<SalesVisitDTO[]>(`/sales-visits${buildQueryString(params)}`),
+    createVisit: (body: Record<string, unknown>) =>
+      this.request<SalesVisitDTO>('/sales-visits', { method: 'POST', body: JSON.stringify(body) }),
+    updateVisit: (id: string, body: Record<string, unknown>) =>
+      this.request<SalesVisitDTO>(`/sales-visits/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+
+    getTargets: (params: Record<string, unknown> = {}) =>
+      this.request<SalesTargetDTO[]>(`/sales-targets${buildQueryString(params)}`),
+    createTarget: (body: Record<string, unknown>) =>
+      this.request<SalesTargetDTO>('/sales-targets', { method: 'POST', body: JSON.stringify(body) }),
+    updateTarget: (id: string, body: Record<string, unknown>) =>
+      this.request<SalesTargetDTO>(`/sales-targets/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  };
+
+  // ==========================================================================
+  // Advanced HRM Workforce Endpoints
+  // ==========================================================================
+  public readonly hrm = {
+    getDashboard: (params: Record<string, unknown> = {}) =>
+      this.request<HrmDashboardMetricsDTO>(`/hrm/dashboard${buildQueryString(params)}`),
+
+    getEmployees: (params: Record<string, unknown> = {}) =>
+      this.request<EmployeeDTO[]>(`/hrm/employees${buildQueryString(params)}`),
+    getEmployeeById: (id: string) => this.request<EmployeeDTO>(`/hrm/employees/${id}`),
+    createEmployee: (body: Record<string, unknown>) =>
+      this.request<EmployeeDTO>('/hrm/employees', { method: 'POST', body: JSON.stringify(body) }),
+    updateEmployee: (id: string, body: Record<string, unknown>) =>
+      this.request<EmployeeDTO>(`/hrm/employees/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+    addEmployeeDocument: (id: string, body: { name: string; category: string; url: string }) =>
+      this.request<EmployeeDTO>(`/hrm/employees/${id}/documents`, {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
+
+    getDepartments: () => this.request<DepartmentDTO[]>('/hrm/departments'),
+    createDepartment: (body: Record<string, unknown>) =>
+      this.request<DepartmentDTO>('/hrm/departments', { method: 'POST', body: JSON.stringify(body) }),
+    getDesignations: () => this.request<DesignationDTO[]>('/hrm/designations'),
+    createDesignation: (body: Record<string, unknown>) =>
+      this.request<DesignationDTO>('/hrm/designations', { method: 'POST', body: JSON.stringify(body) }),
+    getTeams: () => this.request<TeamDTO[]>('/hrm/teams'),
+    createTeam: (body: Record<string, unknown>) =>
+      this.request<TeamDTO>('/hrm/teams', { method: 'POST', body: JSON.stringify(body) }),
+    getShifts: () => this.request<WorkShiftDTO[]>('/hrm/shifts'),
+    createShift: (body: Record<string, unknown>) =>
+      this.request<WorkShiftDTO>('/hrm/shifts', { method: 'POST', body: JSON.stringify(body) }),
+
+    checkIn: (body: { source?: string; notes?: string; location?: { lat: number; lng: number; label?: string } } = {}) =>
+      this.request<AttendanceRecordDTO>('/hrm/attendance/check-in', {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
+    checkOut: (body: { source?: string; notes?: string } = {}) =>
+      this.request<AttendanceRecordDTO>('/hrm/attendance/check-out', {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
+    getAttendance: (params: Record<string, unknown> = {}) =>
+      this.request<AttendanceRecordDTO[]>(`/hrm/attendance${buildQueryString(params)}`),
+    requestAttendanceCorrection: (
+      id: string,
+      body: { requestedIn?: string; requestedOut?: string; reason: string },
+    ) =>
+      this.request<AttendanceRecordDTO>(`/hrm/attendance/${id}/correction`, {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
+    reviewAttendanceCorrection: (
+      id: string,
+      body: { status: 'APPROVED' | 'REJECTED'; remarks?: string },
+    ) =>
+      this.request<AttendanceRecordDTO>(`/hrm/attendance/${id}/review`, {
+        method: 'PATCH',
+        body: JSON.stringify(body),
+      }),
+
+    getLeaveTypes: () => this.request<LeaveTypeDTO[]>('/hrm/leave-types'),
+    createLeaveType: (body: Record<string, unknown>) =>
+      this.request<LeaveTypeDTO>('/hrm/leave-types', { method: 'POST', body: JSON.stringify(body) }),
+    getLeaves: (params: Record<string, unknown> = {}) =>
+      this.request<LeaveRequestDTO[]>(`/hrm/leaves${buildQueryString(params)}`),
+    applyLeave: (body: Record<string, unknown>) =>
+      this.request<LeaveRequestDTO>('/hrm/leaves', { method: 'POST', body: JSON.stringify(body) }),
+    updateLeaveStatus: (id: string, body: { status: string; approvalRemarks?: string }) =>
+      this.request<LeaveRequestDTO>(`/hrm/leaves/${id}/status`, {
+        method: 'PATCH',
+        body: JSON.stringify(body),
+      }),
+
+    getHolidays: (params: Record<string, unknown> = {}) =>
+      this.request<HolidayDTO[]>(`/hrm/holidays${buildQueryString(params)}`),
+    createHoliday: (body: Record<string, unknown>) =>
+      this.request<HolidayDTO>('/hrm/holidays', { method: 'POST', body: JSON.stringify(body) }),
+    updateHoliday: (id: string, body: Record<string, unknown>) =>
+      this.request<HolidayDTO>(`/hrm/holidays/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+    deleteHoliday: (id: string) =>
+      this.request<null>(`/hrm/holidays/${id}`, { method: 'DELETE' }),
   };
 }
 

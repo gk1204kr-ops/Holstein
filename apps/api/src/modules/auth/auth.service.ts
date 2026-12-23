@@ -164,6 +164,9 @@ export const authService = {
     if (!customer.isActive) {
       throw new AppError('Your account has been deactivated', 403, 'ACCOUNT_INACTIVE');
     }
+    if (!customer.passwordHash) {
+      throw new AppError('Please set a web password using Forgot Password before signing in', 401, 'INVALID_CREDENTIALS');
+    }
 
     const valid = await bcrypt.compare(password, customer.passwordHash);
     if (!valid) {

@@ -52,6 +52,16 @@ export default function MobileProfileScreen() {
         ))
       )}
 
+      {user?.roleCode !== 'CUSTOMER' && user?.roleCode !== 'DEALER' ? (
+        <Button
+          mode="contained-tonal"
+          style={{ marginTop: 12 }}
+          onPress={() => router.push('/hrm')}
+        >
+          Attendance, Leave & Holidays
+        </Button>
+      ) : null}
+
       <Button
         mode="outlined"
         textColor={colors.error}

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useRouter } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Card, Chip, SegmentedButtons, TextInput } from 'react-native-paper';
 import { ROLES } from '@holstein/constants';
@@ -9,10 +10,24 @@ import { mobileApiClient } from '../../src/lib/api';
 import { enqueueMilkCollection, getOfflineQueue, syncOfflineQueue } from '../../src/lib/offlineQueue';
 import { useMobileAuthStore } from '../../src/store/mobileAuthStore';
 
+const SALES_ROLES = new Set<string>([
+  ROLES.SALES_OFFICER,
+  ROLES.SALES_MANAGER,
+  ROLES.CRM_MANAGER,
+  ROLES.AREA_MANAGER,
+  ROLES.TERRITORY_MANAGER,
+  ROLES.NATIONAL_SALES_MANAGER,
+  ROLES.REGIONAL_MANAGER,
+]);
+
 export default function FieldOperationsScreen() {
+  const router = useRouter();
   const user = useMobileAuthStore((s) => s.user);
-  const role = user?.roleCode;
+  const role = user?.roleCode || '';
   const queryClient = useQueryClient();
+
+  const isSalesRole = SALES_ROLES.has(role);
+  const isHrOnlyRole = role === ROLES.HR_MANAGER || role === ROLES.HR_EXECUTIVE || role === ROLES.EMPLOYEE;
 
   // Milk Collector state
   const [shift, setShift] = useState<'MORNING' | 'EVENING'>('MORNING');
@@ -26,9 +41,14 @@ export default function FieldOperationsScreen() {
   const [vetIssue, setVetIssue] = useState('');
   const [vetTreatment, setVetTreatment] = useState('');
 
-  // Sales state
+  // Sales CRM state
+  const [crmSubTab, setCrmSubTab] = useState<'LEADS' | 'TASKS' | 'VISITS'>('LEADS');
   const [visitCustomer, setVisitCustomer] = useState('');
+  const [visitLocation, setVisitLocation] = useState('');
   const [visitOutcome, setVisitOutcome] = useState('');
+  const [newLeadName, setNewLeadName] = useState('');
+  const [newLeadPhone, setNewLeadPhone] = useState('');
+  const [newLeadCity, setNewLeadCity] = useState('');
 
   const refreshQueueCount = async () => {
     const q = await getOfflineQueue();
@@ -42,6 +62,7 @@ export default function FieldOperationsScreen() {
   const { data: farms = [] } = useQuery({
     queryKey: ['mobile-farms'],
     queryFn: async () => (await mobileApiClient.erp.getFarms()).data,
+    enabled: !isSalesRole && !isHrOnlyRole,
   });
 
   const { data: animals = [] } = useQuery({
@@ -58,8 +79,20 @@ export default function FieldOperationsScreen() {
 
   const { data: leads = [] } = useQuery({
     queryKey: ['mobile-leads'],
-    queryFn: async () => (await mobileApiClient.erp.getLeads({ limit: 20 })).data,
-    enabled: role === ROLES.SALES_OFFICER,
+    queryFn: async () => (await mobileApiClient.crm.getLeads({ limit: 40 })).data,
+    enabled: isSalesRole,
+  });
+
+  const { data: myTasks = [] } = useQuery({
+    queryKey: ['mobile-crm-tasks'],
+    queryFn: async () => (await mobileApiClient.crm.getTasks({ scope: 'MY' })).data,
+    enabled: isSalesRole,
+  });
+
+  const { data: myVisits = [] } = useQuery({
+    queryKey: ['mobile-crm-visits'],
+    queryFn: async () => (await mobileApiClient.crm.getVisits()).data,
+    enabled: isSalesRole,
   });
 
   const submitMilk = async () => {
@@ -113,21 +146,58 @@ export default function FieldOperationsScreen() {
     },
   });
 
+  const createLeadMutation = useMutation({
+    mutationFn: () =>
+      mobileApiClient.crm.createLead({
+        name: newLeadName,
+        phone: newLeadPhone,
+        city: newLeadCity,
+        region: newLeadCity,
+        source: 'ANDROID',
+      }),
+    onSuccess: (res) => {
+      setNewLeadName('');
+      setNewLeadPhone('');
+      setNewLeadCity('');
+      setFeedback(`Lead ${res.data.leadNumber || res.data.name} saved!`);
+      queryClient.invalidateQueries({ queryKey: ['mobile-leads'] });
+      queryClient.invalidateQueries({ queryKey: ['mobile-crm-dash'] });
+    },
+  });
+
+  const advanceLeadStage = useMutation({
+    mutationFn: ({ id, stage }: { id: string; stage: string }) =>
+      mobileApiClient.crm.updateLead(id, { stage }),
+    onSuccess: () => {
+      setFeedback('Lead stage updated.');
+      queryClient.invalidateQueries({ queryKey: ['mobile-leads'] });
+    },
+  });
+
+  const completeTaskMutation = useMutation({
+    mutationFn: (id: string) => mobileApiClient.crm.updateTask(id, { status: 'COMPLETED' }),
+    onSuccess: () => {
+      setFeedback('Task marked completed.');
+      queryClient.invalidateQueries({ queryKey: ['mobile-crm-tasks'] });
+      queryClient.invalidateQueries({ queryKey: ['mobile-crm-dash'] });
+    },
+  });
+
   const visitMutation = useMutation({
     mutationFn: () =>
-      mobileApiClient.request('/sales-visits', {
-        method: 'POST',
-        body: JSON.stringify({
-          customerName: visitCustomer,
-          location: 'Field Territory',
-          purpose: 'Feed Follow-up',
-          outcome: visitOutcome,
-        }),
+      mobileApiClient.crm.createVisit({
+        customerName: visitCustomer,
+        location: visitLocation || 'Field Territory',
+        purpose: 'Feed Follow-up',
+        outcome: visitOutcome,
+        status: 'COMPLETED',
       }),
     onSuccess: () => {
       setVisitCustomer('');
+      setVisitLocation('');
       setVisitOutcome('');
-      setFeedback('Customer visit logged.');
+      setFeedback('Field visit synced to CRM.');
+      queryClient.invalidateQueries({ queryKey: ['mobile-crm-visits'] });
     },
   });
 
@@ -140,6 +210,19 @@ export default function FieldOperationsScreen() {
           </Card.Content>
         </Card>
       ) : null}
+
+      {isHrOnlyRole && (
+        <View style={styles.section}>
+          <Card style={styles.card}>
+            <Card.Title title="Employee Attendance & Leave" subtitle="Check-in, Check-out, Leave & Holidays" />
+            <Card.Content>
+              <Button mode="contained" buttonColor={colors.primary} onPress={() => router.push('/hrm')}>
+                Open Attendance &amp; Leaves
+              </Button>
+            </Card.Content>
+          </Card>
+        </View>
+      )}
 
       {role === ROLES.MILK_COLLECTOR && (
         <View style={styles.section}>
@@ -212,30 +295,119 @@ export default function FieldOperationsScreen() {
         </View>
       )}
 
-      {role === ROLES.SALES_OFFICER && (
+      {isSalesRole && (
         <View style={styles.section}>
-          <Card style={styles.card}>
-            <Card.Title title="Log Customer / Dealer Visit" />
-            <Card.Content style={{ gap: 10 }}>
-              <TextInput label="Customer / Farm Name" value={visitCustomer} onChangeText={setVisitCustomer} mode="outlined" />
-              <TextInput label="Visit Outcome / Notes" value={visitOutcome} onChangeText={setVisitOutcome} mode="outlined" />
-              <Button mode="contained" buttonColor={colors.primary} disabled={!visitCustomer || !visitOutcome} onPress={() => visitMutation.mutate()}>
-                Log Field Visit
-              </Button>
-            </Card.Content>
-          </Card>
-          <Text style={styles.sectionTitle}>Assigned Leads ({leads.length})</Text>
-          {leads.map((l) => (
-            <Card key={l._id} style={styles.card}>
-              <Card.Content style={styles.rowBetween}>
-                <View>
-                  <Text style={styles.itemTitle}>{l.name}</Text>
-                  <Text style={styles.itemSub}>{l.phone} • {l.city}</Text>
-                </View>
-                <Chip compact>{l.stage}</Chip>
-              </Card.Content>
-            </Card>
-          ))}
+          <SegmentedButtons
+            value={crmSubTab}
+            onValueChange={(v) => setCrmSubTab(v as typeof crmSubTab)}
+            buttons={[
+              { value: 'LEADS', label: `Leads (${leads.length})` },
+              { value: 'TASKS', label: `Tasks (${myTasks.length})` },
+              { value: 'VISITS', label: `Visits (${myVisits.length})` },
+            ]}
+          />
+
+          {crmSubTab === 'LEADS' && (
+            <>
+              <Card style={styles.card}>
+                <Card.Title title="Quick Lead Capture" subtitle="Syncs to Admin CRM & Round-Robin" />
+                <Card.Content style={{ gap: 8 }}>
+                  <TextInput label="Prospect / Farmer Name" value={newLeadName} onChangeText={setNewLeadName} mode="outlined" />
+                  <TextInput label="Mobile Number" value={newLeadPhone} onChangeText={setNewLeadPhone} keyboardType="phone-pad" mode="outlined" />
+                  <TextInput label="City / Territory" value={newLeadCity} onChangeText={setNewLeadCity} mode="outlined" />
+                  <Button mode="contained" buttonColor={colors.primary} disabled={!newLeadName || !newLeadPhone} onPress={() => createLeadMutation.mutate()}>
+                    Save Lead
+                  </Button>
+                </Card.Content>
+              </Card>
+
+              <Text style={styles.sectionTitle}>Assigned Leads ({leads.length})</Text>
+              {leads.map((l) => (
+                <Card key={l._id} style={styles.card}>
+                  <Card.Content style={{ gap: 6 }}>
+                    <View style={styles.rowBetween}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.itemTitle}>
+                          {l.leadNumber ? `${l.leadNumber} • ` : ''}{l.name}
+                        </Text>
+                        <Text style={styles.itemSub}>
+                          {l.phone} • {[l.city, l.region].filter(Boolean).join(', ') || 'Territory'}
+                        </Text>
+                      </View>
+                      <Chip compact>{l.stage}</Chip>
+                    </View>
+                    {l.stage !== 'WON' && (
+                      <View style={styles.row}>
+                        <Button
+                          mode="outlined"
+                          compact
+                          onPress={() => advanceLeadStage.mutate({ id: l._id, stage: 'CONTACTED' })}
+                        >
+                          Mark Contacted
+                        </Button>
+                        <Button
+                          mode="outlined"
+                          compact
+                          onPress={() => advanceLeadStage.mutate({ id: l._id, stage: 'FOLLOW_UP_REQUIRED' })}
+                        >
+                          Follow-Up
+                        </Button>
+                      </View>
+                    )}
+                  </Card.Content>
+                </Card>
+              ))}
+            </>
+          )}
+
+          {crmSubTab === 'TASKS' && (
+            <>
+              <Text style={styles.sectionTitle}>My Assigned Tasks ({myTasks.length})</Text>
+              {myTasks.map((t) => (
+                <Card key={t._id} style={styles.card}>
+                  <Card.Content style={{ gap: 6 }}>
+                    <View style={styles.rowBetween}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.itemTitle}>{t.taskNumber} — {t.title}</Text>
+                        <Text style={styles.itemSub}>Due: {formatDate(t.dueDate)} • {t.priority}</Text>
+                      </View>
+                      <Chip compact>{t.status}</Chip>
+                    </View>
+                    {t.status !== 'COMPLETED' && (
+                      <Button mode="contained" compact buttonColor={colors.primary} onPress={() => completeTaskMutation.mutate(t._id)}>
+                        Mark Completed
+                      </Button>
+                    )}
+                  </Card.Content>
+                </Card>
+              ))}
+            </>
+          )}
+
+          {crmSubTab === 'VISITS' && (
+            <>
+              <Card style={styles.card}>
+                <Card.Title title="Log Customer / Dealer Visit" />
+                <Card.Content style={{ gap: 8 }}>
+                  <TextInput label="Customer / Farm Name" value={visitCustomer} onChangeText={setVisitCustomer} mode="outlined" />
+                  <TextInput label="Location / Village" value={visitLocation} onChangeText={setVisitLocation} mode="outlined" />
+                  <TextInput label="Visit Outcome / Notes" value={visitOutcome} onChangeText={setVisitOutcome} mode="outlined" />
+                  <Button mode="contained" buttonColor={colors.primary} disabled={!visitCustomer || !visitOutcome} onPress={() => visitMutation.mutate()}>
+                    Log Field Visit
+                  </Button>
+                </Card.Content>
+              </Card>
+              {myVisits.slice(0, 10).map((v) => (
+                <Card key={v._id} style={styles.card}>
+                  <Card.Content>
+                    <Text style={styles.itemTitle}>{v.customerName} ({v.status})</Text>
+                    <Text style={styles.itemSub}>{v.location} • {formatDate(v.visitDate, true)}</Text>
+                    <Text style={{ fontSize: 12, marginTop: 4 }}>{v.outcome}</Text>
+                  </Card.Content>
+                </Card>
+              ))}
+            </>
+          )}
         </View>
       )}
 

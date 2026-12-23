@@ -83,6 +83,7 @@ export default function RootLayout() {
               <Stack.Screen name="register" />
               <Stack.Screen name="product/[id]" options={{ headerShown: true, title: 'Product Details' }} />
               <Stack.Screen name="checkout" options={{ headerShown: true, title: 'Checkout' }} />
+              <Stack.Screen name="hrm" options={{ headerShown: true, title: 'Attendance, Leave & Holidays' }} />
             </Stack>
           </AuthAndConnectivityGate>
         </QueryClientProvider>

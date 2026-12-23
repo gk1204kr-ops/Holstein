@@ -108,7 +108,7 @@ export interface INotification extends Document {
   recipientRole?: string;
   title: string;
   message: string;
-  category: 'ORDER' | 'PAYMENT' | 'FARM' | 'VETERINARY' | 'MILK' | 'SYSTEM';
+  category: 'ORDER' | 'PAYMENT' | 'FARM' | 'VETERINARY' | 'MILK' | 'CRM' | 'HRM' | 'SYSTEM';
   isRead: boolean;
   actionUrl?: string;
 }
@@ -121,7 +121,7 @@ const notificationSchema = new Schema<INotification>(
     message: { type: String, required: true },
     category: {
       type: String,
-      enum: ['ORDER', 'PAYMENT', 'FARM', 'VETERINARY', 'MILK', 'SYSTEM'],
+      enum: ['ORDER', 'PAYMENT', 'FARM', 'VETERINARY', 'MILK', 'CRM', 'HRM', 'SYSTEM'],
       default: 'SYSTEM',
     },
     isRead: { type: Boolean, default: false },

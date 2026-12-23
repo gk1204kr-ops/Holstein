@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Activity,
   Bell,
@@ -12,6 +12,7 @@ import {
   ClipboardList,
   Droplets,
   FileText,
+  Fingerprint,
   FlaskConical,
   LayoutDashboard,
   LogOut,
@@ -22,7 +23,6 @@ import {
   Search,
   Shield,
   ShoppingCart,
-  Sparkles,
   Stethoscope,
   Sun,
   Tag,
@@ -52,12 +52,11 @@ const NAV_ITEMS: NavItem[] = [
   { href: '/milk-quality', label: 'Quality Management', module: MODULES.MILK_QUALITY, icon: FlaskConical },
   { href: '/products', label: 'Products & Inventory', module: MODULES.PRODUCTS, icon: Package },
   { href: '/orders', label: 'Orders & Payments', module: MODULES.ORDERS, icon: ShoppingCart },
-  { href: '/crm', label: 'CRM, Dealers & Leads', module: MODULES.LEADS, icon: ClipboardList },
+  { href: '/crm', label: 'Advanced CRM & Leads', module: MODULES.LEADS, icon: ClipboardList },
+  { href: '/hrm', label: 'HRM & Attendance', module: MODULES.ATTENDANCE, icon: Briefcase },
   { href: '/offers', label: 'Offers & Popups', module: MODULES.PROMOTIONS, icon: Tag },
   { href: '/cms', label: 'Website CMS', module: MODULES.CMS, icon: FileText },
   { href: '/users', label: 'Users, Roles & RBAC', module: MODULES.USERS, icon: Shield },
-  { href: '/coming-soon/hrms', label: 'HRMS Suite', icon: Briefcase, badge: 'Soon' },
-  { href: '/coming-soon/advanced-crm', label: 'Advanced CRM', icon: Sparkles, badge: 'Soon' },
 ];
 
 const THEME_STORAGE_KEY = 'holstein_admin_theme';
@@ -65,9 +64,11 @@ const THEME_STORAGE_KEY = 'holstein_admin_theme';
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
+  const queryClient = useQueryClient();
   const { user, isHydrated, logout } = useAdminAuthStore();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -94,6 +95,26 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     queryKey: ['admin-notifications', user?._id],
     queryFn: async () => (await adminApiClient.erp.getNotifications()).data,
     enabled: Boolean(user),
+  });
+
+  const canUseAttendance = user ? hasPermission(user, MODULES.ATTENDANCE, 'VIEW') : false;
+
+  const { data: hrmQuick } = useQuery({
+    queryKey: ['admin-hrm-quick', user?._id],
+    queryFn: async () => (await adminApiClient.hrm.getDashboard()).data,
+    enabled: Boolean(user && canUseAttendance),
+  });
+
+  const quickPunchMutation = useMutation({
+    mutationFn: async (isPunchedIn: boolean) =>
+      isPunchedIn
+        ? adminApiClient.hrm.checkOut({ source: 'Admin Portal' })
+        : adminApiClient.hrm.checkIn({ source: 'Admin Portal' }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-hrm-quick'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-hrm-dashboard'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-hrm-attendance'] });
+    },
   });
 
   useEffect(() => {
@@ -316,6 +337,35 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className="flex items-center gap-2.5 sm:gap-3.5">
+            {canUseAttendance && (() => {
+              const att = hrmQuick?.myTodayAttendance;
+              const isPunchedIn = Boolean(att?.checkInTime && !att?.checkOutTime);
+              return (
+                <button
+                  type="button"
+                  onClick={() => quickPunchMutation.mutate(isPunchedIn)}
+                  disabled={quickPunchMutation.isPending}
+                  title={isPunchedIn ? 'Click to Check Out (Admin Portal)' : 'Click to Check In (Admin Portal)'}
+                  className={`hidden items-center gap-2 rounded-full border px-3 py-1.5 text-[11px] font-bold transition md:inline-flex ${
+                    isPunchedIn
+                      ? 'border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 dark:border-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
+                      : 'border-[#E8DEC8] bg-[#FAF5E8] text-[#8F6526] hover:bg-[#EFE4C8] dark:border-[#28323D] dark:bg-[#192028] dark:text-[#E5BD6B]'
+                  }`}
+                >
+                  <Fingerprint className={`h-3.5 w-3.5 ${isPunchedIn ? 'text-emerald-600' : 'text-red-500'}`} />
+                  <span>
+                    {quickPunchMutation.isPending
+                      ? 'Updating...'
+                      : isPunchedIn
+                        ? `Punched In • ${att?.inFormatted || 'Today'}`
+                        : att?.outFormatted
+                          ? `Punched Out (${att.durationFormatted})`
+                          : 'Punch In'}
+                  </span>
+                </button>
+              );
+            })()}
+
             {/* Light / Dark Theme Switcher matching dual-theme mockup */}
             <div
               className="flex items-center rounded-full border border-[#E8DEC8] bg-[#FAF5E8] p-0.5 dark:border-[#28323D] dark:bg-[#192028]"
@@ -348,12 +398,61 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               </button>
             </div>
 
-            <div className="relative rounded-full p-2 text-gray-600 hover:bg-[#FAF5E8] dark:text-slate-300 dark:hover:bg-white/5">
-              <Bell className="h-5 w-5" />
-              {unreadCount > 0 && (
-                <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white">
-                  {unreadCount}
-                </span>
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setNotifOpen((o) => !o)}
+                aria-label="Toggle Notifications"
+                className="relative rounded-full p-2 text-gray-600 hover:bg-[#FAF5E8] dark:text-slate-300 dark:hover:bg-white/5"
+              >
+                <Bell className="h-5 w-5" />
+                {unreadCount > 0 && (
+                  <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white">
+                    {unreadCount}
+                  </span>
+                )}
+              </button>
+              {notifOpen && (
+                <div className="absolute right-0 top-11 z-50 w-80 rounded-2xl border border-[#E6DEC8] bg-white p-3 shadow-xl dark:border-[#242E38] dark:bg-[#141A20]">
+                  <div className="mb-2 flex items-center justify-between border-b border-[#EFE9D8] pb-2 dark:border-[#242E38]">
+                    <span className="text-xs font-bold text-gray-900 dark:text-white">
+                      Notifications ({unreadCount} unread)
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setNotifOpen(false)}
+                      className="text-xs text-gray-400 hover:text-gray-600"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+                  <div className="max-h-72 space-y-2 overflow-y-auto">
+                    {(notifications || []).length === 0 ? (
+                      <p className="py-4 text-center text-xs text-gray-500">No notifications yet.</p>
+                    ) : (
+                      (notifications || []).slice(0, 8).map((n) => (
+                        <button
+                          key={n._id}
+                          type="button"
+                          onClick={async () => {
+                            await adminApiClient.erp.markNotificationRead(n._id);
+                            queryClient.invalidateQueries({ queryKey: ['admin-notifications'] });
+                            setNotifOpen(false);
+                            if (n.actionUrl) router.push(n.actionUrl);
+                          }}
+                          className={`block w-full rounded-xl border p-2.5 text-left text-xs transition ${
+                            n.isRead
+                              ? 'border-transparent bg-[#FAF8F3]/60 text-gray-600 dark:bg-white/[0.02] dark:text-slate-400'
+                              : 'border-[#E6DEC8] bg-[#FDF3DB]/50 text-gray-900 dark:border-[#2D3844] dark:bg-[#1C232B] dark:text-white'
+                          }`}
+                        >
+                          <div className="font-bold">{n.title}</div>
+                          <div className="mt-0.5 text-[11px] opacity-80">{n.message}</div>
+                        </button>
+                      ))
+                    )}
+                  </div>
+                </div>
               )}
             </div>
 
