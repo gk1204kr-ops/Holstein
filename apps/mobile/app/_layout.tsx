@@ -1,14 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Stack, useRootNavigationState, useRouter, useSegments } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import NetInfo from '@react-native-community/netinfo';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MD3LightTheme, PaperProvider } from 'react-native-paper';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { colors } from '@holstein/design-tokens';
 import { useMobileAuthStore } from '../src/store/mobileAuthStore';
 import { syncOfflineQueue } from '../src/lib/offlineQueue';
+
+SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
 const holsteinTheme = {
   ...MD3LightTheme,
@@ -37,6 +39,7 @@ class RootErrorBoundary extends React.Component<
   }
 
   static getDerivedStateFromError(error: Error) {
+    SplashScreen.hideAsync().catch(() => undefined);
     return { error };
   }
 
@@ -68,7 +71,17 @@ function AuthAndConnectivityGate({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     hydrate();
+    const fallbackTimer = setTimeout(() => {
+      SplashScreen.hideAsync().catch(() => undefined);
+    }, 1200);
+    return () => clearTimeout(fallbackTimer);
   }, [hydrate]);
+
+  useEffect(() => {
+    if (isHydrated) {
+      SplashScreen.hideAsync().catch(() => undefined);
+    }
+  }, [isHydrated]);
 
   useEffect(() => {
     const unsub = NetInfo.addEventListener((state) => {
@@ -84,7 +97,7 @@ function AuthAndConnectivityGate({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!isHydrated || !rootNavState?.key) return;
     const first = segments[0];
-    if (!first) return; // index.tsx handles initial Redirect cleanly
+    if (!first) return;
     const inAuthGroup = first === 'login' || first === 'register';
     if (!user && !inAuthGroup) {
       router.replace('/login');
@@ -110,39 +123,37 @@ function AuthAndConnectivityGate({ children }: { children: React.ReactNode }) {
 export default function RootLayout() {
   return (
     <RootErrorBoundary>
-      <SafeAreaProvider>
-        <PaperProvider theme={holsteinTheme}>
-          <QueryClientProvider client={queryClient}>
-            <StatusBar style="dark" backgroundColor={colors.background} />
-            <AuthAndConnectivityGate>
-              <Stack
-                screenOptions={{
-                  headerShown: false,
-                  contentStyle: { backgroundColor: colors.background },
-                  animation: 'fade',
-                }}
-              >
-                <Stack.Screen name="index" />
-                <Stack.Screen name="(tabs)" />
-                <Stack.Screen name="login" />
-                <Stack.Screen name="register" />
-                <Stack.Screen
-                  name="product/[id]"
-                  options={{ headerShown: true, title: 'Product Details' }}
-                />
-                <Stack.Screen
-                  name="checkout"
-                  options={{ headerShown: true, title: 'Checkout' }}
-                />
-                <Stack.Screen
-                  name="hrm"
-                  options={{ headerShown: true, title: 'Attendance, Leave & Holidays' }}
-                />
-              </Stack>
-            </AuthAndConnectivityGate>
-          </QueryClientProvider>
-        </PaperProvider>
-      </SafeAreaProvider>
+      <PaperProvider theme={holsteinTheme}>
+        <QueryClientProvider client={queryClient}>
+          <StatusBar style="dark" backgroundColor={colors.background} />
+          <AuthAndConnectivityGate>
+            <Stack
+              screenOptions={{
+                headerShown: false,
+                contentStyle: { backgroundColor: colors.background },
+                animation: 'fade',
+              }}
+            >
+              <Stack.Screen name="index" />
+              <Stack.Screen name="(tabs)" />
+              <Stack.Screen name="login" />
+              <Stack.Screen name="register" />
+              <Stack.Screen
+                name="product/[id]"
+                options={{ headerShown: true, title: 'Product Details' }}
+              />
+              <Stack.Screen
+                name="checkout"
+                options={{ headerShown: true, title: 'Checkout' }}
+              />
+              <Stack.Screen
+                name="hrm"
+                options={{ headerShown: true, title: 'Attendance, Leave & Holidays' }}
+              />
+            </Stack>
+          </AuthAndConnectivityGate>
+        </QueryClientProvider>
+      </PaperProvider>
     </RootErrorBoundary>
   );
 }
