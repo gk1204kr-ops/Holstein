@@ -163,6 +163,7 @@ export async function runSeed() {
     { name: 'Punjab Agro Dealers', email: 'dealer@holstein.in', phone: '9810000008', roleCode: ROLES.DEALER },
     { name: 'Meera Nair', email: 'hr@holstein.in', phone: '9810000009', roleCode: ROLES.HR_MANAGER, region: 'North', area: 'Ludhiana' },
     { name: 'Raghav Verma', email: 'crm@holstein.in', phone: '9810000010', roleCode: ROLES.CRM_MANAGER, region: 'North', area: 'Ludhiana', teamName: 'Punjab Field Sales' },
+    { name: 'Arjun Gill', email: 'salesman@holstein.in', phone: '9810000011', roleCode: ROLES.SALESMAN, region: 'North', area: 'Ludhiana', territory: 'Punjab Central', teamName: 'Punjab Field Sales' },
   ];
 
   const userMap: Record<string, string> = {};
@@ -181,7 +182,7 @@ export async function runSeed() {
     );
     userMap[u.roleCode] = String(doc._id);
     if (u.roleCode !== ROLES.DEALER) {
-      const isSales = u.roleCode === ROLES.SALES_OFFICER;
+      const isSales = u.roleCode === ROLES.SALES_OFFICER || u.roleCode === ROLES.SALESMAN;
       const dept = u.roleCode.includes('HR')
         ? 'Human Resources'
         : u.roleCode.includes('SALES') || u.roleCode.includes('CRM')
@@ -913,6 +914,7 @@ export async function runSeed() {
     await DepartmentModel.findOneAndUpdate({ code: d.code }, d, { upsert: true });
   }
   for (const dg of [
+    { name: 'Salesman', code: 'SALESMAN', department: 'Sales', level: 2 },
     { name: 'Sales Officer', code: 'SALES_OFFICER', department: 'Sales', level: 2 },
     { name: 'Sales Manager', code: 'SALES_MANAGER', department: 'Sales', level: 4 },
     { name: 'HR Manager', code: 'HR_MANAGER', department: 'Human Resources', level: 5 },

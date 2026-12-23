@@ -197,7 +197,7 @@ export async function findEligibleSalesmen(params: {
     const fallbackUsers = await UserModel.find({
       isActive: true,
       isDeleted: false,
-      roleCode: { $in: [ROLES.SALES_OFFICER, ROLES.SALES_MANAGER, ROLES.TERRITORY_MANAGER] },
+      roleCode: { $in: [ROLES.SALESMAN, ROLES.SALES_OFFICER, ROLES.SALES_MANAGER, ROLES.TERRITORY_MANAGER] },
     })
       .sort({ createdAt: 1 })
       .lean();

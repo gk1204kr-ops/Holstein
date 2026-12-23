@@ -114,7 +114,7 @@ export default function UsersAndRolesPage() {
     email: '',
     phone: '',
     password: 'Password@123',
-    roleCode: ROLES.SALES_OFFICER as string,
+    roleCode: ROLES.SALESMAN as string,
   });
 
   const {

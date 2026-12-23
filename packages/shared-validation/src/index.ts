@@ -398,7 +398,7 @@ export const salesmanSchema = z.object({
   email: z.string().trim().email().toLowerCase().optional(),
   phone: z.string().trim().min(7).max(20).optional(),
   password: z.string().min(8).max(128).optional(),
-  roleCode: z.enum(Object.values(ROLES) as [string, ...string[]]).default('SALES_OFFICER'),
+  roleCode: z.enum(Object.values(ROLES) as [string, ...string[]]).default('SALESMAN'),
   managerId: objectIdSchema.optional().or(z.literal('')),
   teamName: z.string().trim().max(80).optional(),
   region: z.string().trim().max(80).optional(),

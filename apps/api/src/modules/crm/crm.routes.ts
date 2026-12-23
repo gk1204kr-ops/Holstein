@@ -151,6 +151,7 @@ crmRouter.get(
           isActive: true,
           roleCode: {
             $in: [
+              ROLES.SALESMAN,
               ROLES.SALES_OFFICER,
               ROLES.SALES_MANAGER,
               ROLES.AREA_MANAGER,
@@ -785,7 +786,7 @@ crmRouter.post(
             assignedToName = picked.name;
             assignedMethod = 'ROUND_ROBIN';
           }
-        } else if (actor?.roleCode === ROLES.SALES_OFFICER) {
+        } else if (actor?.roleCode === ROLES.SALES_OFFICER || actor?.roleCode === ROLES.SALESMAN) {
           assignedToId = req.auth!.userId;
           assignedToName = actor.name;
           assignedMethod = 'SELF';
@@ -1467,6 +1468,7 @@ crmRouter.get(
           isDeleted: false,
           roleCode: {
             $in: [
+              ROLES.SALESMAN,
               ROLES.SALES_OFFICER,
               ROLES.SALES_MANAGER,
               ROLES.AREA_MANAGER,
@@ -1587,7 +1589,7 @@ crmRouter.post(
             email: emailLower,
             phone: req.body.phone,
             passwordHash,
-            roleCode: req.body.roleCode || ROLES.SALES_OFFICER,
+            roleCode: req.body.roleCode || ROLES.SALESMAN,
             organizationId: org._id,
             managerId: req.body.managerId || undefined,
             teamName: req.body.teamName,
@@ -1603,7 +1605,7 @@ crmRouter.post(
       if (!userDoc) return next(new AppError('Unable to resolve user identity', 500, 'USER_RESOLVE_ERROR'));
 
       // Update unified user role/hierarchy without duplicating user records
-      userDoc.roleCode = req.body.roleCode || userDoc.roleCode || ROLES.SALES_OFFICER;
+      userDoc.roleCode = req.body.roleCode || userDoc.roleCode || ROLES.SALESMAN;
       if (req.body.managerId !== undefined) userDoc.managerId = req.body.managerId || undefined;
       if (req.body.teamName !== undefined) userDoc.teamName = req.body.teamName;
       if (req.body.region !== undefined) userDoc.region = req.body.region;

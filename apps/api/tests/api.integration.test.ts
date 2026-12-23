@@ -793,4 +793,61 @@ describe('Holstein Centralized API Integration Suite', () => {
     expect(hrmDash.status).toBe(200);
     expect(hrmDash.body.data.myLeaveSummary.taken).toBeGreaterThanOrEqual(1);
   });
+
+  it('allows CRM_MANAGER persona to manage CRM and assign any lead directly to a SALESMAN persona', async () => {
+    const crmLogin = await request(app).post('/api/v1/auth/login').send({
+      email: 'crm@holstein.in',
+      password: 'Password@123',
+      portal: 'EMPLOYEE',
+    });
+    expect(crmLogin.status).toBe(200);
+    expect(crmLogin.body.data.user.roleCode).toBe('CRM_MANAGER');
+    const crmToken = crmLogin.body.data.tokens.accessToken;
+
+    const salesmanLogin = await request(app).post('/api/v1/auth/login').send({
+      email: 'salesman@holstein.in',
+      password: 'Password@123',
+      portal: 'EMPLOYEE',
+    });
+    expect(salesmanLogin.status).toBe(200);
+    expect(salesmanLogin.body.data.user.roleCode).toBe('SALESMAN');
+    const salesmanToken = salesmanLogin.body.data.tokens.accessToken;
+    const salesmanUserId = salesmanLogin.body.data.user._id;
+
+    // CRM Manager sees seeded sales team including SALESMAN
+    const teamRes = await request(app)
+      .get('/api/v1/crm/sales-team')
+      .set('Authorization', `Bearer ${crmToken}`);
+    expect(teamRes.status).toBe(200);
+    expect(teamRes.body.data.some((m: { userId: string; roleCode: string }) => m.userId === salesmanUserId && m.roleCode === 'SALESMAN')).toBe(true);
+
+    // CRM Manager creates an unassigned East lead and explicitly assigns it to SALESMAN
+    const newLeadRes = await request(app)
+      .post('/api/v1/leads')
+      .set('Authorization', `Bearer ${crmToken}`)
+      .send({
+        name: 'Patiala Progressive Dairy',
+        phone: '9822990011',
+        region: 'East',
+        priority: 'HIGH',
+        source: 'PHONE',
+      });
+    expect(newLeadRes.status).toBe(201);
+    const leadId = newLeadRes.body.data._id;
+
+    const assignRes = await request(app)
+      .post(`/api/v1/leads/${leadId}/assign`)
+      .set('Authorization', `Bearer ${crmToken}`)
+      .send({ assignedToId: salesmanUserId, reason: 'Assigned by CRM Manager' });
+    expect(assignRes.status).toBe(200);
+    expect(String(assignRes.body.data.assignedToId)).toBe(salesmanUserId);
+    expect(assignRes.body.data.stage).toBe('ASSIGNED');
+
+    // SALESMAN sees the assigned lead in their scoped view
+    const salesmanLeads = await request(app)
+      .get('/api/v1/leads')
+      .set('Authorization', `Bearer ${salesmanToken}`);
+    expect(salesmanLeads.status).toBe(200);
+    expect(salesmanLeads.body.data.some((l: { _id: string }) => l._id === leadId)).toBe(true);
+  });
 });

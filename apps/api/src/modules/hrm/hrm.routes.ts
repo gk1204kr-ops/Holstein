@@ -166,6 +166,7 @@ async function ensureHrmDefaults() {
     ]);
     const linkedUsers = new Set(existingEmps.map((e) => String(e.userId)));
     const salesRoles = new Set<string>([
+      ROLES.SALESMAN,
       ROLES.SALES_OFFICER,
       ROLES.SALES_MANAGER,
       ROLES.AREA_MANAGER,

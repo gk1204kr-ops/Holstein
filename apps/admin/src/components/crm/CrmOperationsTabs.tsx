@@ -422,7 +422,7 @@ export function SalesTeamTab({ salesTeam }: { salesTeam: SalesmanDTO[] }) {
     email: '',
     phone: '',
     password: 'Password@123',
-    roleCode: ROLES.SALES_OFFICER as string,
+    roleCode: ROLES.SALESMAN as string,
     managerId: '',
     teamName: 'North India Field Sales',
     region: 'Punjab',
@@ -641,7 +641,7 @@ export function SalesTeamTab({ salesTeam }: { salesTeam: SalesmanDTO[] }) {
               )}
 
               <select value={form.roleCode} onChange={(e) => setForm({ ...form, roleCode: e.target.value })} className="rounded-xl border border-[#E6DEC8] px-3 py-2">
-                {[ROLES.SALES_OFFICER, ROLES.TERRITORY_MANAGER, ROLES.AREA_MANAGER, ROLES.SALES_MANAGER, ROLES.REGIONAL_MANAGER, ROLES.CRM_MANAGER, ROLES.NATIONAL_SALES_MANAGER].map((r) => (
+                {[ROLES.SALESMAN, ROLES.SALES_OFFICER, ROLES.TERRITORY_MANAGER, ROLES.AREA_MANAGER, ROLES.SALES_MANAGER, ROLES.REGIONAL_MANAGER, ROLES.CRM_MANAGER, ROLES.NATIONAL_SALES_MANAGER].map((r) => (
                   <option key={r} value={r}>{r.replace(/_/g, ' ')}</option>
                 ))}
               </select>

@@ -11,6 +11,7 @@ import { enqueueMilkCollection, getOfflineQueue, syncOfflineQueue } from '../../
 import { useMobileAuthStore } from '../../src/store/mobileAuthStore';
 
 const SALES_ROLES = new Set<string>([
+  ROLES.SALESMAN,
   ROLES.SALES_OFFICER,
   ROLES.SALES_MANAGER,
   ROLES.CRM_MANAGER,
