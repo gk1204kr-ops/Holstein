@@ -369,73 +369,82 @@ export default async function HomePage() {
 
       {/* 2. 4 Quick-Action Solution Cards matching hihello-iota.vercel.app */}
       {quickCards.length > 0 && (
-        <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {quickCards.map((item, idx) => (
-              <Link
-                key={`${item.title}-${idx}`}
-                href={item.href || '/products'}
-                className="group flex flex-col items-center rounded-2xl border border-[#E8D7B8] bg-white p-6 text-center shadow-sm transition hover:-translate-y-0.5 hover:border-[#A37835] hover:shadow-md"
-              >
-                {item.imageUrl && (
-                  <div className="mb-3.5 h-20 w-20 shrink-0 overflow-hidden rounded-full border border-[#E8D7B8] bg-[#FAF6ED] p-1 shadow-sm">
-                    <img
-                      src={item.imageUrl}
-                      alt={item.title || 'Holstein Solution'}
-                      className="h-full w-full rounded-full object-cover transition group-hover:scale-105"
-                    />
-                  </div>
-                )}
-                <h3 className="text-base font-bold text-[#111827]">{item.title}</h3>
-                <p className="mt-1 text-xs text-gray-500">{item.desc || item.description}</p>
-              </Link>
-            ))}
+        <section className="w-full overflow-hidden border-b border-gray-100 bg-gradient-to-b from-[#FCFBF8] via-white to-[#F9F6EE] py-6 shadow-xs sm:py-8 md:py-10">
+          <div className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4 md:gap-6">
+              {quickCards.map((item, idx) => (
+                <Link
+                  key={`${item.title}-${idx}`}
+                  href={item.href || '/products'}
+                  className="group flex flex-col items-center rounded-xl border border-gray-200/80 bg-white p-3.5 text-center shadow-xs transition-all duration-300 hover:border-[#1E5B32]/60 hover:shadow-md sm:rounded-2xl sm:p-5 md:p-6"
+                >
+                  {item.imageUrl && (
+                    <div className="relative mb-2.5 flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full border border-amber-200/60 bg-gradient-to-b from-[#FBF8F1] to-[#F5ECE0] p-1 shadow-xs transition-all duration-300 group-hover:scale-105 group-hover:border-amber-400 sm:mb-4 sm:h-24 sm:w-24 md:h-28 md:w-28">
+                      <img
+                        src={item.imageUrl}
+                        alt={item.title || 'Holstein Solution'}
+                        className="h-full w-full rounded-full object-cover object-center transition-transform duration-300 group-hover:scale-105"
+                      />
+                    </div>
+                  )}
+                  <h3 className="w-full truncate text-sm font-bold leading-tight text-gray-900 transition-colors group-hover:text-[#1E5B32] sm:text-base md:text-lg">
+                    {item.title}
+                  </h3>
+                  <p className="mt-1 line-clamp-2 w-full text-xs leading-snug text-gray-500 transition-colors group-hover:text-gray-700 md:text-sm">
+                    {item.desc || item.description}
+                  </p>
+                </Link>
+              ))}
+            </div>
           </div>
         </section>
       )}
 
-      {/* 3. Who We Are Split Section (Rich Text CMS Enabled) */}
+      {/* 3. Who We Are Split Section matching hihello-iota.vercel.app (Rich Text CMS Enabled) */}
       {isVisible(about) && (
-        <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
-          <div className="grid items-center gap-10 rounded-3xl border border-[#E8D7B8] bg-white p-6 shadow-sm sm:p-8 lg:grid-cols-2 lg:p-12">
-            <div className="overflow-hidden rounded-2xl border border-[#E8D7B8]">
-              <img
-                src={about?.imageUrl || 'https://hihello-iota.vercel.app/ab1.png'}
-                alt="Holstein Nutrition Who We Are"
-                className="h-72 w-full object-cover sm:h-80"
-              />
-            </div>
-
-            <div className="space-y-4">
-              {aboutSubtitle && (
-                <div className="inline-flex items-center gap-2.5">
-                  <span className="h-0.5 w-6 bg-[#C99C4D]" />
-                  <span className="text-sm font-bold uppercase tracking-[0.14em] text-[#A37835] sm:text-base">
-                    {aboutSubtitle}
-                  </span>
+        <section className="w-full overflow-hidden bg-white py-10 sm:py-16 md:py-20">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <div className="grid grid-cols-1 items-center gap-6 sm:gap-8 md:grid-cols-12 lg:gap-12">
+              <div className="flex items-center justify-center md:col-span-5 lg:col-span-6">
+                <div className="w-full max-w-[460px] overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm sm:shadow-md">
+                  <img
+                    src={about?.imageUrl || 'https://hihello-iota.vercel.app/ab1.png'}
+                    alt="Holstein Nutrition Who We Are"
+                    className="block h-auto w-full object-contain"
+                  />
                 </div>
-              )}
-              <h2 className="text-2xl font-extrabold tracking-tight text-[#111827] sm:text-3xl lg:text-4xl">
-                {about?.title || 'Building the Future of Dairy in India'}
-              </h2>
-              <RichHtmlContent
-                content={
-                  pickField(
-                    about,
-                    'body',
-                    'Holstein India is a trusted livestock feed and dairy solutions provider under the Mahajan Molasses Company (MMC Group). Focused on genetic excellence, scientifically balanced ruminant nutrition, advanced technology, and farmer welfare across Punjab, Haryana, and all of North India.',
-                  )
-                }
-                className="text-sm leading-relaxed text-gray-600 sm:text-base"
-              />
-              {pickField(about, 'ctaLabel', 'Explore About Us →') && (
-                <Link
-                  href={about?.ctaHref || '/about'}
-                  className="inline-flex items-center rounded-xl bg-[#FAF6ED] px-5 py-2.5 text-sm font-bold text-[#7A561E] transition hover:bg-[#E8D7B8]/60"
-                >
-                  {pickField(about, 'ctaLabel', 'Explore About Us →')}
-                </Link>
-              )}
+              </div>
+
+              <div className="space-y-4 sm:space-y-5 md:col-span-7 lg:col-span-6">
+                {aboutSubtitle && (
+                  <div className="inline-block rounded-md border border-[#E8D7B8] bg-[#FAF6ED] px-3 py-1 text-xs font-bold uppercase tracking-widest text-[#1E5B32]">
+                    {aboutSubtitle}
+                  </div>
+                )}
+                <h2 className="text-2xl font-bold leading-tight tracking-tight text-gray-900 sm:text-3xl lg:text-4xl">
+                  {about?.title || 'Building the Future of Dairy in India'}
+                </h2>
+                <RichHtmlContent
+                  content={
+                    pickField(
+                      about,
+                      'body',
+                      'Holstein India is a trusted livestock feed and dairy solutions provider under the Mahajan Molasses Company (MMC Group). Focused on genetic excellence, scientifically balanced ruminant nutrition, advanced technology, and farmer welfare across Punjab, Haryana, and all of North India.',
+                    )
+                  }
+                  className="text-sm leading-relaxed text-gray-600 md:text-base"
+                />
+                {pickField(about, 'ctaLabel', 'Explore About Us →') && (
+                  <div className="pt-1">
+                    <Link
+                      href={about?.ctaHref || '/about'}
+                      className="inline-flex items-center gap-2 text-sm font-bold text-[#1E5B32] transition hover:text-[#143D22]"
+                    >
+                      {pickField(about, 'ctaLabel', 'Explore About Us →')}
+                    </Link>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         </section>

@@ -82,22 +82,22 @@ export function ProductCard({ product }: { product: ProductDTO }) {
         />
       </Link>
 
-      <div className="flex flex-1 flex-col justify-between border-t border-gray-50 p-4 md:p-5">
-        <div>
-          <Link href={`/products/${product.slug}`}>
-            <h2 className="mb-1 line-clamp-1 text-sm font-bold text-gray-900 transition-colors hover:text-[#1E5B32] sm:text-base md:mb-2 md:text-lg">
+      <div className="flex flex-1 flex-col justify-between border-t border-gray-50 p-4 text-center md:p-5">
+        <div className="flex flex-col items-center">
+          <Link href={`/products/${product.slug}`} className="w-full">
+            <h2 className="mb-1 line-clamp-1 text-center text-sm font-bold text-gray-900 transition-colors hover:text-[#1E5B32] sm:text-base md:mb-2 md:text-lg">
               {product.name}
             </h2>
           </Link>
-          <span className="mb-2 inline-block rounded-lg bg-indigo-50 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-indigo-600 md:text-[10px]">
+          <span className="mb-2 inline-block rounded-lg bg-indigo-50 px-2.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-indigo-600 md:text-[10px]">
             {stageBadge}
           </span>
         </div>
 
-        <div className="mt-2 space-y-3">
-          <div>
+        <div className="mt-2 space-y-3 text-center">
+          <div className="flex flex-col items-center">
             {product.sellingPrice > 0 ? (
-              <div className="flex items-baseline gap-2">
+              <div className="flex items-baseline justify-center gap-2">
                 <span className="text-base font-extrabold text-gray-900 md:text-lg">
                   {formatCurrency(product.sellingPrice)}
                 </span>
@@ -108,9 +108,11 @@ export function ProductCard({ product }: { product: ProductDTO }) {
                 )}
               </div>
             ) : (
-              <div className="text-sm font-bold text-indigo-600">Contact for Bulk Price</div>
+              <div className="text-center text-sm font-bold text-indigo-600">
+                Contact for Bulk Price
+              </div>
             )}
-            <span className="mt-0.5 block text-[10px] font-medium text-gray-400">
+            <span className="mt-0.5 block text-center text-[10px] font-medium text-gray-400">
               {product.packSize} {product.unit === 'KG' ? 'Kg' : product.unit}
               {availableStock <= 0 && <span className="ml-2 font-semibold text-red-500">• Out of Stock</span>}
             </span>
@@ -118,7 +120,7 @@ export function ProductCard({ product }: { product: ProductDTO }) {
 
           {statusNote && (
             <div
-              className={`rounded-lg px-2.5 py-1.5 text-[11px] font-semibold ${
+              className={`rounded-lg px-2.5 py-1.5 text-center text-[11px] font-semibold ${
                 statusNote.type === 'success'
                   ? 'bg-green-50 text-green-700'
                   : 'bg-red-50 text-red-700'

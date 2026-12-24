@@ -56,34 +56,54 @@ export default async function AboutPage() {
           <h2 className="mt-1.5 text-2xl font-extrabold tracking-tight text-[#111827] sm:text-3xl lg:text-4xl">Our Mission &amp; Vision</h2>
         </div>
 
-        <div className="grid gap-6 md:grid-cols-2">
-          <div className="overflow-hidden rounded-3xl border border-[#E8D7B8] bg-[#FAF6ED]">
-            <img src={missionImageUrl} alt="Our Mission" className="h-52 w-full object-cover" />
-            <div className="p-7">
-              <span className="inline-block rounded-full bg-white px-3 py-1 text-xs font-bold text-[#A37835]">
-                Our Mission
-              </span>
-              <h3 className="mt-3 text-xl font-bold text-[#111827]">
-                Empowering Every Dairy Farmer with Science-Backed Nutrition
-              </h3>
-              <p className="mt-2 text-sm leading-relaxed text-gray-600">
-                Deliver pure, mycotoxin-safe, lifecycle-specific cattle and buffalo feeds backed by veterinary advisory and transparent field intelligence.
-              </p>
+        <div className="space-y-8">
+          <div className="rounded-3xl border border-[#E8D7B8] bg-[#FAF6ED] p-5 shadow-sm sm:p-8">
+            <div className="grid grid-cols-1 items-center gap-6 md:grid-cols-12 lg:gap-10">
+              <div className="flex justify-center md:col-span-5">
+                <div className="w-full max-w-[380px] overflow-hidden rounded-2xl border border-[#E8D7B8] bg-white shadow-md">
+                  <img
+                    src={missionImageUrl}
+                    alt="Our Mission"
+                    className="block h-auto w-full object-contain"
+                  />
+                </div>
+              </div>
+              <div className="space-y-3 md:col-span-7">
+                <span className="inline-block rounded-full bg-white px-3 py-1 text-xs font-bold text-[#A37835]">
+                  Our Mission
+                </span>
+                <h3 className="text-xl font-bold text-[#111827] sm:text-2xl">
+                  Empowering Every Dairy Farmer with Science-Backed Nutrition
+                </h3>
+                <p className="text-sm leading-relaxed text-gray-600 sm:text-base">
+                  Deliver pure, mycotoxin-safe, lifecycle-specific cattle and buffalo feeds backed by veterinary advisory and transparent field intelligence.
+                </p>
+              </div>
             </div>
           </div>
 
-          <div className="overflow-hidden rounded-3xl border border-[#E8D7B8] bg-[#FAF6ED]">
-            <img src={visionImageUrl} alt="Our Vision" className="h-52 w-full object-cover" />
-            <div className="p-7">
-              <span className="inline-block rounded-full bg-white px-3 py-1 text-xs font-bold text-[#A37835]">
-                Our Vision
-              </span>
-              <h3 className="mt-3 text-xl font-bold text-[#111827]">
-                Building Sustainable, High-Yield Dairy Enterprises
-              </h3>
-              <p className="mt-2 text-sm leading-relaxed text-gray-600">
-                Combine world-class Holstein genetics, precision feeding, and unified digital dairy operations to elevate farmer profitability across India.
-              </p>
+          <div className="rounded-3xl border border-[#E8D7B8] bg-[#FAF6ED] p-5 shadow-sm sm:p-8">
+            <div className="grid grid-cols-1 items-center gap-6 md:grid-cols-12 lg:gap-10">
+              <div className="flex justify-center md:order-2 md:col-span-5">
+                <div className="w-full max-w-[380px] overflow-hidden rounded-2xl border border-[#E8D7B8] bg-white shadow-md">
+                  <img
+                    src={visionImageUrl}
+                    alt="Our Vision"
+                    className="block h-auto w-full object-contain"
+                  />
+                </div>
+              </div>
+              <div className="space-y-3 md:order-1 md:col-span-7">
+                <span className="inline-block rounded-full bg-white px-3 py-1 text-xs font-bold text-[#A37835]">
+                  Our Vision
+                </span>
+                <h3 className="text-xl font-bold text-[#111827] sm:text-2xl">
+                  Building Sustainable, High-Yield Dairy Enterprises
+                </h3>
+                <p className="text-sm leading-relaxed text-gray-600 sm:text-base">
+                  Combine world-class Holstein genetics, precision feeding, and unified digital dairy operations to elevate farmer profitability across India.
+                </p>
+              </div>
             </div>
           </div>
         </div>
@@ -92,11 +112,11 @@ export default async function AboutPage() {
       {/* Building the Future of Dairy in India */}
       <section className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
         <div className="grid items-center gap-8 rounded-3xl border border-[#E8D7B8] bg-[#FAF6ED] p-8 lg:grid-cols-2">
-          <div className="overflow-hidden rounded-2xl border border-[#E8D7B8] bg-white">
+          <div className="mx-auto w-full max-w-[460px] overflow-hidden rounded-2xl border border-[#E8D7B8] bg-white">
             <img
               src={futureImageUrl}
               alt="Building the Future of Dairy in India"
-              className="h-72 w-full object-cover"
+              className="block h-auto w-full object-contain"
             />
           </div>
           <div className="space-y-4">
