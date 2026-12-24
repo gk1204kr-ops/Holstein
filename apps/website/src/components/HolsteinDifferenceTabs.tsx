@@ -2,15 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import {
-  ArrowRight,
-  Award,
-  Dna,
-  FileSpreadsheet,
-  HeartHandshake,
-  Sparkles,
-  TrendingUp,
-} from 'lucide-react';
+import { Award, ChevronRight, Dna, FileSpreadsheet, HeartHandshake, TrendingUp } from 'lucide-react';
 import type { ImageDisplayMode, ImageFocalPosition } from '@holstein/constants';
 import { RichHtmlContent } from './RichHtmlContent';
 
@@ -88,110 +80,100 @@ export function HolsteinDifferenceTabs({
 
   const safeActiveIdx = activeIdx >= tabs.length ? 0 : activeIdx;
   const current = tabs[safeActiveIdx] || tabs[0];
-  const CurrentIcon = TAB_ICONS[safeActiveIdx % TAB_ICONS.length];
 
   const imgFitCls =
     imageFit === 'COVER'
       ? `object-cover ${POSITION_CLS[imagePosition] || 'object-center'}`
       : 'object-contain';
 
-  const hasFillerTile = tabs.length % 3 === 2;
-
   return (
-    <section className="relative overflow-hidden border-y border-[#C99C4D] bg-[#E2B86B] py-10 text-[#2D210E] sm:py-16">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 items-center gap-6 lg:grid-cols-12 lg:gap-10">
-          {/* Left Compact Grid Cards + Active Detail Card */}
-          <div className="order-2 space-y-4 lg:order-1 lg:col-span-7">
-            <div>
-              <h2 className="text-2xl font-extrabold leading-tight tracking-tight text-[#2D210E] sm:text-3xl lg:text-4xl">
-                {title}
-              </h2>
-              {subtitle && (
-                <p className="mt-1.5 text-sm font-medium leading-snug text-[#3B290F] sm:text-base">
-                  {subtitle}
-                </p>
-              )}
-            </div>
+    <section className="border-y border-[#C99C4D] bg-[#E2B86B] py-10 sm:py-14">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6">
+        <div className="mb-7 flex flex-col justify-between gap-4 md:flex-row md:items-end">
+          <div>
+            <h2 className="text-2xl font-extrabold tracking-tight text-[#2D210E] sm:text-3xl lg:text-4xl">
+              {title}
+            </h2>
+            {subtitle && (
+              <p className="mt-1.5 text-sm font-medium text-[#3B290F] sm:text-base">{subtitle}</p>
+            )}
+          </div>
+          <Link
+            href="/breed"
+            className="inline-flex w-fit items-center rounded-xl bg-[#2D210E] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-[#4A3618]"
+          >
+            Explore Holstein Breed →
+          </Link>
+        </div>
 
-            {/* Compact Balanced Tile Grid (every card looks full & crisp without stretching/gaps) */}
-            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3">
-              {tabs.map((tab, idx) => {
-                const Icon = TAB_ICONS[idx % TAB_ICONS.length];
-                const isActive = idx === safeActiveIdx;
-                return (
-                  <button
-                    key={`${tab.title}-${idx}`}
-                    type="button"
-                    onClick={() => setActiveIdx(idx)}
-                    aria-pressed={isActive}
-                    className={`flex flex-col justify-between rounded-xl border p-3 text-left transition-all sm:p-3.5 ${
-                      isActive
-                        ? 'border-[#7A561E] bg-[#FAF6ED] text-[#2D210E] shadow-md ring-1 ring-[#7A561E]/30'
-                        : 'border-white/70 bg-white/80 text-[#3B290F] hover:bg-white hover:shadow-xs'
-                    }`}
-                  >
-                    <Icon
-                      className={`mb-2 h-4 w-4 sm:h-5 sm:w-5 ${
-                        isActive ? 'text-[#7A561E]' : 'text-[#8C6324]'
+        {/* Balanced 6/6 split centered vertically with zero vacant white bars */}
+        <div className="grid items-center gap-6 lg:grid-cols-12 lg:gap-8">
+          {/* Left Vertical Accordion Cards Column */}
+          <div className="order-2 space-y-2.5 lg:order-1 lg:col-span-6">
+            {tabs.map((tab, idx) => {
+              const Icon = TAB_ICONS[idx % TAB_ICONS.length];
+              const isActive = idx === safeActiveIdx;
+              const copy = tab.description || tab.desc || '';
+              return (
+                <button
+                  key={`${tab.title}-${idx}`}
+                  type="button"
+                  onClick={() => setActiveIdx(idx)}
+                  aria-expanded={isActive}
+                  className={`flex w-full flex-col rounded-2xl border px-4 py-3 text-left transition-all ${
+                    isActive
+                      ? 'border-[#7A561E] bg-[#FAF6ED] shadow-md'
+                      : 'border-[#C99C4D]/80 bg-white/65 hover:bg-white/90'
+                  }`}
+                >
+                  <div className="flex w-full items-center justify-between gap-3">
+                    <span className="flex items-center gap-3">
+                      <span
+                        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
+                          isActive ? 'bg-[#A37835] text-white' : 'bg-[#FAF6ED] text-[#8C6324]'
+                        }`}
+                      >
+                        <Icon className="h-4 w-4" />
+                      </span>
+                      <span className="text-sm font-bold text-[#2D210E] sm:text-[15px]">
+                        {tab.title}
+                      </span>
+                    </span>
+                    <ChevronRight
+                      className={`h-4 w-4 shrink-0 text-[#7A561E] transition-transform ${
+                        isActive ? 'rotate-90' : ''
                       }`}
                     />
-                    <span className="block text-xs font-bold leading-snug md:text-sm">
-                      {tab.title}
-                    </span>
-                  </button>
-                );
-              })}
-
-              {hasFillerTile && (
-                <Link
-                  href="/breed"
-                  className="flex flex-col justify-between rounded-xl border border-[#2D210E] bg-[#2D210E] p-3 text-left text-white transition hover:bg-[#4A3618] sm:p-3.5"
-                >
-                  <Sparkles className="mb-2 h-4 w-4 text-[#E2B86B] sm:h-5 sm:w-5" />
-                  <span className="inline-flex items-center gap-1 text-xs font-bold leading-snug md:text-sm">
-                    Explore Breed <ArrowRight className="h-3.5 w-3.5" />
-                  </span>
-                </Link>
-              )}
-            </div>
-
-            {/* Active Card Description Box (stays fixed height, prevents accordion vertical jumping) */}
-            <div className="rounded-2xl border border-[#C99C4D] bg-[#FAF6ED] p-4 shadow-sm sm:p-5">
-              <div className="flex items-start gap-3">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#A37835] text-white">
-                  <CurrentIcon className="h-4 w-4" />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <div className="text-[10px] font-bold uppercase tracking-widest text-[#8D682B]">
-                    HOLSTEIN STANDARD • {safeActiveIdx + 1} OF {tabs.length}
                   </div>
-                  <h3 className="text-base font-bold text-[#2D210E]">{current?.title}</h3>
-                  {(current?.description || current?.desc) && (
-                    <RichHtmlContent
-                      content={current.description || current.desc || ''}
-                      className="mt-1.5 text-xs leading-relaxed text-[#3B290F] sm:text-sm"
-                    />
+
+                  {isActive && copy && (
+                    <div className="mt-2 border-t border-[#E8D7B8] pt-2 pl-11">
+                      <RichHtmlContent
+                        content={copy}
+                        className="text-xs leading-relaxed text-[#3B290F] sm:text-sm"
+                      />
+                    </div>
                   )}
-                </div>
-              </div>
-            </div>
+                </button>
+              );
+            })}
           </div>
 
-          {/* Right Graphic Banner Panel */}
-          <div className="order-1 overflow-hidden rounded-3xl border border-[#C99C4D] bg-[#FAF6ED] shadow-lg lg:order-2 lg:col-span-5">
-            <div className="flex aspect-[3/2] w-full items-center justify-center overflow-hidden bg-white lg:aspect-square">
+          {/* Right Natural-Aspect Banner Card (eliminates white letterbox gaps) */}
+          <div className="order-1 overflow-hidden rounded-3xl border border-[#C99C4D] bg-[#FAF6ED] shadow-lg lg:order-2 lg:col-span-6">
+            <div className="w-full overflow-hidden bg-white">
               <img
                 src={imageUrl}
                 alt={current?.title || title}
-                className={`h-full w-full ${imgFitCls}`}
+                className={`block h-auto w-full ${imgFitCls}`}
               />
             </div>
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E8D7B8] bg-[#FAF6ED] px-4 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E8D7B8] bg-[#FAF6ED] px-5 py-3">
               <div className="min-w-0">
-                <div className="truncate text-xs font-bold text-[#2D210E]">
-                  Precision Genetics &amp; Nutrition
-                </div>
+                <span className="text-[10px] font-bold uppercase tracking-widest text-[#8D682B]">
+                  HOLSTEIN STANDARD • {safeActiveIdx + 1} OF {tabs.length}
+                </span>
+                <div className="truncate text-sm font-bold text-[#2D210E]">{current?.title}</div>
               </div>
               <Link
                 href="/nutritious-feed"

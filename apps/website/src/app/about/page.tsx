@@ -56,11 +56,11 @@ export default async function AboutPage() {
           <h2 className="mt-1.5 text-2xl font-extrabold tracking-tight text-[#111827] sm:text-3xl lg:text-4xl">Our Mission &amp; Vision</h2>
         </div>
 
-        <div className="space-y-8">
-          <div className="rounded-3xl border border-[#E8D7B8] bg-[#FAF6ED] p-5 shadow-sm sm:p-8">
-            <div className="grid grid-cols-1 items-center gap-6 md:grid-cols-12 lg:gap-10">
-              <div className="flex justify-center md:col-span-5">
-                <div className="w-full max-w-[380px] overflow-hidden rounded-2xl border border-[#E8D7B8] bg-white shadow-md">
+        <div className="space-y-6">
+          <div className="rounded-3xl border border-[#E8D7B8] bg-[#FAF6ED] p-5 shadow-sm sm:p-7">
+            <div className="grid grid-cols-1 items-center gap-6 md:grid-cols-12 lg:gap-8">
+              <div className="flex justify-center md:col-span-5 lg:col-span-4">
+                <div className="w-full max-w-[300px] overflow-hidden rounded-2xl border border-[#E8D7B8] bg-white shadow-md">
                   <img
                     src={missionImageUrl}
                     alt="Our Mission"
@@ -68,24 +68,44 @@ export default async function AboutPage() {
                   />
                 </div>
               </div>
-              <div className="space-y-3 md:col-span-7">
-                <span className="inline-block rounded-full bg-white px-3 py-1 text-xs font-bold text-[#A37835]">
-                  Our Mission
-                </span>
-                <h3 className="text-xl font-bold text-[#111827] sm:text-2xl">
+              <div className="space-y-3.5 md:col-span-7 lg:col-span-8">
+                <div>
+                  <span className="text-xs font-bold uppercase tracking-[0.14em] text-[#A37835]">
+                    COMMITTED TO FARMER WELFARE
+                  </span>
+                  <h3 className="mt-1 text-2xl font-extrabold tracking-tight text-[#111827] sm:text-3xl lg:text-4xl">
+                    Our Mission
+                  </h3>
+                  <div className="mt-2 h-1 w-16 rounded-full bg-[#C99C4D]" />
+                </div>
+                <h4 className="text-lg font-bold text-[#1E5B32] sm:text-xl">
                   Empowering Every Dairy Farmer with Science-Backed Nutrition
-                </h3>
-                <p className="text-sm leading-relaxed text-gray-600 sm:text-base">
-                  Deliver pure, mycotoxin-safe, lifecycle-specific cattle and buffalo feeds backed by veterinary advisory and transparent field intelligence.
+                </h4>
+                <p className="text-sm leading-relaxed text-gray-700 sm:text-base">
+                  Deliver pure, mycotoxin-safe, lifecycle-specific cattle and buffalo feeds formulated with ethically sourced grains, bypass proteins, and chelated minerals backed by veterinary advisory and transparent field intelligence.
                 </p>
+                <div className="grid grid-cols-1 gap-2.5 pt-1 sm:grid-cols-3">
+                  <div className="rounded-xl border border-[#E8D7B8] bg-white px-3.5 py-2.5">
+                    <div className="text-xs font-extrabold text-[#A37835]">100% Pure Rations</div>
+                    <div className="mt-0.5 text-[11px] text-gray-600">Lab-tested &amp; mycotoxin-safe</div>
+                  </div>
+                  <div className="rounded-xl border border-[#E8D7B8] bg-white px-3.5 py-2.5">
+                    <div className="text-xs font-extrabold text-[#A37835]">Vet Guidance</div>
+                    <div className="mt-0.5 text-[11px] text-gray-600">Stage-wise herd nutrition</div>
+                  </div>
+                  <div className="rounded-xl border border-[#E8D7B8] bg-white px-3.5 py-2.5">
+                    <div className="text-xs font-extrabold text-[#A37835]">Higher Milk Solids</div>
+                    <div className="mt-0.5 text-[11px] text-gray-600">Sustained fat &amp; SNF yield</div>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
 
-          <div className="rounded-3xl border border-[#E8D7B8] bg-[#FAF6ED] p-5 shadow-sm sm:p-8">
-            <div className="grid grid-cols-1 items-center gap-6 md:grid-cols-12 lg:gap-10">
-              <div className="flex justify-center md:order-2 md:col-span-5">
-                <div className="w-full max-w-[380px] overflow-hidden rounded-2xl border border-[#E8D7B8] bg-white shadow-md">
+          <div className="rounded-3xl border border-[#E8D7B8] bg-[#FAF6ED] p-5 shadow-sm sm:p-7">
+            <div className="grid grid-cols-1 items-center gap-6 md:grid-cols-12 lg:gap-8">
+              <div className="flex justify-center md:order-2 md:col-span-5 lg:col-span-4">
+                <div className="w-full max-w-[300px] overflow-hidden rounded-2xl border border-[#E8D7B8] bg-white shadow-md">
                   <img
                     src={visionImageUrl}
                     alt="Our Vision"
@@ -93,16 +113,36 @@ export default async function AboutPage() {
                   />
                 </div>
               </div>
-              <div className="space-y-3 md:order-1 md:col-span-7">
-                <span className="inline-block rounded-full bg-white px-3 py-1 text-xs font-bold text-[#A37835]">
-                  Our Vision
-                </span>
-                <h3 className="text-xl font-bold text-[#111827] sm:text-2xl">
+              <div className="space-y-3.5 md:order-1 md:col-span-7 lg:col-span-8">
+                <div>
+                  <span className="text-xs font-bold uppercase tracking-[0.14em] text-[#A37835]">
+                    SHAPING MODERN DAIRY INDIA
+                  </span>
+                  <h3 className="mt-1 text-2xl font-extrabold tracking-tight text-[#111827] sm:text-3xl lg:text-4xl">
+                    Our Vision
+                  </h3>
+                  <div className="mt-2 h-1 w-16 rounded-full bg-[#C99C4D]" />
+                </div>
+                <h4 className="text-lg font-bold text-[#1E5B32] sm:text-xl">
                   Building Sustainable, High-Yield Dairy Enterprises
-                </h3>
-                <p className="text-sm leading-relaxed text-gray-600 sm:text-base">
-                  Combine world-class Holstein genetics, precision feeding, and unified digital dairy operations to elevate farmer profitability across India.
+                </h4>
+                <p className="text-sm leading-relaxed text-gray-700 sm:text-base">
+                  Combine world-class Holstein genetics, precision ration balancing, and unified digital dairy operations to elevate farm profitability, herd longevity, and rural prosperity across Punjab, Haryana, and all of India.
                 </p>
+                <div className="grid grid-cols-1 gap-2.5 pt-1 sm:grid-cols-3">
+                  <div className="rounded-xl border border-[#E8D7B8] bg-white px-3.5 py-2.5">
+                    <div className="text-xs font-extrabold text-[#A37835]">Proven Genetics</div>
+                    <div className="mt-0.5 text-[11px] text-gray-600">Pedigree-backed dairy herds</div>
+                  </div>
+                  <div className="rounded-xl border border-[#E8D7B8] bg-white px-3.5 py-2.5">
+                    <div className="text-xs font-extrabold text-[#A37835]">Connected Ops</div>
+                    <div className="mt-0.5 text-[11px] text-gray-600">Farm, milk &amp; vet intelligence</div>
+                  </div>
+                  <div className="rounded-xl border border-[#E8D7B8] bg-white px-3.5 py-2.5">
+                    <div className="text-xs font-extrabold text-[#A37835]">Farmer Prosperity</div>
+                    <div className="mt-0.5 text-[11px] text-gray-600">Sustainable daily margins</div>
+                  </div>
+                </div>
               </div>
             </div>
           </div>

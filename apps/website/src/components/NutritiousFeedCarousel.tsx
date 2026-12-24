@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useRef, useState } from 'react';
+import React from 'react';
 import Link from 'next/link';
-import { ArrowRight, ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 
 export interface NutritiousFeedCardItem {
   title: string;
@@ -26,91 +26,40 @@ export function NutritiousFeedCarousel({
   ctaHref?: string;
   items: NutritiousFeedCardItem[];
 }) {
-  const trackWrapperRef = useRef<HTMLDivElement>(null);
-  const [paused, setPaused] = useState(false);
-
   const visibleItems = items.filter((item) => item.isEnabled !== false && item.imageUrl);
   if (visibleItems.length === 0) return null;
 
   // Duplicate items seamlessly so marquee loops continuously without empty gaps
   const loopedItems = [...visibleItems, ...visibleItems];
 
-  const nudgeScroll = (direction: -1 | 1) => {
-    setPaused(true);
-    if (trackWrapperRef.current) {
-      const step = Math.max(220, Math.round(trackWrapperRef.current.clientWidth * 0.55));
-      trackWrapperRef.current.scrollBy({ left: direction * step, behavior: 'smooth' });
-    }
-  };
-
   return (
     <section className="w-full overflow-hidden border-y border-[#E8D7B8] bg-[#FAF6ED] py-12 sm:py-14">
-      <div className="mx-auto mb-8 max-w-7xl px-4 sm:px-6">
-        <div className="flex flex-col items-center justify-between gap-4 sm:flex-row">
-          <div className="w-full text-center sm:text-left">
-            {subtitle && (
-              <div className="inline-flex items-center gap-2">
-                <span className="hidden h-0.5 w-6 bg-[#C99C4D] sm:inline-block" />
-                <span className="text-sm font-bold uppercase tracking-[0.14em] text-[#A37835] sm:text-base">
-                  {subtitle}
-                </span>
-              </div>
-            )}
-            <div className="mt-1.5 flex items-center justify-center gap-4 sm:justify-start">
-              <span className="hidden h-px w-10 bg-[#C99C4D] md:inline-block" />
-              <h2 className="text-2xl font-extrabold tracking-tight text-[#111827] sm:text-3xl lg:text-4xl">
-                {heading}
-              </h2>
-              <span className="hidden h-px w-10 bg-[#C99C4D] md:inline-block" />
-            </div>
+      <div className="mx-auto mb-8 max-w-7xl px-4 text-center sm:px-6">
+        {subtitle && (
+          <div className="inline-flex items-center justify-center gap-2.5">
+            <span className="h-0.5 w-6 bg-[#C99C4D]" />
+            <span className="text-sm font-bold uppercase tracking-[0.14em] text-[#A37835] sm:text-base">
+              {subtitle}
+            </span>
+            <span className="h-0.5 w-6 bg-[#C99C4D]" />
           </div>
-
-          <div className="flex shrink-0 items-center gap-2">
-            <button
-              type="button"
-              onClick={() => nudgeScroll(-1)}
-              aria-label="Previous circular feed item"
-              className="rounded-full border border-[#E8D7B8] bg-white p-2 text-[#111827] shadow-sm transition hover:border-[#A37835] hover:bg-[#FDF3DB]"
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setPaused((p) => !p)}
-              aria-label={paused ? 'Resume marquee movement' : 'Pause marquee movement'}
-              className="rounded-full border border-[#E8D7B8] bg-white p-2 text-[#7A561E] shadow-sm transition hover:border-[#A37835] hover:bg-[#FDF3DB]"
-            >
-              {paused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}
-            </button>
-            <button
-              type="button"
-              onClick={() => nudgeScroll(1)}
-              aria-label="Next circular feed item"
-              className="rounded-full border border-[#E8D7B8] bg-white p-2 text-[#111827] shadow-sm transition hover:border-[#A37835] hover:bg-[#FDF3DB]"
-            >
-              <ChevronRight className="h-4 w-4" />
-            </button>
-            <Link
-              href={ctaHref || '/nutritious-feed'}
-              className="ml-1 hidden items-center gap-1.5 rounded-xl bg-[#1E5B32] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#174826] sm:inline-flex"
-            >
-              {ctaLabel || 'Explore Feed Programs'} <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          </div>
+        )}
+        <h2 className="mt-1.5 text-2xl font-extrabold tracking-tight text-[#111827] sm:text-3xl lg:text-4xl">
+          {heading}
+        </h2>
+        <div className="mt-4">
+          <Link
+            href={ctaHref || '/nutritious-feed'}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#1E5B32] px-5 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#174826] sm:text-sm"
+          >
+            {ctaLabel || 'Explore Feed Programs'} <ArrowRight className="h-4 w-4" />
+          </Link>
         </div>
       </div>
 
       {/* Moving Circular Marquee Track */}
-      <div
-        ref={trackWrapperRef}
-        className="w-full overflow-x-auto scrollbar-none"
-        style={{ scrollbarWidth: 'none' }}
-      >
-        <div
-          className={`flex w-max items-center gap-6 px-4 sm:gap-8 lg:gap-10 ${
-            paused ? '' : 'animate-marquee'
-          }`}
-        >
+      <div className="w-full overflow-x-auto scrollbar-none" style={{ scrollbarWidth: 'none' }}>
+        <div className="flex w-max items-center gap-6 px-4 sm:gap-8 lg:gap-10 animate-marquee">
           {loopedItems.map((card, idx) => (
             <Link
               key={`${card.title}-${idx}`}
@@ -134,15 +83,6 @@ export function NutritiousFeedCarousel({
             </Link>
           ))}
         </div>
-      </div>
-
-      <div className="mt-6 text-center sm:hidden">
-        <Link
-          href={ctaHref || '/nutritious-feed'}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-[#1E5B32] px-5 py-2.5 text-xs font-bold text-white"
-        >
-          {ctaLabel || 'Explore Feed Programs'} <ArrowRight className="h-4 w-4" />
-        </Link>
       </div>
     </section>
   );
