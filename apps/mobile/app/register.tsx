@@ -46,21 +46,19 @@ export default function MobileRegisterScreen() {
 
   const errors = useMemo(() => {
     const out: Record<string, string> = {};
-    if (!name.trim() || name.trim().length < 2) {
-      out.name = 'Full name or dairy farm name is required (min 2 chars).';
+    if (!name.trim() || name.trim().length < 6) {
+      out.name = 'Full name / farm name must be at least 6 characters.';
     }
-    if (username.trim()) {
-      if (username.trim().length < 6) {
-        out.username = 'Username must contain at least 6 characters.';
-      } else if (!USERNAME_RE.test(username.trim())) {
-        out.username = 'Use only letters, numbers, dots, underscores, or hyphens.';
-      }
+    if (!username.trim() || username.trim().length < 6) {
+      out.username = 'Username must contain at least 6 characters.';
+    } else if (!USERNAME_RE.test(username.trim())) {
+      out.username = 'Use only letters, numbers, dots, underscores, or hyphens.';
     }
     if (!EMAIL_RE.test(email.trim())) {
       out.email = 'Enter a valid email address.';
     }
-    if (!/^[0-9+\-\s]{10,15}$/.test(phone.trim())) {
-      out.phone = 'Enter a valid 10–15 digit phone number.';
+    if (!/^[6-9]\d{9}$/.test(phone.trim())) {
+      out.phone = 'Enter a valid 10-digit Indian mobile number.';
     }
     if (
       password.length < 8 ||
@@ -130,7 +128,7 @@ export default function MobileRegisterScreen() {
             ) : null}
 
             <LabeledInput
-              label="Full Name / Dairy Farm Name"
+              label="Full Name / Dairy Farm Name (min 6 chars)"
               required
               value={name}
               onChangeText={setName}
@@ -139,7 +137,8 @@ export default function MobileRegisterScreen() {
             />
 
             <LabeledInput
-              label="Username (optional, min 6 chars)"
+              label="Username (min 6 chars)"
+              required
               value={username}
               onChangeText={setUsername}
               placeholder="e.g. sukhdev_dairy"

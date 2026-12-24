@@ -54,7 +54,11 @@ export const usernameSchema = z
   .regex(/^[a-zA-Z0-9._-]+$/, 'Username can contain letters, numbers, dots, hyphens, and underscores');
 
 export const customerRegisterSchema = z.object({
-  name: z.string().trim().min(2, 'Name must be at least 2 characters').max(120),
+  name: z
+    .string()
+    .trim()
+    .min(6, 'Full name / farm name must be at least 6 characters')
+    .max(120, 'Full name / farm name must be under 120 characters'),
   username: usernameSchema.optional(),
   email: z.string().trim().email('Valid email address required').toLowerCase(),
   phone: z.string().trim().regex(/^[6-9]\d{9}$/, 'Valid 10-digit Indian mobile number required'),

@@ -8,10 +8,13 @@ import {
   Clock,
   Edit3,
   Heart,
+  Info,
   KeyRound,
   MapPin,
+  MessageSquarePlus,
   Package,
   ShieldCheck,
+  Sprout,
 } from 'lucide-react-native';
 import { colors } from '@holstein/design-tokens';
 import { mobileApiClient } from '../../src/lib/api';
@@ -162,6 +165,24 @@ export default function MobileProfileScreen() {
               title="My Orders"
               subtitle="Track orders, download summary & reorder"
               onPress={() => router.push('/(tabs)/orders')}
+            />
+            <MenuRow
+              icon={<Info size={19} color={colors.primary} />}
+              title="About Holstein India"
+              subtitle="Our Mission, Our Vision & MMC Group heritage"
+              onPress={() => router.push('/about')}
+            />
+            <MenuRow
+              icon={<Sprout size={19} color={colors.primary} />}
+              title="Breed & Nutritious Feed Guide"
+              subtitle="Balanced ration programs & Holstein breed standards"
+              onPress={() => router.push('/nutritious-feed')}
+            />
+            <MenuRow
+              icon={<MessageSquarePlus size={19} color={colors.secondary} />}
+              title="Dealership & Veterinary Enquiry"
+              subtitle="Apply for dealership or connect with farm advisory"
+              onPress={() => router.push('/enquiry')}
             />
           </>
         ) : (

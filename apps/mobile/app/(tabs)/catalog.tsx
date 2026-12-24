@@ -1,7 +1,6 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import {
   Alert,
-  Image,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -10,7 +9,7 @@ import {
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Heart, PackageSearch, ShoppingCart } from 'lucide-react-native';
+import { PackageSearch } from 'lucide-react-native';
 import { colors, radius } from '@holstein/design-tokens';
 import { ANIMAL_CATEGORIES, ROLES } from '@holstein/constants';
 import { formatCurrency } from '@holstein/shared-utils';
@@ -22,7 +21,6 @@ import { useMobileAuthStore } from '../../src/store/mobileAuthStore';
 import {
   AccessDeniedCard,
   AppCard,
-  brandTheme,
   EmptyState,
   ErrorBanner,
   FilterChips,
@@ -33,6 +31,7 @@ import {
   SearchBar,
   StatusBadge,
 } from '../../src/components/AppUI';
+import { MobileProductCard } from '../../src/components/MobileProductCard';
 
 const PAGE_SIZE = 10;
 
@@ -336,101 +335,55 @@ export default function MobileCatalogScreen() {
         />
       ) : (
         <>
-          {paged.map((product) => {
-            const available = Math.max(
-              0,
-              product.stockQuantity - (product.reservedQuantity || 0),
-            );
-            const price = getPrice(product);
-            const inWish = wishlistSet.has(product._id);
-            const isLow = available <= product.reorderLevel;
+          {isCustomer ? (
+            <View style={styles.customerGrid}>
+              {paged.map((product) => (
+                <MobileProductCard
+                  key={product._id}
+                  product={product}
+                  roleCode={user?.roleCode}
+                  isWishlisted={wishlistSet.has(product._id)}
+                  adding={addToCartMut.isPending}
+                  onPress={() => router.push(`/product/${product._id}`)}
+                  onAddToCart={() => addToCartMut.mutate(product._id)}
+                  onToggleWishlist={() => toggleWishlistMut.mutate(product._id)}
+                  style={styles.customerGridCard}
+                />
+              ))}
+            </View>
+          ) : (
+            paged.map((product) => {
+              const available = Math.max(
+                0,
+                product.stockQuantity - (product.reservedQuantity || 0),
+              );
+              const price = getPrice(product);
+              const isLow = available <= product.reorderLevel;
 
-            return (
-              <AppCard
-                key={product._id}
-                onPress={() => router.push(`/product/${product._id}`)}
-                style={styles.card}
-              >
-                <View style={styles.row}>
-                  {product.images?.[0] ? (
-                    <Image source={{ uri: product.images[0] }} style={styles.img} />
-                  ) : (
-                    <View style={styles.placeholder}>
-                      <Text style={styles.initial}>H</Text>
-                    </View>
-                  )}
-
-                  <View style={{ flex: 1 }}>
-                    <View style={styles.topRow}>
-                      <Text style={styles.sku}>
-                        {product.sku} • {product.packSize} {product.unit}
-                      </Text>
-                      {isCustomer ? (
-                        <Pressable
-                          onPress={() => toggleWishlistMut.mutate(product._id)}
-                          hitSlop={10}
-                        >
-                          <Heart
-                            size={18}
-                            color={inWish ? colors.error : colors.textMuted}
-                            fill={inWish ? colors.error : 'none'}
-                          />
-                        </Pressable>
-                      ) : (
-                        <StatusBadge
-                          label={isLow ? `LOW (${available})` : `STOCK: ${available}`}
-                          tone={available <= 0 ? 'danger' : isLow ? 'warning' : 'success'}
-                        />
-                      )}
-                    </View>
-
-                    <Text style={styles.title}>{product.name}</Text>
-                    {product.shortDescription ? (
-                      <Text style={styles.desc} numberOfLines={2}>
-                        {product.shortDescription}
-                      </Text>
-                    ) : null}
-
-                    <View style={styles.priceRow}>
-                      <Text style={styles.price}>{formatCurrency(price)}</Text>
-                      {product.mrp > price ? (
-                        <Text style={styles.mrp}>{formatCurrency(product.mrp)}</Text>
-                      ) : null}
-                      {isCustomer ? (
-                        <StatusBadge
-                          label={available > 0 ? 'IN_STOCK' : 'OUT_OF_STOCK'}
-                          tone={available > 0 ? 'success' : 'danger'}
-                        />
-                      ) : null}
-                    </View>
-
-                    {isCustomer ? (
-                      <View style={styles.btnRow}>
-                        <Pressable
-                          disabled={available <= 0 || addToCartMut.isPending}
-                          onPress={() => addToCartMut.mutate(product._id)}
-                          style={[styles.addBtn, available <= 0 && { opacity: 0.45 }]}
-                        >
-                          <ShoppingCart size={14} color="#FFFFFF" />
-                          <Text style={styles.addBtnText}>Add to Cart</Text>
-                        </Pressable>
-                        <Pressable
-                          onPress={() => router.push(`/product/${product._id}`)}
-                          style={styles.viewBtn}
-                        >
-                          <Text style={styles.viewBtnText}>View Details</Text>
-                        </Pressable>
-                      </View>
-                    ) : (
-                      <Text style={styles.staffStockMeta}>
-                        Total: {product.stockQuantity} • Reserved: {product.reservedQuantity || 0} • Reorder Level: {product.reorderLevel}
-                      </Text>
-                    )}
+              return (
+                <AppCard
+                  key={product._id}
+                  onPress={() => router.push(`/product/${product._id}`)}
+                  style={styles.card}
+                >
+                  <View style={styles.topRow}>
+                    <Text style={styles.sku}>
+                      {product.sku} • {product.packSize} {product.unit}
+                    </Text>
+                    <StatusBadge
+                      label={isLow ? `LOW (${available})` : `STOCK: ${available}`}
+                      tone={available <= 0 ? 'danger' : isLow ? 'warning' : 'success'}
+                    />
                   </View>
-                </View>
-              </AppCard>
-            );
-          })}
+                  <Text style={styles.title}>{product.name}</Text>
+                  <Text style={styles.price}>{formatCurrency(price)}</Text>
+                  <Text style={styles.staffStockMeta}>
+                    Total: {product.stockQuantity} • Reserved: {product.reservedQuantity || 0} • Reorder Level: {product.reorderLevel}
+                  </Text>
+                </AppCard>
+              );
+            })
+          )}
 
           <PaginationBar
             page={page}
@@ -469,28 +422,14 @@ const styles = StyleSheet.create({
   card: {
     padding: 12,
   },
-  row: {
+  customerGrid: {
     flexDirection: 'row',
-    gap: 12,
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    gap: 10,
   },
-  img: {
-    width: 82,
-    height: 82,
-    borderRadius: radius.sm,
-    backgroundColor: brandTheme.goldSoft,
-  },
-  placeholder: {
-    width: 82,
-    height: 82,
-    borderRadius: radius.sm,
-    backgroundColor: brandTheme.greenSoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  initial: {
-    fontSize: 22,
-    fontWeight: '800',
-    color: colors.primary,
+  customerGridCard: {
+    width: '48.4%',
   },
   topRow: {
     flexDirection: 'row',

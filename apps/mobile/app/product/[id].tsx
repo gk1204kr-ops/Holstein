@@ -224,13 +224,21 @@ export default function ProductDetailScreen() {
         ) : null}
 
         <View style={styles.priceBox}>
-          <Text style={styles.price}>{formatCurrency(unitPrice)}</Text>
-          {product.mrp > unitPrice ? (
+          {unitPrice > 0 ? (
             <>
-              <Text style={styles.mrp}>{formatCurrency(product.mrp)}</Text>
-              <StatusBadge label={`${discountPercent}% OFF`} tone="gold" />
+              <Text style={styles.price}>{formatCurrency(unitPrice)}</Text>
+              {product.mrp > unitPrice ? (
+                <>
+                  <Text style={styles.mrp}>{formatCurrency(product.mrp)}</Text>
+                  <StatusBadge label={`${discountPercent}% OFF`} tone="gold" />
+                </>
+              ) : null}
             </>
-          ) : null}
+          ) : (
+            <Text style={[styles.price, { color: '#4F46E5', fontSize: 18 }]}>
+              Contact for Bulk Price
+            </Text>
+          )}
         </View>
         <Text style={styles.gstNote}>
           GST {product.gstPercent}% applicable • HSN: {product.hsnCode}
@@ -247,8 +255,9 @@ export default function ProductDetailScreen() {
           <Text style={styles.qtyLabel}>Order Quantity</Text>
           <View style={styles.qtyControls}>
             <Pressable
+              disabled={quantity <= 1}
               onPress={() => setQuantity((q) => Math.max(1, q - 1))}
-              style={styles.qtyBtn}
+              style={[styles.qtyBtn, quantity <= 1 && { opacity: 0.4 }]}
             >
               <Text style={styles.qtyBtnText}>-</Text>
             </Pressable>

@@ -92,7 +92,9 @@ export default function RegisterPage() {
 
         <form onSubmit={handleSubmit} noValidate className="mt-6 space-y-4">
           <div>
-            <label className="text-xs font-semibold text-gray-700">Full Name / Farm Name</label>
+            <label className="text-xs font-semibold text-gray-700">
+              Full Name / Farm Name (min 6 characters)
+            </label>
             <input
               placeholder="e.g. Harpreet Dairy Farm"
               value={form.name}

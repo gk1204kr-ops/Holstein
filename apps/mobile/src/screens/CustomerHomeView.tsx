@@ -3,6 +3,7 @@ import {
   Alert,
   Dimensions,
   Image,
+  Linking,
   Modal,
   Pressable,
   ScrollView,
@@ -13,17 +14,26 @@ import {
 import { useRouter } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  ArrowRight,
+  Award,
   Bell,
-  Heart,
+  ChevronRight,
+  Dna,
+  FileSpreadsheet,
+  HeartHandshake,
+  PackageCheck,
+  PhoneCall,
+  Play,
   Search,
-  ShoppingCart,
+  ShieldCheck,
   Tag,
+  TrendingUp,
+  Truck,
   X,
 } from 'lucide-react-native';
 import { colors, radius, spacing } from '@holstein/design-tokens';
-import { ROLES } from '@holstein/constants';
 import { formatCurrency } from '@holstein/shared-utils';
-import type { BannerDTO, ProductDTO, PromotionDTO } from '@holstein/shared-types';
+import type { CmsSectionDTO, PromotionDTO, TestimonialDTO } from '@holstein/shared-types';
 import { mobileApiClient } from '../lib/api';
 import { toFriendlyError } from '../lib/errors';
 import { useMobileAuthStore } from '../store/mobileAuthStore';
@@ -31,17 +41,127 @@ import { useMobileUiStore } from '../store/mobileUiStore';
 import {
   AppCard,
   brandTheme,
-  EmptyState,
   ErrorBanner,
   LoadingState,
+  OutlineButton,
   PrimaryButton,
   ScreenContainer,
   SectionHeader,
-  StatusBadge,
 } from '../components/AppUI';
+import { MobileProductCard } from '../components/MobileProductCard';
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
 const BANNER_WIDTH = SCREEN_WIDTH - spacing.md * 2;
+
+const FALLBACK_HERO_SLIDES = [
+  {
+    id: 'hb1',
+    imageUrl: 'https://hihello-iota.vercel.app/hb1.png',
+    badge: 'MMC GROUP SISTER CONCERN • EST. 2001',
+    title: 'Feed The Future — Precision Dairy Nutrition',
+    subtitle:
+      'Science-backed cattle feeds, bypass protein formulations, and dairy excellence across North India.',
+    ctaLabel: 'Explore Holstein India',
+    ctaHref: '/about',
+  },
+  {
+    id: 'hb2',
+    imageUrl: 'https://hihello-iota.vercel.app/hb2.png',
+    badge: 'PEAK LACTATION SERIES',
+    title: 'Maximize Milk Yield, Fat & SNF Naturally',
+    subtitle: 'Balanced energy, chelated trace minerals, and rumen buffers for commercial farms.',
+    ctaLabel: 'Explore Feed Programs',
+    ctaHref: '/nutritious-feed',
+  },
+  {
+    id: 'hb3',
+    imageUrl: 'https://hihello-iota.vercel.app/hb3.png',
+    badge: 'CALF & HEIFER DEVELOPMENT',
+    title: 'Stronger Calves. Productive Future Herds.',
+    subtitle: 'Early rumen-developing starter rations built for vigor and healthy growth.',
+    ctaLabel: 'Explore Breed Standards',
+    ctaHref: '/breed',
+  },
+];
+
+const FALLBACK_TESTIMONIALS: TestimonialDTO[] = [
+  {
+    _id: 'yt-1',
+    authorName: 'Best Cattle Feed Company in Punjab India | Know About Holstein Feeds',
+    authorRole: 'Holstein Nutrition Overview',
+    rating: 5,
+    videoUrl: 'https://youtu.be/ay6Cvy_Xj1k',
+    isFeatured: true,
+    isActive: true,
+  },
+  {
+    _id: 'yt-2',
+    authorName: 'Holstein Feeds का असली अनुभव, सुनिए Dr. Amrit Chaudhary से!',
+    authorRole: 'Dr. Amrit Chaudhary • Dairy Veterinary Expert',
+    rating: 5,
+    videoUrl: 'https://youtu.be/A3cpf_lbleQ',
+    isFeatured: true,
+    isActive: true,
+  },
+  {
+    _id: 'yt-3',
+    authorName: 'Success Story of Dairy Farmer Mr. Simranjeet Singh | Ambala',
+    authorRole: 'Mr. Simranjeet Singh • Ambala Dairy Farmer',
+    rating: 5,
+    videoUrl: 'https://youtu.be/do1-tNMZU3A',
+    isFeatured: true,
+    isActive: true,
+  },
+];
+
+const FALLBACK_DIFF_TABS = [
+  {
+    title: 'Breed Characteristics',
+    description:
+      'Distinctive black-and-white markings, robust skeletal frame, and superior milk synthesis capacity.',
+    icon: Award,
+  },
+  {
+    title: 'Pedigree Records',
+    description:
+      'Documented lineage tracing generations of high-producing dams and proven genetic transmitting bulls.',
+    icon: FileSpreadsheet,
+  },
+  {
+    title: 'Proven Genetics',
+    description:
+      'Genomic indexes tailored for high solids-not-fat (SNF), butterfat retention, and heat tolerance.',
+    icon: Dna,
+  },
+  {
+    title: 'Breeding Strategy',
+    description:
+      'Precision artificial insemination and sexed semen protocols minimizing calving intervals.',
+    icon: HeartHandshake,
+  },
+  {
+    title: 'Animal Performance',
+    description:
+      'Proven ability to achieve 8,000 to 12,000+ litres per 305-day lactation cycle with optimal feeding.',
+    icon: TrendingUp,
+  },
+];
+
+function extractYoutubeId(url?: string): string | null {
+  if (!url) return null;
+  const m = url.match(/(?:youtu\.be\/|v=|embed\/)([A-Za-z0-9_-]{11})/);
+  return m ? m[1] : null;
+}
+
+function resolveCmsRoute(href?: string): string {
+  if (!href) return '/(tabs)/catalog';
+  if (href.startsWith('/about')) return '/about';
+  if (href.startsWith('/breed')) return '/breed';
+  if (href.startsWith('/nutritious-feed')) return '/nutritious-feed';
+  if (href.startsWith('/dealer-enquiry') || href.startsWith('/contact')) return '/enquiry';
+  if (href.startsWith('/categories')) return '/categories';
+  return '/(tabs)/catalog';
+}
 
 export default function CustomerHomeView() {
   const router = useRouter();
@@ -50,6 +170,7 @@ export default function CustomerHomeView() {
   const { dismissPopup, isPopupDismissedRecently } = useMobileUiStore();
 
   const [bannerIndex, setBannerIndex] = useState(0);
+  const [diffIdx, setDiffIdx] = useState(0);
   const [activePopup, setActivePopup] = useState<PromotionDTO | null>(null);
 
   const siteQuery = useQuery({
@@ -87,12 +208,185 @@ export default function CustomerHomeView() {
   const unreadNotifications =
     notificationsQuery.data?.filter((n) => !n.isRead).length ?? 0;
 
-  const banners: BannerDTO[] = useMemo(() => {
-    const all = (siteQuery.data?.banners || []).filter((b) => b.isActive);
-    const mobileFirst = all.filter((b) => b.placement === 'MOBILE_HOME');
-    const hero = all.filter((b) => b.placement !== 'MOBILE_HOME');
-    return [...mobileFirst, ...hero].sort((a, b) => a.sortOrder - b.sortOrder);
-  }, [siteQuery.data?.banners]);
+  const sections: Record<string, CmsSectionDTO> = siteQuery.data?.sections || {};
+  const heroSec = sections.HERO_BANNER;
+  const aboutSec = sections.ABOUT_HOLSTEIN;
+  const diffSec = sections.HOLSTEIN_DIFFERENCE;
+  const nutritiousSec = sections.NUTRITIOUS_FEED;
+  const statsSec = sections.COMPANY_STATS;
+  const gallerySec = sections.PRODUCT_GALLERY;
+
+  const heroSlides = useMemo(() => {
+    const cmsHeroBanners = (heroSec?.metadata?.heroBanners as Array<{
+      id?: string;
+      imageUrl?: string;
+      mobileImageUrl?: string;
+      badge?: string;
+      title?: string;
+      subtitle?: string;
+      ctaLabel?: string;
+      ctaHref?: string;
+      isActive?: boolean;
+    }>) || [];
+
+    const apiBanners = (siteQuery.data?.banners || [])
+      .filter((b) => b.isActive)
+      .map((b) => ({
+        id: b._id,
+        imageUrl: b.mobileImageUrl || b.imageUrl,
+        badge: 'HOLSTEIN NUTRITION',
+        title: b.title || 'Precision Dairy Nutrition',
+        subtitle: b.subtitle || b.description || '',
+        ctaLabel: b.ctaText || 'Shop Products →',
+        ctaHref: b.ctaLink || '/(tabs)/catalog',
+      }));
+
+    const activeCms = cmsHeroBanners
+      .filter((s) => s.isActive !== false && (s.mobileImageUrl || s.imageUrl))
+      .map((s, i) => ({
+        id: s.id || `cms-${i}`,
+        imageUrl: s.mobileImageUrl || s.imageUrl || FALLBACK_HERO_SLIDES[0].imageUrl,
+        badge: s.badge || 'MMC GROUP • EST. 2001',
+        title: s.title || FALLBACK_HERO_SLIDES[0].title,
+        subtitle: s.subtitle || '',
+        ctaLabel: s.ctaLabel || 'Explore Holstein India',
+        ctaHref: s.ctaHref || '/about',
+      }));
+
+    if (apiBanners.length > 0) return apiBanners;
+    if (activeCms.length > 0) return activeCms;
+    return FALLBACK_HERO_SLIDES;
+  }, [heroSec, siteQuery.data?.banners]);
+
+  const quickCards = useMemo(() => {
+    const raw = (heroSec?.metadata?.quickCards as Array<{
+      title?: string;
+      desc?: string;
+      description?: string;
+      href?: string;
+      imageUrl?: string;
+      isEnabled?: boolean;
+    }>) || [];
+    const enabled = raw.filter((q) => q.isEnabled !== false && q.title);
+    if (enabled.length > 0) return enabled;
+    return [
+      {
+        title: 'Breeding',
+        desc: 'Superior genetics & pedigree',
+        href: '/breed',
+        imageUrl: 'https://hihello-iota.vercel.app/breeding-calf.png',
+      },
+      {
+        title: 'Nutrition',
+        desc: 'High-yield balanced feeds',
+        href: '/nutritious-feed',
+        imageUrl: 'https://hihello-iota.vercel.app/images/feed/feed-2.png',
+      },
+      {
+        title: 'Veterinary',
+        desc: 'Proactive animal healthcare',
+        href: '/contact',
+        imageUrl: 'https://hihello-iota.vercel.app/images/solutions/veterinary-care.jpg',
+      },
+      {
+        title: 'Dairy Solutions',
+        desc: 'Integrated farm automation',
+        href: '/products',
+        imageUrl: 'https://hihello-iota.vercel.app/images/pillars/dairy-intelligence.jpg',
+      },
+    ];
+  }, [heroSec]);
+
+  const pillarCards = useMemo(() => {
+    const items = (sections.WHY_CHOOSE_HOLSTEIN?.items as Array<{
+      title?: string;
+      desc?: string;
+      description?: string;
+      imageUrl?: string;
+      href?: string;
+      isEnabled?: boolean;
+    }>) || [];
+    const active = items.filter((i) => i.isEnabled !== false && i.title);
+    if (active.length > 0) return active;
+    return [
+      {
+        title: 'Animal Health',
+        desc: 'Veterinary & herd health management formulations to avoid metabolic stress.',
+        imageUrl: 'https://hihello-iota.vercel.app/images/pillars/animal-health.png',
+        href: '/nutritious-feed',
+      },
+      {
+        title: 'Breeding Excellence',
+        desc: 'Breeding & pedigree optimization to unlock genetic potential and peak lactation.',
+        imageUrl: 'https://hihello-iota.vercel.app/images/pillars/breeding-excellence.jpg',
+        href: '/breed',
+      },
+      {
+        title: 'Dairy Intelligence',
+        desc: 'Technology-driven dairy operations, ration balancing, and yield analytics.',
+        imageUrl: 'https://hihello-iota.vercel.app/images/pillars/dairy-intelligence.jpg',
+        href: '/nutritious-feed',
+      },
+    ];
+  }, [sections.WHY_CHOOSE_HOLSTEIN]);
+
+  const feedCards = useMemo(() => {
+    const raw = (nutritiousSec?.items as Array<{
+      title?: string;
+      imageUrl?: string;
+      href?: string;
+      isEnabled?: boolean;
+    }>) || [];
+    const active = raw.filter((i) => i.isEnabled !== false && i.imageUrl);
+    if (active.length > 0) return active;
+    return [
+      { title: 'High-Yield Lactation', imageUrl: 'https://hihello-iota.vercel.app/images/feed/feed-1.png' },
+      { title: 'Chelated Mineral', imageUrl: 'https://hihello-iota.vercel.app/images/feed/feed-2.png' },
+      { title: 'Calf Starter Growth', imageUrl: 'https://hihello-iota.vercel.app/images/feed/feed-4.png' },
+      { title: 'Dry Cow Care', imageUrl: 'https://hihello-iota.vercel.app/images/feed/feed-6.png' },
+      { title: 'Buffalo Rich Fat', imageUrl: 'https://hihello-iota.vercel.app/images/feed/feed-7.png' },
+      { title: 'Summer Heat Defense', imageUrl: 'https://hihello-iota.vercel.app/images/feed/feed-10.png' },
+    ];
+  }, [nutritiousSec]);
+
+  const diffTabs = useMemo(() => {
+    const raw = (diffSec?.items as Array<{
+      title?: string;
+      description?: string;
+      desc?: string;
+      isEnabled?: boolean;
+    }>) || [];
+    const active = raw.filter((t) => t.isEnabled !== false && t.title);
+    if (active.length > 0) {
+      return active.map((t, i) => ({
+        title: t.title || FALLBACK_DIFF_TABS[i % FALLBACK_DIFF_TABS.length].title,
+        description: t.description || t.desc || '',
+        icon: FALLBACK_DIFF_TABS[i % FALLBACK_DIFF_TABS.length].icon,
+      }));
+    }
+    return FALLBACK_DIFF_TABS;
+  }, [diffSec]);
+
+  const testimonials =
+    siteQuery.data?.testimonials && siteQuery.data.testimonials.length > 0
+      ? siteQuery.data.testimonials
+      : FALLBACK_TESTIMONIALS;
+
+  const categories = siteQuery.data?.categories || [];
+  const featuredProducts = useMemo(() => {
+    const feat = siteQuery.data?.featuredProducts || [];
+    if (feat.length > 0) return feat.slice(0, 6);
+    return (productsQuery.data || []).slice(0, 6);
+  }, [siteQuery.data?.featuredProducts, productsQuery.data]);
+
+  const activeOffers = (promotionsQuery.data || []).filter((p) => p.isActive);
+  const galleryImages = gallerySec?.images || [];
+  const statItems =
+    (statsSec?.items as Array<{ value?: string; label?: string; description?: string }>) || [
+      { value: '200+', label: 'PARTNER FARMS', description: 'Commercial dairy farms supported' },
+      { value: '50,000+', label: 'REGISTERED ANIMALS', description: 'Fed on Holstein nutrition' },
+      { value: '10+', label: 'YEARS EXCELLENCE', description: 'Backed by MMC Group' },
+    ];
 
   useEffect(() => {
     const popups = popupsQuery.data || [];
@@ -113,7 +407,7 @@ export default function CustomerHomeView() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['mobile-cart'] });
       queryClient.invalidateQueries({ queryKey: ['mobile-cart-badge'] });
-      Alert.alert('Added to Cart', 'Product added to your cart.');
+      Alert.alert('Added to Cart', 'Product added to your shopping cart.');
     },
     onError: (err) => Alert.alert('Cart Error', toFriendlyError(err)),
   });
@@ -121,9 +415,7 @@ export default function CustomerHomeView() {
   const toggleWishlistMut = useMutation({
     mutationFn: (productId: string) =>
       mobileApiClient.commerce.toggleWishlist(productId),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['mobile-wishlist'] });
-    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['mobile-wishlist'] }),
     onError: (err) => Alert.alert('Wishlist', toFriendlyError(err)),
   });
 
@@ -137,27 +429,6 @@ export default function CustomerHomeView() {
     onError: (err) => Alert.alert('Coupon Notice', toFriendlyError(err)),
   });
 
-  const categories = siteQuery.data?.categories || [];
-  const featuredProducts = useMemo(() => {
-    const feat = siteQuery.data?.featuredProducts || [];
-    if (feat.length > 0) return feat;
-    return (productsQuery.data || []).slice(0, 6);
-  }, [siteQuery.data?.featuredProducts, productsQuery.data]);
-
-  const recommendedProducts = useMemo(() => {
-    const featIds = new Set(featuredProducts.map((p) => p._id));
-    return (productsQuery.data || []).filter((p) => !featIds.has(p._id)).slice(0, 8);
-  }, [featuredProducts, productsQuery.data]);
-
-  const activeOffers = (promotionsQuery.data || []).filter((p) => p.isActive);
-
-  const getDisplayPrice = (p: ProductDTO) =>
-    user?.roleCode === ROLES.DEALER && p.dealerPrice
-      ? p.dealerPrice
-      : p.sellingPrice;
-
-  const isLoading = siteQuery.isLoading && productsQuery.isLoading;
-
   const handleRefresh = () => {
     siteQuery.refetch();
     productsQuery.refetch();
@@ -166,33 +437,50 @@ export default function CustomerHomeView() {
     notificationsQuery.refetch();
   };
 
+  const safeDiffIdx = diffIdx >= diffTabs.length ? 0 : diffIdx;
+
   return (
     <ScreenContainer
       refreshing={siteQuery.isRefetching || productsQuery.isRefetching}
       onRefresh={handleRefresh}
     >
-      {/* Top Storefront Bar */}
-      <View style={styles.topBar}>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.greeting}>
-            Hello, {user?.name || 'Customer'}
-          </Text>
-          <Text style={styles.subGreeting}>Holstein Nutrition Store</Text>
+      {/* 1. Branded Website-Style Header */}
+      <View style={styles.brandBar}>
+        <View style={styles.brandLeft}>
+          <Image
+            source={require('../../assets/logo.png')}
+            style={styles.logo}
+            resizeMode="contain"
+          />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.brandTitle}>Holstein Nutrition</Text>
+            <Text style={styles.brandSub} numberOfLines={1}>
+              Welcome, {user?.name || 'Customer'}
+            </Text>
+          </View>
         </View>
-        <Pressable
-          onPress={() => router.push('/notifications')}
-          style={styles.bellBtn}
-          hitSlop={8}
-        >
-          <Bell size={20} color={colors.primary} />
-          {unreadNotifications > 0 ? (
-            <View style={styles.bellBadge}>
-              <Text style={styles.bellBadgeText}>
-                {unreadNotifications > 9 ? '9+' : unreadNotifications}
-              </Text>
-            </View>
-          ) : null}
-        </Pressable>
+        <View style={styles.headerActions}>
+          <Pressable
+            onPress={() => router.push('/about')}
+            style={styles.aboutChip}
+          >
+            <Text style={styles.aboutChipText}>About</Text>
+          </Pressable>
+          <Pressable
+            onPress={() => router.push('/notifications')}
+            style={styles.bellBtn}
+            hitSlop={8}
+          >
+            <Bell size={19} color={colors.primary} />
+            {unreadNotifications > 0 ? (
+              <View style={styles.bellBadge}>
+                <Text style={styles.bellBadgeText}>
+                  {unreadNotifications > 9 ? '9+' : unreadNotifications}
+                </Text>
+              </View>
+            ) : null}
+          </Pressable>
+        </View>
       </View>
 
       {/* Search Shortcut */}
@@ -202,7 +490,7 @@ export default function CustomerHomeView() {
       >
         <Search size={18} color={colors.textMuted} />
         <Text style={styles.searchPillText}>
-          Search cattle feeds, minerals, SKU...
+          Search cattle feeds, calf starter, minerals, SKU...
         </Text>
       </Pressable>
 
@@ -213,86 +501,213 @@ export default function CustomerHomeView() {
         />
       ) : null}
 
-      {isLoading ? (
-        <LoadingState message="Loading storefront..." />
+      {siteQuery.isLoading && productsQuery.isLoading ? (
+        <LoadingState message="Loading Holstein storefront..." />
       ) : (
         <>
-          {/* Admin-Managed Banners Carousel */}
-          {banners.length > 0 ? (
-            <View>
-              <ScrollView
-                horizontal
-                pagingEnabled
-                showsHorizontalScrollIndicator={false}
-                onMomentumScrollEnd={(e) => {
-                  const idx = Math.round(e.nativeEvent.contentOffset.x / BANNER_WIDTH);
-                  setBannerIndex(idx);
-                }}
-              >
-                {banners.map((banner) => (
-                  <Pressable
-                    key={banner._id}
-                    onPress={() => router.push('/(tabs)/catalog')}
-                    style={styles.bannerSlide}
-                  >
-                    <Image
-                      source={{ uri: banner.mobileImageUrl || banner.imageUrl }}
-                      style={styles.bannerImg}
-                      resizeMode={banner.imageFit === 'CONTAIN' ? 'contain' : 'cover'}
-                    />
-                    {banner.title || banner.subtitle ? (
-                      <View style={styles.bannerOverlay}>
-                        {banner.title ? (
-                          <Text style={styles.bannerTitle} numberOfLines={1}>
-                            {banner.title}
-                          </Text>
-                        ) : null}
-                        {banner.subtitle ? (
-                          <Text style={styles.bannerSubtitle} numberOfLines={2}>
-                            {banner.subtitle}
-                          </Text>
-                        ) : null}
-                      </View>
+          {/* 2. Dynamic Hero Banner Carousel */}
+          <View>
+            <ScrollView
+              horizontal
+              pagingEnabled
+              showsHorizontalScrollIndicator={false}
+              onMomentumScrollEnd={(e) => {
+                const idx = Math.round(e.nativeEvent.contentOffset.x / BANNER_WIDTH);
+                setBannerIndex(idx);
+              }}
+            >
+              {heroSlides.map((slide) => (
+                <View key={slide.id} style={styles.heroSlide}>
+                  <Image
+                    source={{ uri: slide.imageUrl }}
+                    style={styles.heroImg}
+                    resizeMode="cover"
+                  />
+                  <View style={styles.heroContent}>
+                    <Text style={styles.heroBadge}>{slide.badge}</Text>
+                    <Text style={styles.heroTitle}>{slide.title}</Text>
+                    {slide.subtitle ? (
+                      <Text style={styles.heroSubtitle} numberOfLines={2}>
+                        {slide.subtitle}
+                      </Text>
                     ) : null}
-                  </Pressable>
-                ))}
-              </ScrollView>
-              {banners.length > 1 ? (
-                <View style={styles.dotsRow}>
-                  {banners.map((b, idx) => (
-                    <View
-                      key={b._id}
-                      style={[styles.dot, idx === bannerIndex && styles.dotActive]}
-                    />
-                  ))}
+                    <View style={styles.heroBtnRow}>
+                      <PrimaryButton
+                        label={slide.ctaLabel}
+                        onPress={() => router.push(resolveCmsRoute(slide.ctaHref) as never)}
+                        style={{ flex: 1, paddingVertical: 9 }}
+                      />
+                      <OutlineButton
+                        label="Shop Now"
+                        onPress={() => router.push('/(tabs)/catalog')}
+                        style={{ paddingVertical: 9, paddingHorizontal: 14 }}
+                      />
+                    </View>
+                  </View>
                 </View>
-              ) : null}
-            </View>
-          ) : (
-            <AppCard style={styles.fallbackHero}>
-              <Text style={styles.heroEyebrow}>HOLSTEIN NUTRITION</Text>
-              <Text style={styles.heroHeading}>
-                Science-Backed Dairy Cattle & Calf Rations
-              </Text>
-              <PrimaryButton
-                label="Explore Store Catalog"
-                onPress={() => router.push('/(tabs)/catalog')}
-                style={{ marginTop: 12 }}
-              />
-            </AppCard>
-          )}
+              ))}
+            </ScrollView>
+            {heroSlides.length > 1 ? (
+              <View style={styles.dotsRow}>
+                {heroSlides.map((s, idx) => (
+                  <View
+                    key={s.id}
+                    style={[styles.dot, idx === bannerIndex && styles.dotActive]}
+                  />
+                ))}
+              </View>
+            ) : null}
+          </View>
 
-          {/* Active Offers / Coupon Strip */}
+          {/* 3. 4 Quick-Solution Circular Cards (matching website below hero) */}
+          <View style={styles.quickGrid}>
+            {quickCards.map((item, idx) => (
+              <Pressable
+                key={`${item.title}-${idx}`}
+                onPress={() => router.push(resolveCmsRoute(item.href) as never)}
+                style={styles.quickCard}
+              >
+                <View style={styles.quickCircle}>
+                  <Image
+                    source={{ uri: item.imageUrl }}
+                    style={styles.quickImg}
+                    resizeMode="cover"
+                  />
+                </View>
+                <Text style={styles.quickTitle} numberOfLines={1}>
+                  {item.title}
+                </Text>
+                <Text style={styles.quickDesc} numberOfLines={2}>
+                  {item.desc || item.description}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+
+          {/* 4. WHO WE ARE Section (same banner + layout as Website) */}
+          <AppCard style={styles.whoCard}>
+            <View style={styles.whoImgWrap}>
+              <Image
+                source={{
+                  uri: aboutSec?.imageUrl || 'https://hihello-iota.vercel.app/ab1.png',
+                }}
+                style={styles.whoImg}
+                resizeMode="contain"
+              />
+            </View>
+            <View style={styles.whoBadge}>
+              <Text style={styles.whoBadgeText}>WHO WE ARE</Text>
+            </View>
+            <Text style={styles.whoHeading}>
+              {aboutSec?.title || 'Building the Future of Dairy in India'}
+            </Text>
+            <Text style={styles.bodyText}>
+              Holstein India is a trusted livestock feed and dairy solutions provider under the Mahajan Molasses Company (MMC Group). Focused on genetic excellence, scientifically balanced ruminant nutrition, and farmer welfare across North India.
+            </Text>
+            <View style={styles.trustMiniRow}>
+              <View style={styles.trustMiniCard}>
+                <Text style={styles.trustMiniVal}>MMC Group</Text>
+                <Text style={styles.trustMiniSub}>Est. 2001</Text>
+              </View>
+              <View style={styles.trustMiniCard}>
+                <Text style={styles.trustMiniVal}>Lab Tested</Text>
+                <Text style={styles.trustMiniSub}>Bypass Protein</Text>
+              </View>
+              <View style={styles.trustMiniCard}>
+                <Text style={styles.trustMiniVal}>200+ Farms</Text>
+                <Text style={styles.trustMiniSub}>North India</Text>
+              </View>
+            </View>
+            <View style={styles.ctaRow}>
+              <PrimaryButton
+                label="Explore About Us →"
+                onPress={() => router.push('/about')}
+                style={{ flex: 1 }}
+              />
+              <OutlineButton
+                label="Browse Feeds"
+                onPress={() => router.push('/(tabs)/catalog')}
+              />
+            </View>
+          </AppCard>
+
+          {/* 5. Why Vets & Farmers Choose Holstein */}
+          <SectionHeader
+            title="Why Vets & Farmers Choose Holstein"
+            subtitle="HOLISTIC DAIRY CARE"
+          />
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ gap: 12 }}
+          >
+            {pillarCards.map((p, idx) => (
+              <AppCard
+                key={`${p.title}-${idx}`}
+                onPress={() => router.push(resolveCmsRoute(p.href) as never)}
+                style={styles.pillarCard}
+              >
+                {p.imageUrl ? (
+                  <Image
+                    source={{ uri: p.imageUrl }}
+                    style={styles.pillarImg}
+                    resizeMode="cover"
+                  />
+                ) : null}
+                <View style={{ padding: 12 }}>
+                  <Text style={styles.pillarTitle}>{p.title}</Text>
+                  <Text style={styles.pillarDesc} numberOfLines={3}>
+                    {p.desc || p.description}
+                  </Text>
+                </View>
+              </AppCard>
+            ))}
+          </ScrollView>
+
+          {/* 6. Nutritious Feed - Healthy Cattle Circular Showcase */}
+          <AppCard style={styles.nutritiousSection}>
+            <Text style={styles.centeredEyebrow}>BALANCED RATION PROGRAMS</Text>
+            <Text style={styles.centeredTitle}>
+              {nutritiousSec?.title || 'Nutritious Feed - Healthy Cattle'}
+            </Text>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ gap: 14, paddingVertical: 12 }}
+            >
+              {feedCards.map((fc, idx) => (
+                <Pressable
+                  key={`${fc.title}-${idx}`}
+                  onPress={() => router.push('/nutritious-feed')}
+                  style={styles.feedCircleItem}
+                >
+                  <View style={styles.feedCircleBorder}>
+                    <Image
+                      source={{ uri: fc.imageUrl }}
+                      style={styles.feedCircleImg}
+                      resizeMode="cover"
+                    />
+                  </View>
+                  <Text style={styles.feedCircleTitle} numberOfLines={2}>
+                    {fc.title}
+                  </Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+            <PrimaryButton
+              label="Explore Feed Programs →"
+              onPress={() => router.push('/nutritious-feed')}
+            />
+          </AppCard>
+
+          {/* 7. Active Offers & Shop by Category */}
           {activeOffers.length > 0 ? (
             <View>
-              <SectionHeader
-                title="Active Offers & Coupons"
-                subtitle="Tap to apply directly to your cart"
-              />
+              <SectionHeader title="Active Offers & Coupons" subtitle="Tap to apply directly" />
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
-                contentContainerStyle={{ gap: 10, paddingVertical: 4 }}
+                contentContainerStyle={{ gap: 10 }}
               >
                 {activeOffers.map((promo) => (
                   <AppCard key={promo._id} style={styles.offerCard}>
@@ -303,7 +718,7 @@ export default function CustomerHomeView() {
                     <Text style={styles.offerTitle} numberOfLines={1}>
                       {promo.title}
                     </Text>
-                    <Text style={styles.offerDesc} numberOfLines={2}>
+                    <Text style={styles.offerDesc}>
                       {promo.discountType === 'PERCENT'
                         ? `${promo.discountValue}% OFF`
                         : `${formatCurrency(promo.discountValue)} OFF`}{' '}
@@ -313,7 +728,7 @@ export default function CustomerHomeView() {
                       onPress={() => applyCouponMut.mutate(promo.code)}
                       style={styles.applyOfferBtn}
                     >
-                      <Text style={styles.applyOfferText}>Apply to Cart</Text>
+                      <Text style={styles.applyOfferText}>Apply Coupon</Text>
                     </Pressable>
                   </AppCard>
                 ))}
@@ -321,7 +736,6 @@ export default function CustomerHomeView() {
             </View>
           ) : null}
 
-          {/* Categories Strip */}
           {categories.length > 0 ? (
             <View>
               <SectionHeader
@@ -332,7 +746,7 @@ export default function CustomerHomeView() {
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
-                contentContainerStyle={{ gap: 10, paddingVertical: 4 }}
+                contentContainerStyle={{ gap: 10 }}
               >
                 {categories.map((cat) => (
                   <Pressable
@@ -361,145 +775,214 @@ export default function CustomerHomeView() {
             </View>
           ) : null}
 
-          {/* Featured Products */}
+          {/* 8. Featured Products (Website-Style Cards) */}
           <SectionHeader
-            title="Featured Nutrition"
-            actionLabel="All Products"
+            title="Featured Products & Feeds"
+            actionLabel="View Full Catalogue →"
             onAction={() => router.push('/(tabs)/catalog')}
           />
+          <View style={styles.productGrid}>
+            {featuredProducts.map((product) => (
+              <MobileProductCard
+                key={product._id}
+                product={product}
+                roleCode={user?.roleCode}
+                isWishlisted={wishlistIds.has(product._id)}
+                adding={addToCartMut.isPending}
+                onPress={() => router.push(`/product/${product._id}`)}
+                onAddToCart={() => addToCartMut.mutate(product._id)}
+                onToggleWishlist={() => toggleWishlistMut.mutate(product._id)}
+                style={styles.productHalf}
+              />
+            ))}
+          </View>
 
-          {featuredProducts.length === 0 ? (
-            <EmptyState
-              title="No products available"
-              message="Check back soon for new cattle feed formulations."
-            />
-          ) : (
-            featuredProducts.map((product) => {
-              const price = getDisplayPrice(product);
-              const availableStock = Math.max(
-                0,
-                product.stockQuantity - (product.reservedQuantity || 0),
-              );
-              const inWishlist = wishlistIds.has(product._id);
+          {/* 9. The Holstein Difference (Golden-Bronze Band matching Website) */}
+          <View style={styles.diffSection}>
+            <Text style={styles.diffHeading}>
+              {diffSec?.title || 'The Holstein Difference'}
+            </Text>
+            <Text style={styles.diffSub}>
+              Superior genetics. Better productivity. A healthier tomorrow.
+            </Text>
 
-              return (
-                <AppCard
-                  key={product._id}
-                  onPress={() => router.push(`/product/${product._id}`)}
-                  style={styles.productCard}
-                >
-                  <View style={styles.productRow}>
-                    {product.images?.[0] ? (
-                      <Image
-                        source={{ uri: product.images[0] }}
-                        style={styles.productImg}
-                        resizeMode="cover"
-                      />
-                    ) : (
-                      <View style={styles.productImgPlaceholder}>
-                        <Text style={styles.catInitial}>H</Text>
-                      </View>
-                    )}
-                    <View style={{ flex: 1 }}>
-                      <View style={styles.productTopRow}>
-                        <Text style={styles.skuText}>
-                          {product.sku} • {product.packSize} {product.unit}
-                        </Text>
-                        <Pressable
-                          onPress={() => toggleWishlistMut.mutate(product._id)}
-                          hitSlop={10}
-                        >
-                          <Heart
-                            size={18}
-                            color={inWishlist ? colors.error : colors.textMuted}
-                            fill={inWishlist ? colors.error : 'none'}
-                          />
-                        </Pressable>
-                      </View>
-                      <Text style={styles.productName} numberOfLines={2}>
-                        {product.name}
-                      </Text>
-                      <View style={styles.priceRow}>
-                        <Text style={styles.price}>{formatCurrency(price)}</Text>
-                        {product.mrp > price ? (
-                          <Text style={styles.mrp}>
-                            {formatCurrency(product.mrp)}
-                          </Text>
-                        ) : null}
-                        <StatusBadge
-                          label={availableStock > 0 ? 'IN_STOCK' : 'OUT_OF_STOCK'}
-                          tone={availableStock > 0 ? 'success' : 'danger'}
-                        />
-                      </View>
-                      <View style={styles.productActions}>
-                        <Pressable
-                          disabled={availableStock <= 0 || addToCartMut.isPending}
-                          onPress={() => addToCartMut.mutate(product._id)}
+            <View style={styles.diffBannerCard}>
+              <Image
+                source={{
+                  uri: diffSec?.imageUrl || 'https://hihello-iota.vercel.app/d.png',
+                }}
+                style={styles.diffImg}
+                resizeMode="contain"
+              />
+              <View style={styles.diffBannerFoot}>
+                <Text style={styles.diffFootText}>
+                  HOLSTEIN STANDARD • {safeDiffIdx + 1} OF {diffTabs.length}
+                </Text>
+                <Pressable onPress={() => router.push('/breed')}>
+                  <Text style={styles.diffFootLink}>Explore Breed →</Text>
+                </Pressable>
+              </View>
+            </View>
+
+            <View style={{ gap: 8, marginTop: 10 }}>
+              {diffTabs.map((tab, idx) => {
+                const Icon = tab.icon;
+                const open = idx === safeDiffIdx;
+                return (
+                  <Pressable
+                    key={`${tab.title}-${idx}`}
+                    onPress={() => setDiffIdx(idx)}
+                    style={[styles.diffTabBtn, open && styles.diffTabBtnOpen]}
+                  >
+                    <View style={styles.diffTabTop}>
+                      <View style={styles.diffTabLeft}>
+                        <View
                           style={[
-                            styles.cartMiniBtn,
-                            availableStock <= 0 && { opacity: 0.45 },
+                            styles.diffIconBox,
+                            open && { backgroundColor: colors.secondary },
                           ]}
                         >
-                          <ShoppingCart size={14} color="#FFFFFF" />
-                          <Text style={styles.cartMiniText}>
-                            {availableStock > 0 ? 'Add to Cart' : 'Out of Stock'}
-                          </Text>
-                        </Pressable>
-                        <Pressable
-                          onPress={() => router.push(`/product/${product._id}`)}
-                          style={styles.detailMiniBtn}
-                        >
-                          <Text style={styles.detailMiniText}>Details</Text>
-                        </Pressable>
+                          <Icon
+                            size={15}
+                            color={open ? '#FFFFFF' : colors.secondary}
+                          />
+                        </View>
+                        <Text style={styles.diffTabTitle}>{tab.title}</Text>
                       </View>
+                      <ChevronRight
+                        size={16}
+                        color="#7A561E"
+                        style={open ? { transform: [{ rotate: '90deg' }] } : undefined}
+                      />
+                    </View>
+                    {open && tab.description ? (
+                      <Text style={styles.diffTabDesc}>{tab.description}</Text>
+                    ) : null}
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+
+          {/* 10. Farmer & Veterinary Video Testimonials */}
+          <SectionHeader
+            title="Farmer & Veterinary Video Testimonials"
+            subtitle="TRUSTED BY DAIRY FARMERS"
+          />
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ gap: 12 }}
+          >
+            {testimonials.map((t) => {
+              const ytId = extractYoutubeId(t.videoUrl);
+              return (
+                <Pressable
+                  key={t._id}
+                  onPress={() => t.videoUrl && Linking.openURL(t.videoUrl)}
+                  style={styles.videoCard}
+                >
+                  <View style={styles.thumbWrap}>
+                    <Image
+                      source={{
+                        uri: ytId
+                          ? `https://img.youtube.com/vi/${ytId}/hqdefault.jpg`
+                          : 'https://hihello-iota.vercel.app/ab3.png',
+                      }}
+                      style={styles.thumbImg}
+                    />
+                    <View style={styles.playOverlay}>
+                      <Play size={22} color="#FFFFFF" fill="#FFFFFF" />
                     </View>
                   </View>
-                </AppCard>
+                  <View style={{ padding: 10 }}>
+                    <Text style={styles.videoTitle} numberOfLines={2}>
+                      {t.authorName}
+                    </Text>
+                    <Text style={styles.videoRole} numberOfLines={1}>
+                      {t.authorRole}
+                    </Text>
+                  </View>
+                </Pressable>
               );
-            })
-          )}
+            })}
+          </ScrollView>
 
-          {/* Recommended Products */}
-          {recommendedProducts.length > 0 ? (
+          {/* 11. Product Gallery Showcase */}
+          {galleryImages.length > 0 ? (
             <View>
-              <SectionHeader title="More Feeds & Supplements" />
+              <SectionHeader title="Holstein Product Gallery" />
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
                 contentContainerStyle={{ gap: 10 }}
               >
-                {recommendedProducts.map((p) => {
-                  const price = getDisplayPrice(p);
-                  return (
-                    <AppCard
-                      key={p._id}
-                      onPress={() => router.push(`/product/${p._id}`)}
-                      style={styles.recCard}
-                    >
-                      {p.images?.[0] ? (
-                        <Image source={{ uri: p.images[0] }} style={styles.recImg} />
-                      ) : (
-                        <View style={styles.recImgPlaceholder}>
-                          <Text style={styles.catInitial}>H</Text>
-                        </View>
-                      )}
-                      <Text style={styles.recTitle} numberOfLines={2}>
-                        {p.name}
-                      </Text>
-                      <Text style={styles.recPack}>
-                        {p.packSize} {p.unit}
-                      </Text>
-                      <Text style={styles.price}>{formatCurrency(price)}</Text>
-                    </AppCard>
-                  );
-                })}
+                {galleryImages.map((src, i) => (
+                  <Image
+                    key={`${src}-${i}`}
+                    source={{ uri: src }}
+                    style={styles.galleryImg}
+                    resizeMode="cover"
+                  />
+                ))}
               </ScrollView>
             </View>
           ) : null}
+
+          {/* 12. Partner Ecosystem & Company Stats */}
+          <SectionHeader
+            title="Our Impact Across Dairy Farms"
+            subtitle="PROVEN FIELD RESULTS"
+          />
+          <View style={styles.statsGrid}>
+            {statItems.slice(0, 3).map((st, idx) => (
+              <AppCard key={idx} style={styles.statCard}>
+                <Text style={styles.statVal}>{st.value}</Text>
+                <Text style={styles.statLabel}>{st.label}</Text>
+              </AppCard>
+            ))}
+          </View>
+
+          {/* 13. Dealership Enquiry CTA */}
+          <AppCard style={styles.dealerCtaCard}>
+            <Text style={styles.dealerEyebrow}>DISTRIBUTORSHIP &amp; DEALERSHIP</Text>
+            <Text style={styles.dealerHeading}>
+              Partner With Holstein India Across Your District
+            </Text>
+            <Text style={styles.dealerDesc}>
+              Apply for an authorized feed dealership or request veterinary support directly via the Holstein app.
+            </Text>
+            <Pressable
+              onPress={() => router.push('/enquiry')}
+              style={styles.dealerBtn}
+            >
+              <Text style={styles.dealerBtnText}>Apply for Dealership / Support</Text>
+              <ArrowRight size={15} color="#2D210E" />
+            </Pressable>
+          </AppCard>
+
+          {/* 14. Trust Benefits Strip */}
+          <View style={styles.benefitsGrid}>
+            {[
+              { icon: Truck, title: 'Direct Farm Delivery', desc: 'Logistics across North India' },
+              { icon: ShieldCheck, title: '100% Quality Assured', desc: 'Lab tested & ISI certified' },
+              { icon: PackageCheck, title: 'Fresh Mill Packaging', desc: 'Moisture-proof bags' },
+              { icon: PhoneCall, title: 'Farmer Support', desc: 'Toll-Free 1800-296-5555' },
+            ].map((b) => {
+              const Icon = b.icon;
+              return (
+                <AppCard key={b.title} style={styles.benefitCard}>
+                  <Icon size={20} color={colors.primary} />
+                  <Text style={styles.benefitTitle}>{b.title}</Text>
+                  <Text style={styles.benefitDesc}>{b.desc}</Text>
+                </AppCard>
+              );
+            })}
+          </View>
         </>
       )}
 
-      {/* Promotional Popup Modal */}
+      {/* Promotional Popup Modal — Compact & Scrollable */}
       <Modal
         visible={Boolean(activePopup)}
         transparent
@@ -519,40 +1002,42 @@ export default function CustomerHomeView() {
               style={styles.popupClose}
               hitSlop={10}
             >
-              <X size={20} color={colors.text} />
+              <X size={18} color={colors.text} />
             </Pressable>
-            {activePopup?.popupImageUrl ? (
-              <Image
-                source={{ uri: activePopup.popupImageUrl }}
-                style={styles.popupImg}
-                resizeMode="cover"
-              />
-            ) : null}
-            <View style={styles.popupBody}>
-              <Text style={styles.popupTag}>LIMITED OFFER</Text>
-              <Text style={styles.popupTitle}>
-                {activePopup?.popupTitle || activePopup?.title}
-              </Text>
-              {activePopup?.popupSubtitle ? (
-                <Text style={styles.popupSub}>{activePopup.popupSubtitle}</Text>
+            <ScrollView bounces={false}>
+              {activePopup?.popupImageUrl ? (
+                <Image
+                  source={{ uri: activePopup.popupImageUrl }}
+                  style={styles.popupImg}
+                  resizeMode="cover"
+                />
               ) : null}
-              <Text style={styles.popupDesc}>
-                {activePopup?.popupDescription || activePopup?.description}
-              </Text>
-              <View style={styles.couponBox}>
-                <Text style={styles.couponBoxLabel}>COUPON CODE</Text>
-                <Text style={styles.couponBoxCode}>{activePopup?.code}</Text>
+              <View style={styles.popupBody}>
+                <Text style={styles.popupTag}>LIMITED OFFER</Text>
+                <Text style={styles.popupTitle}>
+                  {activePopup?.popupTitle || activePopup?.title}
+                </Text>
+                {activePopup?.popupSubtitle ? (
+                  <Text style={styles.popupSub}>{activePopup.popupSubtitle}</Text>
+                ) : null}
+                <Text style={styles.popupDesc}>
+                  {activePopup?.popupDescription || activePopup?.description}
+                </Text>
+                <View style={styles.couponBox}>
+                  <Text style={styles.couponBoxLabel}>COUPON CODE</Text>
+                  <Text style={styles.couponBoxCode}>{activePopup?.code}</Text>
+                </View>
+                <PrimaryButton
+                  label={activePopup?.popupCtaText || 'Apply Offer & Shop'}
+                  onPress={() => {
+                    if (activePopup) {
+                      dismissPopup(activePopup._id);
+                      applyCouponMut.mutate(activePopup.code);
+                    }
+                  }}
+                />
               </View>
-              <PrimaryButton
-                label={activePopup?.popupCtaText || 'Apply Offer & Shop'}
-                onPress={() => {
-                  if (activePopup) {
-                    dismissPopup(activePopup._id);
-                    applyCouponMut.mutate(activePopup.code);
-                  }
-                }}
-              />
-            </View>
+            </ScrollView>
           </View>
         </View>
       </Modal>
@@ -561,26 +1046,54 @@ export default function CustomerHomeView() {
 }
 
 const styles = StyleSheet.create({
-  topBar: {
+  brandBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 12,
+    gap: 10,
   },
-  greeting: {
-    fontSize: 20,
+  brandLeft: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  logo: {
+    width: 42,
+    height: 42,
+    borderRadius: 10,
+  },
+  brandTitle: {
+    fontSize: 17,
     fontWeight: '800',
     color: colors.text,
   },
-  subGreeting: {
+  brandSub: {
     fontSize: 12,
     color: colors.textMuted,
-    marginTop: 2,
+  },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  aboutChip: {
+    backgroundColor: brandTheme.goldSoft,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.full,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+  },
+  aboutChipText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: colors.secondary,
   },
   bellBtn: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
@@ -589,19 +1102,19 @@ const styles = StyleSheet.create({
   },
   bellBadge: {
     position: 'absolute',
-    top: -4,
-    right: -4,
-    minWidth: 18,
-    height: 18,
+    top: -3,
+    right: -3,
+    minWidth: 17,
+    height: 17,
     borderRadius: 9,
     backgroundColor: colors.error,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 4,
+    paddingHorizontal: 3,
   },
   bellBadgeText: {
     color: '#FFFFFF',
-    fontSize: 10,
+    fontSize: 9,
     fontWeight: '800',
   },
   searchPill: {
@@ -613,40 +1126,50 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     paddingHorizontal: 14,
-    height: 46,
+    height: 44,
   },
   searchPillText: {
-    fontSize: 14,
+    fontSize: 13,
     color: colors.textMuted,
   },
-  bannerSlide: {
+  heroSlide: {
     width: BANNER_WIDTH,
-    height: 175,
     borderRadius: radius.lg,
     overflow: 'hidden',
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  heroImg: {
+    width: '100%',
+    height: 170,
     backgroundColor: brandTheme.forest,
   },
-  bannerImg: {
-    width: '100%',
-    height: '100%',
+  heroContent: {
+    padding: 14,
+    backgroundColor: '#FAF6ED',
+    gap: 6,
   },
-  bannerOverlay: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: 'rgba(15, 41, 26, 0.72)',
-    padding: 12,
-  },
-  bannerTitle: {
-    color: '#FFFFFF',
-    fontSize: 15,
+  heroBadge: {
+    fontSize: 10,
     fontWeight: '800',
+    color: colors.secondary,
+    letterSpacing: 0.7,
   },
-  bannerSubtitle: {
-    color: '#E5E7EB',
+  heroTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: colors.text,
+  },
+  heroSubtitle: {
     fontSize: 12,
-    marginTop: 2,
+    color: colors.textSecondary,
+    lineHeight: 17,
+  },
+  heroBtnRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 4,
   },
   dotsRow: {
     flexDirection: 'row',
@@ -664,24 +1187,182 @@ const styles = StyleSheet.create({
     width: 18,
     backgroundColor: colors.primary,
   },
-  fallbackHero: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
+  quickGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    gap: 10,
   },
-  heroEyebrow: {
-    color: colors.differenceBand,
+  quickCard: {
+    width: '48.4%',
+    backgroundColor: '#FFFFFF',
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: 12,
+    alignItems: 'center',
+  },
+  quickCircle: {
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    backgroundColor: brandTheme.goldSoft,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: 3,
+    overflow: 'hidden',
+    marginBottom: 8,
+  },
+  quickImg: {
+    width: '100%',
+    height: '100%',
+    borderRadius: 32,
+  },
+  quickTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: colors.text,
+  },
+  quickDesc: {
     fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 1,
+    color: colors.textMuted,
+    textAlign: 'center',
+    marginTop: 2,
   },
-  heroHeading: {
-    color: '#FFFFFF',
-    fontSize: 19,
+  whoCard: {
+    gap: 10,
+  },
+  whoImgWrap: {
+    width: '100%',
+    aspectRatio: 1,
+    borderRadius: radius.md,
+    overflow: 'hidden',
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+  },
+  whoImg: {
+    width: '100%',
+    height: '100%',
+  },
+  whoBadge: {
+    alignSelf: 'flex-start',
+    backgroundColor: '#FAF6ED',
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  whoBadgeText: {
+    fontSize: 10,
     fontWeight: '800',
+    color: colors.primary,
+    letterSpacing: 0.9,
+  },
+  whoHeading: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: colors.text,
+  },
+  bodyText: {
+    fontSize: 13,
+    color: colors.textSecondary,
+    lineHeight: 19,
+  },
+  trustMiniRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  trustMiniCard: {
+    flex: 1,
+    backgroundColor: '#FAF6ED',
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.sm,
+    padding: 8,
+  },
+  trustMiniVal: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: colors.primary,
+  },
+  trustMiniSub: {
+    fontSize: 10,
+    color: colors.textMuted,
+    marginTop: 1,
+  },
+  ctaRow: {
+    flexDirection: 'row',
+    gap: 8,
     marginTop: 4,
   },
+  pillarCard: {
+    width: 225,
+    padding: 0,
+    overflow: 'hidden',
+    backgroundColor: '#FAF6ED',
+  },
+  pillarImg: {
+    width: '100%',
+    height: 135,
+  },
+  pillarTitle: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: colors.text,
+  },
+  pillarDesc: {
+    fontSize: 12,
+    color: colors.textSecondary,
+    marginTop: 4,
+    lineHeight: 17,
+  },
+  nutritiousSection: {
+    backgroundColor: '#FAF6ED',
+    alignItems: 'center',
+  },
+  centeredEyebrow: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: colors.secondary,
+    letterSpacing: 0.9,
+    textAlign: 'center',
+  },
+  centeredTitle: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: colors.text,
+    textAlign: 'center',
+    marginTop: 3,
+  },
+  feedCircleItem: {
+    width: 118,
+    alignItems: 'center',
+    gap: 6,
+  },
+  feedCircleBorder: {
+    width: 106,
+    height: 106,
+    borderRadius: 53,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 3,
+    borderColor: '#FFFFFF',
+    overflow: 'hidden',
+    elevation: 2,
+  },
+  feedCircleImg: {
+    width: '100%',
+    height: '100%',
+  },
+  feedCircleTitle: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: colors.text,
+    textAlign: 'center',
+  },
   offerCard: {
-    width: 210,
+    width: 205,
     backgroundColor: brandTheme.goldSoft,
     padding: 12,
   },
@@ -689,7 +1370,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    marginBottom: 6,
+    marginBottom: 4,
   },
   offerCode: {
     fontSize: 13,
@@ -704,13 +1385,13 @@ const styles = StyleSheet.create({
   offerDesc: {
     fontSize: 12,
     color: colors.textSecondary,
-    marginTop: 3,
-    marginBottom: 10,
+    marginTop: 2,
+    marginBottom: 8,
   },
   applyOfferBtn: {
     backgroundColor: colors.primary,
     borderRadius: radius.sm,
-    paddingVertical: 6,
+    paddingVertical: 7,
     alignItems: 'center',
   },
   applyOfferText: {
@@ -719,7 +1400,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   catCard: {
-    width: 96,
+    width: 92,
     backgroundColor: colors.surface,
     borderRadius: radius.md,
     borderWidth: 1,
@@ -729,157 +1410,270 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   catImg: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
+    width: 54,
+    height: 54,
+    borderRadius: 27,
   },
   catPlaceholder: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
+    width: 54,
+    height: 54,
+    borderRadius: 27,
     backgroundColor: brandTheme.greenSoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
   catInitial: {
-    fontSize: 20,
+    fontSize: 19,
     fontWeight: '800',
     color: colors.primary,
   },
   catName: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '600',
     color: colors.text,
     textAlign: 'center',
   },
-  productCard: {
-    padding: 12,
-  },
-  productRow: {
+  productGrid: {
     flexDirection: 'row',
-    gap: 12,
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    gap: 10,
   },
-  productImg: {
-    width: 86,
-    height: 86,
-    borderRadius: radius.sm,
-    backgroundColor: brandTheme.goldSoft,
+  productHalf: {
+    width: '48.4%',
   },
-  productImgPlaceholder: {
-    width: 86,
-    height: 86,
-    borderRadius: radius.sm,
-    backgroundColor: brandTheme.greenSoft,
-    alignItems: 'center',
-    justifyContent: 'center',
+  diffSection: {
+    backgroundColor: '#E2B86B',
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: '#C99C4D',
+    padding: 16,
   },
-  productTopRow: {
+  diffHeading: {
+    fontSize: 21,
+    fontWeight: '800',
+    color: '#2D210E',
+  },
+  diffSub: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#3B290F',
+    marginTop: 3,
+    marginBottom: 12,
+  },
+  diffBannerCard: {
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: '#C99C4D',
+    backgroundColor: '#FAF6ED',
+    overflow: 'hidden',
+  },
+  diffImg: {
+    width: '100%',
+    height: 195,
+    backgroundColor: '#FFFFFF',
+  },
+  diffBannerFoot: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderTopWidth: 1,
+    borderTopColor: '#E8D7B8',
   },
-  skuText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: colors.secondary,
+  diffFootText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#8D682B',
   },
-  productName: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: colors.text,
-    marginTop: 2,
+  diffFootLink: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#2D210E',
   },
-  priceRow: {
+  diffTabBtn: {
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: 'rgba(201,156,77,0.8)',
+    backgroundColor: 'rgba(255,255,255,0.68)',
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  diffTabBtnOpen: {
+    borderColor: '#7A561E',
+    backgroundColor: '#FAF6ED',
+  },
+  diffTabTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  diffTabLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    marginTop: 6,
-    flexWrap: 'wrap',
-  },
-  price: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: colors.primary,
-  },
-  mrp: {
-    fontSize: 12,
-    color: colors.textMuted,
-    textDecorationLine: 'line-through',
-  },
-  productActions: {
-    flexDirection: 'row',
-    gap: 8,
-    marginTop: 10,
-  },
-  cartMiniBtn: {
+    gap: 10,
     flex: 1,
-    flexDirection: 'row',
+  },
+  diffIconBox: {
+    width: 30,
+    height: 30,
+    borderRadius: 9,
+    backgroundColor: '#FAF6ED',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    backgroundColor: colors.primary,
-    paddingVertical: 8,
-    borderRadius: radius.sm,
   },
-  cartMiniText: {
-    color: '#FFFFFF',
+  diffTabTitle: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#2D210E',
+  },
+  diffTabDesc: {
     fontSize: 12,
-    fontWeight: '700',
+    color: '#3B290F',
+    marginTop: 8,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: '#E8D7B8',
+    lineHeight: 17,
   },
-  detailMiniBtn: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: radius.sm,
+  videoCard: {
+    width: 220,
+    backgroundColor: '#FFFFFF',
+    borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.border,
-    justifyContent: 'center',
+    overflow: 'hidden',
   },
-  detailMiniText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: colors.text,
-  },
-  recCard: {
-    width: 156,
-    padding: 10,
-  },
-  recImg: {
+  thumbWrap: {
+    position: 'relative',
     width: '100%',
-    height: 100,
-    borderRadius: radius.sm,
-    marginBottom: 8,
+    height: 124,
   },
-  recImgPlaceholder: {
+  thumbImg: {
     width: '100%',
-    height: 100,
-    borderRadius: radius.sm,
-    backgroundColor: brandTheme.greenSoft,
+    height: '100%',
+  },
+  playOverlay: {
+    position: 'absolute',
+    top: '50%',
+    left: '50%',
+    marginTop: -20,
+    marginLeft: -20,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: 'rgba(220, 38, 38, 0.9)',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 8,
   },
-  recTitle: {
+  videoTitle: {
     fontSize: 13,
     fontWeight: '700',
     color: colors.text,
   },
-  recPack: {
+  videoRole: {
     fontSize: 11,
     color: colors.textMuted,
     marginTop: 2,
-    marginBottom: 4,
+  },
+  galleryImg: {
+    width: 160,
+    height: 120,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  statsGrid: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  statCard: {
+    flex: 1,
+    alignItems: 'center',
+    padding: 10,
+  },
+  statVal: {
+    fontSize: 17,
+    fontWeight: '800',
+    color: colors.secondary,
+  },
+  statLabel: {
+    fontSize: 9,
+    fontWeight: '800',
+    color: colors.textSecondary,
+    textAlign: 'center',
+    marginTop: 3,
+  },
+  dealerCtaCard: {
+    backgroundColor: brandTheme.forest,
+    borderColor: brandTheme.forest,
+  },
+  dealerEyebrow: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: colors.differenceBand,
+    letterSpacing: 0.9,
+  },
+  dealerHeading: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    marginTop: 4,
+  },
+  dealerDesc: {
+    fontSize: 12,
+    color: '#D1D5DB',
+    marginTop: 5,
+    lineHeight: 18,
+  },
+  dealerBtn: {
+    marginTop: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: colors.differenceBand,
+    borderRadius: radius.sm,
+    paddingVertical: 10,
+  },
+  dealerBtnText: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#2D210E',
+  },
+  benefitsGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  benefitCard: {
+    width: '48.4%',
+    padding: 12,
+    gap: 4,
+  },
+  benefitTitle: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: colors.text,
+    marginTop: 4,
+  },
+  benefitDesc: {
+    fontSize: 11,
+    color: colors.textMuted,
   },
   popupBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(15, 41, 26, 0.6)',
+    backgroundColor: 'rgba(15, 41, 26, 0.65)',
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 20,
+    padding: 18,
   },
   popupCard: {
     width: '100%',
     maxWidth: 380,
+    maxHeight: '86%',
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
     overflow: 'hidden',
@@ -889,43 +1683,43 @@ const styles = StyleSheet.create({
     top: 10,
     right: 10,
     zIndex: 10,
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: 'rgba(255,255,255,0.9)',
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: 'rgba(255,255,255,0.92)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   popupImg: {
     width: '100%',
-    height: 180,
+    height: 155,
   },
   popupBody: {
-    padding: 18,
+    padding: 16,
   },
   popupTag: {
-    fontSize: 11,
+    fontSize: 10,
     fontWeight: '800',
     color: colors.secondary,
     letterSpacing: 0.8,
   },
   popupTitle: {
-    fontSize: 19,
+    fontSize: 18,
     fontWeight: '800',
     color: colors.text,
-    marginTop: 4,
+    marginTop: 3,
   },
   popupSub: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '600',
     color: colors.primary,
-    marginTop: 4,
+    marginTop: 3,
   },
   popupDesc: {
-    fontSize: 13,
+    fontSize: 12,
     color: colors.textSecondary,
-    marginTop: 8,
-    lineHeight: 19,
+    marginTop: 6,
+    lineHeight: 18,
   },
   couponBox: {
     backgroundColor: brandTheme.goldSoft,
@@ -934,7 +1728,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.sm,
     padding: 10,
     alignItems: 'center',
-    marginVertical: 14,
+    marginVertical: 12,
   },
   couponBoxLabel: {
     fontSize: 10,
@@ -942,7 +1736,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   couponBoxCode: {
-    fontSize: 17,
+    fontSize: 16,
     fontWeight: '800',
     color: colors.primary,
     marginTop: 2,

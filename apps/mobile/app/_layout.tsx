@@ -167,6 +167,10 @@ export default function RootLayout() {
               <Stack.Screen name="login" />
               <Stack.Screen name="register" />
               <Stack.Screen name="forgot-password" />
+              <Stack.Screen name="about" />
+              <Stack.Screen name="nutritious-feed" />
+              <Stack.Screen name="breed" />
+              <Stack.Screen name="enquiry" />
               <Stack.Screen name="categories" />
               <Stack.Screen name="product/[id]" />
               <Stack.Screen name="checkout" />

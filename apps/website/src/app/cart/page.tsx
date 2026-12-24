@@ -111,12 +111,14 @@ export default function CartPage() {
                   <div className="flex items-center rounded-xl border border-[#E6DEC8] bg-[#FAF8F3]">
                     <button
                       type="button"
-                      onClick={() =>
-                        item.quantity > 1
-                          ? updateQty.mutate({ productId: item.productId, quantity: item.quantity - 1 })
-                          : removeItem.mutate(item.productId)
-                      }
-                      className="px-3 py-1.5 text-sm font-bold"
+                      disabled={item.quantity <= 1 || updateQty.isPending}
+                      onClick={() => {
+                        if (item.quantity > 1) {
+                          updateQty.mutate({ productId: item.productId, quantity: item.quantity - 1 });
+                        }
+                      }}
+                      aria-label="Decrease quantity"
+                      className="px-3 py-1.5 text-sm font-bold text-gray-800 transition hover:bg-[#EFE9D8] disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       -
                     </button>

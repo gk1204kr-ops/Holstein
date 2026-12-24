@@ -3,21 +3,49 @@
 import React, { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { Clock, Mail, MapPin, Phone } from 'lucide-react';
+import { enquirySchema } from '@holstein/shared-validation';
 import { webApiClient } from '@/lib/api';
+
+type ContactFieldErrors = Partial<Record<'name' | 'email' | 'phone' | 'message', string>>;
 
 export default function ContactPage() {
   const [form, setForm] = useState({ name: '', email: '', phone: '', message: '' });
+  const [fieldErrors, setFieldErrors] = useState<ContactFieldErrors>({});
   const [done, setDone] = useState(false);
   const [error, setError] = useState('');
 
   const mutation = useMutation({
-    mutationFn: () => webApiClient.erp.submitEnquiry({ ...form, type: 'GENERAL' }),
+    mutationFn: () =>
+      webApiClient.erp.submitEnquiry({
+        name: form.name.trim(),
+        email: form.email.trim().toLowerCase(),
+        phone: form.phone.trim(),
+        message: form.message.trim(),
+        type: 'GENERAL',
+      }),
     onSuccess: () => {
       setDone(true);
       setError('');
     },
     onError: (err: Error) => setError(err.message),
   });
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    const parsed = enquirySchema.safeParse({ ...form, type: 'GENERAL' });
+    if (!parsed.success) {
+      const next: ContactFieldErrors = {};
+      for (const issue of parsed.error.issues) {
+        const k = issue.path[0] as keyof ContactFieldErrors;
+        if (k && !next[k]) next[k] = issue.message;
+      }
+      setFieldErrors(next);
+      return;
+    }
+    setFieldErrors({});
+    mutation.mutate();
+  };
 
   return (
     <div className="bg-white pb-16">
@@ -103,44 +131,64 @@ export default function ContactPage() {
             </div>
           ) : (
             <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                mutation.mutate();
-              }}
+              onSubmit={handleSubmit}
+              noValidate
               className="space-y-4 rounded-2xl border border-[#E8D7B8] bg-white p-6 shadow-sm"
             >
               <h2 className="text-lg font-bold text-[#111827]">Send an Enquiry</h2>
               {error && <div className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</div>}
-              <input
-                required
-                placeholder="Your Name"
-                value={form.name}
-                onChange={(e) => setForm({ ...form, name: e.target.value })}
-                className="w-full rounded-xl border border-[#E8D7B8] px-3.5 py-2.5 text-sm"
-              />
-              <input
-                required
-                type="email"
-                placeholder="Email"
-                value={form.email}
-                onChange={(e) => setForm({ ...form, email: e.target.value })}
-                className="w-full rounded-xl border border-[#E8D7B8] px-3.5 py-2.5 text-sm"
-              />
-              <input
-                required
-                placeholder="10-digit Mobile Number"
-                value={form.phone}
-                onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                className="w-full rounded-xl border border-[#E8D7B8] px-3.5 py-2.5 text-sm"
-              />
-              <textarea
-                required
-                rows={4}
-                placeholder="How can we help your dairy farm?"
-                value={form.message}
-                onChange={(e) => setForm({ ...form, message: e.target.value })}
-                className="w-full rounded-xl border border-[#E8D7B8] px-3.5 py-2.5 text-sm"
-              />
+              <div>
+                <input
+                  placeholder="Your Full Name"
+                  value={form.name}
+                  onChange={(e) => {
+                    setForm({ ...form, name: e.target.value });
+                    if (fieldErrors.name) setFieldErrors((p) => ({ ...p, name: undefined }));
+                  }}
+                  className="w-full rounded-xl border border-[#E8D7B8] px-3.5 py-2.5 text-sm outline-none focus:border-[#1E5B32]"
+                />
+                {fieldErrors.name && <p className="mt-1 text-xs text-red-600">{fieldErrors.name}</p>}
+              </div>
+              <div>
+                <input
+                  type="email"
+                  placeholder="Email Address"
+                  value={form.email}
+                  onChange={(e) => {
+                    setForm({ ...form, email: e.target.value });
+                    if (fieldErrors.email) setFieldErrors((p) => ({ ...p, email: undefined }));
+                  }}
+                  className="w-full rounded-xl border border-[#E8D7B8] px-3.5 py-2.5 text-sm outline-none focus:border-[#1E5B32]"
+                />
+                {fieldErrors.email && <p className="mt-1 text-xs text-red-600">{fieldErrors.email}</p>}
+              </div>
+              <div>
+                <input
+                  type="tel"
+                  maxLength={10}
+                  placeholder="10-digit Mobile Number"
+                  value={form.phone}
+                  onChange={(e) => {
+                    setForm({ ...form, phone: e.target.value.replace(/\D/g, '') });
+                    if (fieldErrors.phone) setFieldErrors((p) => ({ ...p, phone: undefined }));
+                  }}
+                  className="w-full rounded-xl border border-[#E8D7B8] px-3.5 py-2.5 text-sm outline-none focus:border-[#1E5B32]"
+                />
+                {fieldErrors.phone && <p className="mt-1 text-xs text-red-600">{fieldErrors.phone}</p>}
+              </div>
+              <div>
+                <textarea
+                  rows={4}
+                  placeholder="How can we help your dairy farm? (min 10 characters)"
+                  value={form.message}
+                  onChange={(e) => {
+                    setForm({ ...form, message: e.target.value });
+                    if (fieldErrors.message) setFieldErrors((p) => ({ ...p, message: undefined }));
+                  }}
+                  className="w-full rounded-xl border border-[#E8D7B8] px-3.5 py-2.5 text-sm outline-none focus:border-[#1E5B32]"
+                />
+                {fieldErrors.message && <p className="mt-1 text-xs text-red-600">{fieldErrors.message}</p>}
+              </div>
               <button
                 type="submit"
                 disabled={mutation.isPending}

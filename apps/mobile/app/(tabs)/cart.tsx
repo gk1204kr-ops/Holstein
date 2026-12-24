@@ -147,13 +147,19 @@ export default function MobileCartScreen() {
                   <View style={styles.qtyRow}>
                     <View style={styles.qtyControls}>
                       <Pressable
-                        onPress={() =>
-                          qtyMutation.mutate({
-                            productId: item.productId,
-                            qty: item.quantity - 1,
-                          })
-                        }
-                        style={styles.qtyBtn}
+                        disabled={item.quantity <= 1 || qtyMutation.isPending}
+                        onPress={() => {
+                          if (item.quantity > 1) {
+                            qtyMutation.mutate({
+                              productId: item.productId,
+                              qty: item.quantity - 1,
+                            });
+                          }
+                        }}
+                        style={[
+                          styles.qtyBtn,
+                          item.quantity <= 1 && { opacity: 0.4 },
+                        ]}
                       >
                         <Text style={styles.qtyBtnText}>-</Text>
                       </Pressable>
