@@ -307,7 +307,7 @@ export async function revertAuditTransaction(params: {
   });
 
   return {
-    auditLog: log.toObject(),
+    auditLog: log.toObject() as unknown as Record<string, unknown>,
     restoredEntity,
   };
 }

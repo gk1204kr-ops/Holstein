@@ -424,6 +424,18 @@ enterpriseRouter.patch('/notifications/:id/read', authenticate, async (req, res,
   }
 });
 
+const RECOVERABLE_WITHOUT_SNAPSHOT_ACTIONS = new Set<string>([
+  'SOFT_DELETE_PRODUCT',
+  'DELETE_PRODUCT',
+  'DELETE_CATEGORY',
+  'DELETE_PROMOTION',
+  'DELETE_CUSTOMER',
+  'DELETE_USER',
+  'DELETE_LEAD',
+  'ARCHIVE_LEAD',
+  'ADJUST_STOCK',
+]);
+
 enterpriseRouter.get(
   '/audit-logs',
   authenticate,
@@ -457,7 +469,13 @@ enterpriseRouter.get(
         filter.action = DELETION_ACTION_REGEX;
       }
       if (req.query.onlyReversible === 'true') {
-        filter.reversible = true;
+        filter.$or = [
+          { reversible: true },
+          {
+            entityId: { $exists: true, $ne: null },
+            action: { $in: Array.from(RECOVERABLE_WITHOUT_SNAPSHOT_ACTIONS) },
+          },
+        ];
       }
       if (req.query.reverted === 'true') {
         filter.reverted = true;
@@ -467,23 +485,82 @@ enterpriseRouter.get(
 
       if (req.query.search) {
         const rx = new RegExp(String(req.query.search).trim(), 'i');
-        filter.$or = [
-          { actorName: rx },
-          { actorRole: rx },
-          { action: rx },
-          { module: rx },
-          { entityType: rx },
-          { entityLabel: rx },
-          { entityId: rx },
-          { summary: rx },
-        ];
+        const searchClause = {
+          $or: [
+            { actorName: rx },
+            { actorRole: rx },
+            { action: rx },
+            { module: rx },
+            { entityType: rx },
+            { entityLabel: rx },
+            { entityId: rx },
+            { summary: rx },
+          ],
+        };
+        if (filter.$or) {
+          filter.$and = [{ $or: filter.$or }, searchClause];
+          delete filter.$or;
+        } else {
+          Object.assign(filter, searchClause);
+        }
       }
 
       const [logs, total] = await Promise.all([
         AuditLogModel.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),
         AuditLogModel.countDocuments(filter),
       ]);
-      return sendSuccess(res, logs, 'Audit logs fetched', 200, buildPaginationMeta(page, limit, total));
+
+      // Resolve human-readable labels for historical audit logs created before entityLabel existed
+      const productIds: string[] = [];
+      const customerIds: string[] = [];
+      const userIds: string[] = [];
+      const leadIds: string[] = [];
+
+      for (const l of logs) {
+        if (!l.entityLabel && l.entityId && /^[0-9a-fA-F]{24}$/.test(l.entityId)) {
+          if (l.entityType === 'Product') productIds.push(l.entityId);
+          else if (l.entityType === 'Customer') customerIds.push(l.entityId);
+          else if (l.entityType === 'User') userIds.push(l.entityId);
+          else if (l.entityType === 'Lead') leadIds.push(l.entityId);
+        }
+      }
+
+      const [prodDocs, custDocs, userDocs, leadDocs] = await Promise.all([
+        productIds.length > 0
+          ? ProductModel.find({ _id: { $in: productIds } }).select('name sku').lean()
+          : Promise.resolve([]),
+        customerIds.length > 0
+          ? CustomerModel.find({ _id: { $in: customerIds } }).select('name phone customerCode').lean()
+          : Promise.resolve([]),
+        userIds.length > 0
+          ? UserModel.find({ _id: { $in: userIds } }).select('name email').lean()
+          : Promise.resolve([]),
+        leadIds.length > 0
+          ? LeadModel.find({ _id: { $in: leadIds } }).select('name leadNumber phone').lean()
+          : Promise.resolve([]),
+      ]);
+
+      const labelMap = new Map<string, string>();
+      for (const p of prodDocs) labelMap.set(String(p._id), `${p.name} (${p.sku})`);
+      for (const c of custDocs) labelMap.set(String(c._id), `${c.name} (${c.customerCode || c.phone})`);
+      for (const u of userDocs) labelMap.set(String(u._id), `${u.name} (${u.email})`);
+      for (const ld of leadDocs) labelMap.set(String(ld._id), `${ld.name} (${ld.leadNumber || ld.phone})`);
+
+      const enriched = logs.map((l) => {
+        const resolvedLabel = l.entityLabel || (l.entityId ? labelMap.get(l.entityId) : undefined);
+        const effectiveReversible =
+          l.action !== 'REVERT_TRANSACTION' &&
+          (Boolean(l.reversible) ||
+            (Boolean(l.entityId) && RECOVERABLE_WITHOUT_SNAPSHOT_ACTIONS.has(l.action)));
+
+        return {
+          ...l,
+          entityLabel: resolvedLabel,
+          reversible: effectiveReversible,
+        };
+      });
+
+      return sendSuccess(res, enriched, 'Audit logs fetched', 200, buildPaginationMeta(page, limit, total));
     } catch (err) {
       return next(err);
     }
@@ -508,6 +585,13 @@ enterpriseRouter.get(
             createdAt: { $gte: cutoff },
             action: DELETION_ACTION_REGEX,
             reverted: { $ne: true },
+            $or: [
+              { reversible: true },
+              {
+                entityId: { $exists: true, $ne: null },
+                action: { $in: Array.from(RECOVERABLE_WITHOUT_SNAPSHOT_ACTIONS) },
+              },
+            ],
           }),
           AuditLogModel.countDocuments({
             createdAt: { $gte: cutoff },

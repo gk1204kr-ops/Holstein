@@ -71,7 +71,9 @@ export default function ReportsScreen({ embedded = false }: { embedded?: boolean
           { label: 'Orders Report', value: 'ORDERS' },
           { label: 'Inventory Report', value: 'INVENTORY' },
           { label: 'Target Report', value: 'TARGETS' },
-          { label: 'Farmers Report', value: 'FARMERS' },
+          ...(canAccessModule(user, MODULE_CODES.REPORTS)
+            ? [{ label: 'Farmers Report', value: 'FARMERS' as ReportTab }]
+            : []),
         ];
 
   const [activeTab, setActiveTab] = useState<ReportTab>(tabOptions[0].value);
@@ -86,6 +88,7 @@ export default function ReportsScreen({ embedded = false }: { embedded?: boolean
         .then((r) => r.data),
     enabled:
       canReports &&
+      canAccessModule(user, MODULE_CODES.REPORTS) &&
       (isFarm || isVet || activeTab === 'FARMERS'),
   });
 

@@ -213,11 +213,13 @@ export default function StaffDashboardView() {
                   label="Dairy Reports"
                   onPress={() => router.push('/ops/reports')}
                 />
-                <QuickTile
-                  icon={<Clock size={20} color={colors.warning} />}
-                  label="HRM & Leave"
-                  onPress={() => router.push('/hrm')}
-                />
+                {canAccessModule(user, MODULE_CODES.ATTENDANCE) ? (
+                  <QuickTile
+                    icon={<Clock size={20} color={colors.warning} />}
+                    label="HRM & Leave"
+                    onPress={() => router.push('/hrm')}
+                  />
+                ) : null}
               </View>
             </>
           )}
@@ -301,11 +303,13 @@ export default function StaffDashboardView() {
               label="Dairy Farms"
               onPress={() => router.push('/ops/farms')}
             />
-            <QuickTile
-              icon={<Clock size={20} color={colors.warning} />}
-              label="Attendance"
-              onPress={() => router.push('/hrm')}
-            />
+            {canAccessModule(user, MODULE_CODES.ATTENDANCE) ? (
+              <QuickTile
+                icon={<Clock size={20} color={colors.warning} />}
+                label="Attendance"
+                onPress={() => router.push('/hrm')}
+              />
+            ) : null}
           </View>
         </>
       ) : null}
@@ -412,11 +416,13 @@ export default function StaffDashboardView() {
                   label="Reports"
                   onPress={() => router.push('/ops/reports')}
                 />
-                <QuickTile
-                  icon={<Clock size={20} color={colors.primary} />}
-                  label="HRM & Leave"
-                  onPress={() => router.push('/hrm')}
-                />
+                {canAccessModule(user, MODULE_CODES.ATTENDANCE) ? (
+                  <QuickTile
+                    icon={<Clock size={20} color={colors.primary} />}
+                    label="HRM & Leave"
+                    onPress={() => router.push('/hrm')}
+                  />
+                ) : null}
               </View>
             </>
           )}
@@ -471,11 +477,13 @@ export default function StaffDashboardView() {
                   label="Vet Reports"
                   onPress={() => router.push('/ops/reports')}
                 />
-                <QuickTile
-                  icon={<Clock size={20} color={colors.warning} />}
-                  label="Attendance"
-                  onPress={() => router.push('/hrm')}
-                />
+                {canAccessModule(user, MODULE_CODES.ATTENDANCE) ? (
+                  <QuickTile
+                    icon={<Clock size={20} color={colors.warning} />}
+                    label="Attendance"
+                    onPress={() => router.push('/hrm')}
+                  />
+                ) : null}
               </View>
 
               {(dairyQuery.data?.vetRecords?.length || 0) > 0 ? (

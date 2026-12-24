@@ -17,7 +17,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { MODULES } from '@holstein/constants';
+import { MODULES, ROLES } from '@holstein/constants';
 import type { AuditLogDTO } from '@holstein/shared-types';
 import { formatDate, hasPermission } from '@holstein/shared-utils';
 import { adminApiClient } from '@/lib/api';
@@ -29,8 +29,22 @@ type AuditTabId = 'DELETIONS' | 'ALL' | 'REVERTED';
 
 const RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 
-function isDeletionAction(action: string): boolean {
-  return /(DELETE|ARCHIVE)/i.test(action);
+const RECOVERABLE_SOFT_DELETE_ACTIONS = new Set<string>([
+  'SOFT_DELETE_PRODUCT',
+  'DELETE_PRODUCT',
+  'DELETE_CATEGORY',
+  'DELETE_PROMOTION',
+  'DELETE_CUSTOMER',
+  'DELETE_USER',
+  'DELETE_LEAD',
+  'ARCHIVE_LEAD',
+  'ADJUST_STOCK',
+]);
+
+function isLogReversible(log: AuditLogDTO): boolean {
+  if (log.action === 'REVERT_TRANSACTION') return false;
+  if (Boolean(log.reversible)) return true;
+  return Boolean(log.entityId) && RECOVERABLE_SOFT_DELETE_ACTIONS.has(log.action);
 }
 
 function getDaysRemaining(createdAt: string): number {
@@ -57,10 +71,18 @@ function actionBadgeClass(action: string): string {
   return 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-500/10 dark:text-amber-300 dark:border-amber-500/30';
 }
 
+function isDeletionAction(action: string): boolean {
+  return /(DELETE|ARCHIVE)/i.test(action);
+}
+
 export default function AuditLogsPage() {
   const queryClient = useQueryClient();
   const user = useAdminAuthStore((s) => s.user);
-  const canRevert = user ? hasPermission(user, MODULES.AUDIT_LOGS, 'UPDATE') : false;
+  const canRevert = user
+    ? hasPermission(user, MODULES.AUDIT_LOGS, 'UPDATE') ||
+      user.roleCode === ROLES.SUPER_ADMIN ||
+      user.roleCode === ROLES.ADMIN
+    : false;
 
   const [tab, setTab] = useState<AuditTabId>('DELETIONS');
   const [daysWindow, setDaysWindow] = useState<'7' | '30' | 'all'>('30');
@@ -154,12 +176,13 @@ export default function AuditLogsPage() {
       cell: ({ row }) => {
         const within = isWithin30Days(row.original.createdAt);
         const daysLeft = getDaysRemaining(row.original.createdAt);
+        const reversible = isLogReversible(row.original);
         return (
           <div className="space-y-0.5">
             <div className="font-semibold text-gray-900 dark:text-slate-100">
               {formatDate(row.original.createdAt, true)}
             </div>
-            {row.original.reversible && !row.original.reverted && (
+            {reversible && !row.original.reverted && (
               <span
                 className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
                   within
@@ -252,7 +275,7 @@ export default function AuditLogsPage() {
             </span>
           );
         }
-        if (row.original.reversible && isWithin30Days(row.original.createdAt)) {
+        if (isLogReversible(row.original) && isWithin30Days(row.original.createdAt)) {
           return (
             <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-[10px] font-bold text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">
               {isDeletionAction(row.original.action) ? 'Deleted • Recoverable' : 'Reversible'}
@@ -273,9 +296,8 @@ export default function AuditLogsPage() {
         const log = row.original;
         const canRestore =
           canRevert &&
-          Boolean(log.reversible) &&
+          isLogReversible(log) &&
           !log.reverted &&
-          log.action !== 'REVERT_TRANSACTION' &&
           isWithin30Days(log.createdAt);
 
         return (
@@ -574,7 +596,7 @@ export default function AuditLogsPage() {
                         inspectLog.revertedAt || inspectLog.updatedAt,
                         true,
                       )}`
-                    : inspectLog.reversible
+                    : isLogReversible(inspectLog)
                       ? isWithin30Days(inspectLog.createdAt)
                         ? `Reversible (${getDaysRemaining(inspectLog.createdAt)} day(s) remaining)`
                         : '30-day revert window expired'
@@ -620,9 +642,8 @@ export default function AuditLogsPage() {
                 Close
               </button>
               {canRevert &&
-                inspectLog.reversible &&
+                isLogReversible(inspectLog) &&
                 !inspectLog.reverted &&
-                inspectLog.action !== 'REVERT_TRANSACTION' &&
                 isWithin30Days(inspectLog.createdAt) && (
                   <button
                     type="button"

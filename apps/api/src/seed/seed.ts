@@ -164,6 +164,7 @@ export async function runSeed() {
     { name: 'Meera Nair', email: 'hr@holstein.in', phone: '9810000009', roleCode: ROLES.HR_MANAGER, region: 'North', area: 'Ludhiana' },
     { name: 'Raghav Verma', email: 'crm@holstein.in', phone: '9810000010', roleCode: ROLES.CRM_MANAGER, region: 'North', area: 'Ludhiana', teamName: 'Punjab Field Sales' },
     { name: 'Arjun Gill', email: 'salesman@holstein.in', phone: '9810000011', roleCode: ROLES.SALESMAN, region: 'North', area: 'Ludhiana', territory: 'Punjab Central', teamName: 'Punjab Field Sales' },
+    { name: 'Karanvir Gill', email: 'salesmanager@holstein.in', phone: '9810000012', roleCode: ROLES.SALES_MANAGER, region: 'North', area: 'Ludhiana', territory: 'Punjab', teamName: 'Punjab Field Sales' },
   ];
 
   const userMap: Record<string, string> = {};
@@ -182,7 +183,10 @@ export async function runSeed() {
     );
     userMap[u.roleCode] = String(doc._id);
     if (u.roleCode !== ROLES.DEALER) {
-      const isSales = u.roleCode === ROLES.SALES_OFFICER || u.roleCode === ROLES.SALESMAN;
+      const isSales =
+        u.roleCode === ROLES.SALES_OFFICER ||
+        u.roleCode === ROLES.SALESMAN ||
+        u.roleCode === ROLES.SALES_MANAGER;
       const dept = u.roleCode.includes('HR')
         ? 'Human Resources'
         : u.roleCode.includes('SALES') || u.roleCode.includes('CRM')
