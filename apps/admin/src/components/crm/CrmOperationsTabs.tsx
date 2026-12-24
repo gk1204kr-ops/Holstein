@@ -10,6 +10,7 @@ import {
   Plus,
   Shield,
   Target,
+  Trash2,
   UserPlus,
   X,
 } from 'lucide-react';
@@ -113,6 +114,16 @@ export function CustomersTab({ salesTeam }: { salesTeam: SalesmanDTO[] }) {
     },
   });
 
+  const deleteCustomerMutation = useMutation({
+    mutationFn: (id: string) => adminApiClient.crm.deleteCustomer(id),
+    onSuccess: () => {
+      if (selectedCustomerId) setSelectedCustomerId(null);
+      queryClient.invalidateQueries({ queryKey: ['admin-customers'] });
+      queryClient.invalidateQueries({ queryKey: ['crm-dashboard'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-audit-logs'] });
+    },
+  });
+
   const updateDealerStatus = useMutation({
     mutationFn: ({ id, status }: { id: string; status: string }) =>
       adminApiClient.erp.updateDealerStatus(id, status),
@@ -161,15 +172,34 @@ export function CustomersTab({ salesTeam }: { salesTeam: SalesmanDTO[] }) {
     },
     {
       id: 'actions',
-      header: 'Profile',
+      header: 'Actions',
       cell: ({ row }) => (
-        <button
-          type="button"
-          onClick={() => setSelectedCustomerId(row.original._id)}
-          className="inline-flex items-center gap-1 rounded-lg bg-[#FDF3DB] px-2.5 py-1 text-[11px] font-bold text-[#8F6828]"
-        >
-          <Eye className="h-3.5 w-3.5" /> 360° View
-        </button>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setSelectedCustomerId(row.original._id)}
+            className="inline-flex items-center gap-1 rounded-lg bg-[#FDF3DB] px-2.5 py-1 text-[11px] font-bold text-[#8F6828] dark:bg-[#2A2213] dark:text-[#E5C17B]"
+          >
+            <Eye className="h-3.5 w-3.5" /> 360° View
+          </button>
+          <button
+            type="button"
+            disabled={deleteCustomerMutation.isPending}
+            onClick={() => {
+              if (
+                window.confirm(
+                  `Delete customer "${row.original.name}"? You can restore this customer within 30 days from Audit Logs.`,
+                )
+              ) {
+                deleteCustomerMutation.mutate(row.original._id);
+              }
+            }}
+            title="Delete customer (recoverable 30 days)"
+            className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-100 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300"
+          >
+            <Trash2 className="h-3 w-3" /> Delete
+          </button>
+        </div>
       ),
     },
   ];

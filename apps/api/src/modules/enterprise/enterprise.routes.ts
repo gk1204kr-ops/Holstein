@@ -25,7 +25,8 @@ import {
 import { authenticate } from '../../middleware/auth';
 import { requirePermission } from '../../middleware/rbac';
 import { validateBody } from '../../middleware/validate';
-import { recordAuditLog } from '../../middleware/audit';
+import { AUDIT_RETENTION_DAYS, recordAuditLog, sanitizeAuditSnapshot } from '../../middleware/audit';
+import { DELETION_ACTION_REGEX, getAuditRetentionCutoff, revertAuditTransaction } from './audit.service';
 import { AppError } from '../../utils/AppError';
 import { buildPaginationMeta, parsePagination } from '../../utils/pagination';
 import { sendSuccess } from '../../utils/apiResponse';
@@ -304,6 +305,9 @@ enterpriseRouter.patch(
   requirePermission(MODULES.USERS, PERMISSION_ACTIONS.UPDATE),
   async (req, res, next) => {
     try {
+      const existing = await UserModel.findOne({ _id: req.params.id, isDeleted: false }).lean();
+      if (!existing) return next(new AppError('User not found', 404, 'USER_NOT_FOUND'));
+
       const updates: Record<string, unknown> = {};
       if (req.body.name) updates.name = String(req.body.name).trim();
       if (req.body.phone) updates.phone = String(req.body.phone).trim();
@@ -328,14 +332,62 @@ enterpriseRouter.patch(
       if (Object.keys(empSync).length > 0) {
         await EmployeeModel.findOneAndUpdate({ userId: updated._id }, empSync);
       }
+      const prevFields: Record<string, unknown> = {};
+      for (const k of Object.keys(updates)) {
+        prevFields[k] = (existing as Record<string, unknown>)[k];
+      }
       await recordAuditLog({
         req,
         action: 'UPDATE_USER',
         module: MODULES.USERS,
         entityType: 'User',
         entityId: String(updated._id),
+        entityLabel: `${updated.name} (${updated.email})`,
+        summary: `Updated user ${updated.name}`,
+        previousState: prevFields,
+        nextState: updates,
       });
       return sendSuccess(res, updated, 'User updated');
+    } catch (err) {
+      return next(err);
+    }
+  },
+);
+
+enterpriseRouter.delete(
+  '/users/:id',
+  authenticate,
+  requirePermission(MODULES.USERS, PERMISSION_ACTIONS.DELETE),
+  async (req, res, next) => {
+    try {
+      if (String(req.params.id) === String(req.auth?.userId)) {
+        return next(new AppError('You cannot delete your own active account', 400, 'CANNOT_DELETE_SELF'));
+      }
+      const existing = await UserModel.findOne({ _id: req.params.id, isDeleted: false }).lean();
+      if (!existing) return next(new AppError('User not found', 404, 'USER_NOT_FOUND'));
+
+      await UserModel.updateOne(
+        { _id: existing._id },
+        { $set: { isDeleted: true, isActive: false } },
+      );
+      await EmployeeModel.findOneAndUpdate(
+        { userId: existing._id },
+        { $set: { isActive: false, employmentStatus: 'INACTIVE', crmAssignmentEligible: false } },
+      );
+
+      await recordAuditLog({
+        req,
+        action: 'DELETE_USER',
+        module: MODULES.USERS,
+        entityType: 'User',
+        entityId: String(existing._id),
+        entityLabel: `${existing.name} (${existing.email})`,
+        summary: `Deleted user ${existing.name} (${existing.roleCode})`,
+        reversible: true,
+        previousState: sanitizeAuditSnapshot(existing),
+      });
+
+      return sendSuccess(res, null, 'User deleted');
     } catch (err) {
       return next(err);
     }
@@ -379,11 +431,114 @@ enterpriseRouter.get(
   async (req, res, next) => {
     try {
       const { page, limit, skip } = parsePagination(req.query as Record<string, unknown>);
+      const filter: Record<string, unknown> = {};
+
+      const daysParam = String(req.query.days ?? String(AUDIT_RETENTION_DAYS)).toLowerCase();
+      if (daysParam !== 'all' && !req.query.startDate) {
+        const parsedDays = Math.max(1, Math.min(365, Number(daysParam) || AUDIT_RETENTION_DAYS));
+        filter.createdAt = { $gte: new Date(Date.now() - parsedDays * 24 * 60 * 60 * 1000) };
+      }
+
+      if (req.query.startDate || req.query.endDate) {
+        const dateFilter: Record<string, Date> = {};
+        if (req.query.startDate) dateFilter.$gte = new Date(String(req.query.startDate));
+        if (req.query.endDate) {
+          const end = new Date(String(req.query.endDate));
+          end.setHours(23, 59, 59, 999);
+          dateFilter.$lte = end;
+        }
+        filter.createdAt = dateFilter;
+      }
+
+      if (req.query.module) filter.module = String(req.query.module);
+      if (req.query.entityType) filter.entityType = String(req.query.entityType);
+      if (req.query.action) filter.action = String(req.query.action);
+      if (req.query.onlyDeletions === 'true') {
+        filter.action = DELETION_ACTION_REGEX;
+      }
+      if (req.query.onlyReversible === 'true') {
+        filter.reversible = true;
+      }
+      if (req.query.reverted === 'true') {
+        filter.reverted = true;
+      } else if (req.query.reverted === 'false') {
+        filter.reverted = { $ne: true };
+      }
+
+      if (req.query.search) {
+        const rx = new RegExp(String(req.query.search).trim(), 'i');
+        filter.$or = [
+          { actorName: rx },
+          { actorRole: rx },
+          { action: rx },
+          { module: rx },
+          { entityType: rx },
+          { entityLabel: rx },
+          { entityId: rx },
+          { summary: rx },
+        ];
+      }
+
       const [logs, total] = await Promise.all([
-        AuditLogModel.find().sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),
-        AuditLogModel.countDocuments(),
+        AuditLogModel.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),
+        AuditLogModel.countDocuments(filter),
       ]);
       return sendSuccess(res, logs, 'Audit logs fetched', 200, buildPaginationMeta(page, limit, total));
+    } catch (err) {
+      return next(err);
+    }
+  },
+);
+
+enterpriseRouter.get(
+  '/audit-logs/summary',
+  authenticate,
+  requirePermission(MODULES.AUDIT_LOGS, PERMISSION_ACTIONS.VIEW),
+  async (_req, res, next) => {
+    try {
+      const cutoff = getAuditRetentionCutoff();
+      const [totalLast30Days, deletionsLast30Days, recoverableDeletions, revertedCount] =
+        await Promise.all([
+          AuditLogModel.countDocuments({ createdAt: { $gte: cutoff } }),
+          AuditLogModel.countDocuments({
+            createdAt: { $gte: cutoff },
+            action: DELETION_ACTION_REGEX,
+          }),
+          AuditLogModel.countDocuments({
+            createdAt: { $gte: cutoff },
+            action: DELETION_ACTION_REGEX,
+            reverted: { $ne: true },
+          }),
+          AuditLogModel.countDocuments({
+            createdAt: { $gte: cutoff },
+            reverted: true,
+          }),
+        ]);
+
+      return sendSuccess(res, {
+        totalLast30Days,
+        deletionsLast30Days,
+        recoverableDeletions,
+        revertedCount,
+      });
+    } catch (err) {
+      return next(err);
+    }
+  },
+);
+
+enterpriseRouter.post(
+  '/audit-logs/:id/revert',
+  authenticate,
+  requirePermission(MODULES.AUDIT_LOGS, PERMISSION_ACTIONS.UPDATE),
+  async (req, res, next) => {
+    try {
+      const result = await revertAuditTransaction({
+        req,
+        auditLogId: req.params.id,
+        reason: typeof req.body?.reason === 'string' ? req.body.reason : undefined,
+      });
+      return sendSuccess(res, result, 'Transaction reverted and record restored');
     } catch (err) {
       return next(err);
     }

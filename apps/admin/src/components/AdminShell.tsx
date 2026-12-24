@@ -14,6 +14,7 @@ import {
   FileText,
   Fingerprint,
   FlaskConical,
+  History,
   LayoutDashboard,
   LogOut,
   MapPin,
@@ -57,6 +58,7 @@ const NAV_ITEMS: NavItem[] = [
   { href: '/offers', label: 'Offers & Popups', module: MODULES.PROMOTIONS, icon: Tag },
   { href: '/cms', label: 'Website CMS', module: MODULES.CMS, icon: FileText },
   { href: '/users', label: 'Users, Roles & RBAC', module: MODULES.USERS, icon: Shield },
+  { href: '/audit-logs', label: 'Audit Logs', module: MODULES.AUDIT_LOGS, icon: History },
 ];
 
 const THEME_STORAGE_KEY = 'holstein_admin_theme';

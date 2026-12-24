@@ -1187,6 +1187,39 @@ export interface NotificationDTO {
   createdAt: string;
 }
 
+export interface AuditLogDTO {
+  _id: string;
+  actorId?: string;
+  actorName?: string;
+  actorRole?: string;
+  action: string;
+  module: string;
+  entityType: string;
+  entityId?: string;
+  entityLabel?: string;
+  summary?: string;
+  reversible?: boolean;
+  previousState?: Record<string, unknown>;
+  nextState?: Record<string, unknown>;
+  reverted?: boolean;
+  revertedAt?: string;
+  revertedById?: string;
+  revertedByName?: string;
+  revertReason?: string;
+  expiresAt?: string;
+  metadata?: Record<string, unknown>;
+  ipAddress?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AuditLogSummaryDTO {
+  totalLast30Days: number;
+  deletionsLast30Days: number;
+  recoverableDeletions: number;
+  revertedCount: number;
+}
+
 export interface AdminDashboardMetricsDTO {
   kpis: {
     totalRevenue: number;

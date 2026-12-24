@@ -18,7 +18,7 @@ import {
 import { authenticate, optionalAuthenticate } from '../../middleware/auth';
 import { requirePermission } from '../../middleware/rbac';
 import { validateBody } from '../../middleware/validate';
-import { recordAuditLog } from '../../middleware/audit';
+import { recordAuditLog, sanitizeAuditSnapshot } from '../../middleware/audit';
 import { AppError } from '../../utils/AppError';
 import { buildPaginationMeta, parsePagination } from '../../utils/pagination';
 import { sendSuccess } from '../../utils/apiResponse';
@@ -71,6 +71,9 @@ catalogRouter.patch(
   requirePermission(MODULES.CATEGORIES, PERMISSION_ACTIONS.UPDATE),
   async (req, res, next) => {
     try {
+      const existing = await CategoryModel.findOne({ _id: req.params.id, isDeleted: false }).lean();
+      if (!existing) return next(new AppError('Category not found', 404, 'NOT_FOUND'));
+
       const payload = { ...req.body };
       if (payload.name && !payload.slug) {
         payload.slug = slugify(payload.name);
@@ -81,12 +84,20 @@ catalogRouter.patch(
         { new: true },
       );
       if (!updated) return next(new AppError('Category not found', 404, 'NOT_FOUND'));
+      const prevFields: Record<string, unknown> = {};
+      for (const k of Object.keys(payload)) {
+        prevFields[k] = (existing as Record<string, unknown>)[k];
+      }
       await recordAuditLog({
         req,
         action: 'UPDATE_CATEGORY',
         module: MODULES.CATEGORIES,
         entityType: 'Category',
         entityId: String(updated._id),
+        entityLabel: updated.name,
+        summary: `Updated category ${updated.name}`,
+        previousState: prevFields,
+        nextState: payload,
       });
       return sendSuccess(res, updated, 'Category updated');
     } catch (err) {
@@ -101,6 +112,8 @@ catalogRouter.delete(
   requirePermission(MODULES.CATEGORIES, PERMISSION_ACTIONS.DELETE),
   async (req, res, next) => {
     try {
+      const existing = await CategoryModel.findOne({ _id: req.params.id, isDeleted: false }).lean();
+      if (!existing) return next(new AppError('Category not found', 404, 'NOT_FOUND'));
       const deleted = await CategoryModel.findOneAndUpdate(
         { _id: req.params.id, isDeleted: false },
         { isDeleted: true, isActive: false },
@@ -113,6 +126,10 @@ catalogRouter.delete(
         module: MODULES.CATEGORIES,
         entityType: 'Category',
         entityId: String(deleted._id),
+        entityLabel: existing.name,
+        summary: `Deleted category ${existing.name}`,
+        reversible: true,
+        previousState: sanitizeAuditSnapshot(existing),
       });
       return sendSuccess(res, null, 'Category deleted');
     } catch (err) {
@@ -272,18 +289,30 @@ catalogRouter.patch(
   validateBody(productSchema.partial()),
   async (req, res, next) => {
     try {
+      const existing = await ProductModel.findOne({ _id: req.params.id, isDeleted: false }).lean();
+      if (!existing) return next(new AppError('Product not found', 404, 'PRODUCT_NOT_FOUND'));
+
       const updated = await ProductModel.findOneAndUpdate(
         { _id: req.params.id, isDeleted: false },
         req.body,
         { new: true },
       ).populate('categoryId', 'name slug');
       if (!updated) return next(new AppError('Product not found', 404, 'PRODUCT_NOT_FOUND'));
+
+      const prevFields: Record<string, unknown> = {};
+      for (const k of Object.keys(req.body || {})) {
+        prevFields[k] = (existing as Record<string, unknown>)[k];
+      }
       await recordAuditLog({
         req,
         action: 'UPDATE_PRODUCT',
         module: MODULES.PRODUCTS,
         entityType: 'Product',
         entityId: String(updated._id),
+        entityLabel: `${updated.name} (${updated.sku})`,
+        summary: `Updated product ${updated.name}`,
+        previousState: prevFields,
+        nextState: req.body,
       });
       return sendSuccess(res, updated, 'Product updated');
     } catch (err) {
@@ -298,6 +327,8 @@ catalogRouter.delete(
   requirePermission(MODULES.PRODUCTS, PERMISSION_ACTIONS.DELETE),
   async (req, res, next) => {
     try {
+      const existing = await ProductModel.findOne({ _id: req.params.id, isDeleted: false }).lean();
+      if (!existing) return next(new AppError('Product not found', 404, 'PRODUCT_NOT_FOUND'));
       const deleted = await ProductModel.findOneAndUpdate(
         { _id: req.params.id, isDeleted: false },
         { isDeleted: true, isActive: false },
@@ -310,6 +341,10 @@ catalogRouter.delete(
         module: MODULES.PRODUCTS,
         entityType: 'Product',
         entityId: String(deleted._id),
+        entityLabel: `${existing.name} (${existing.sku})`,
+        summary: `Deleted product ${existing.name} (${existing.sku})`,
+        reversible: true,
+        previousState: sanitizeAuditSnapshot(existing),
       });
       return sendSuccess(res, null, 'Product archived');
     } catch (err) {
@@ -384,19 +419,19 @@ catalogRouter.post(
         }
       }
 
-      const updatedProduct = await withTransaction(async (session) => {
+      const { product: updatedProduct, previousStock, newStock } = await withTransaction(async (session) => {
         const product = await ProductModel.findOne({ _id: productId, isDeleted: false }).session(
           session || null,
         );
         if (!product) throw new AppError('Product not found', 404, 'PRODUCT_NOT_FOUND');
 
-        const newStock = product.stockQuantity + quantityDelta;
-        if (newStock < 0) {
+        const computedStock = product.stockQuantity + quantityDelta;
+        if (computedStock < 0) {
           throw new AppError('Insufficient stock for this adjustment', 400, 'INSUFFICIENT_STOCK');
         }
 
-        const previousStock = product.stockQuantity;
-        product.stockQuantity = newStock;
+        const prevStock = product.stockQuantity;
+        product.stockQuantity = computedStock;
         await product.save({ session: session || undefined });
 
         await StockMovementModel.create(
@@ -405,8 +440,8 @@ catalogRouter.post(
               productId: product._id,
               movementType,
               quantityDelta,
-              previousStock,
-              newStock,
+              previousStock: prevStock,
+              newStock: computedStock,
               referenceType: 'ManualAdjustment',
               note,
               idempotencyKey,
@@ -416,7 +451,7 @@ catalogRouter.post(
           { session: session || undefined },
         );
 
-        return product;
+        return { product, previousStock: prevStock, newStock: computedStock };
       });
 
       await recordAuditLog({
@@ -425,7 +460,12 @@ catalogRouter.post(
         module: MODULES.INVENTORY,
         entityType: 'Product',
         entityId: String(productId),
-        metadata: { movementType, quantityDelta },
+        entityLabel: `${updatedProduct.name} (${updatedProduct.sku})`,
+        summary: `Stock adjusted by ${quantityDelta >= 0 ? `+${quantityDelta}` : quantityDelta} (${previousStock} -> ${newStock})`,
+        reversible: true,
+        previousState: { stockQuantity: previousStock },
+        nextState: { stockQuantity: newStock },
+        metadata: { movementType, quantityDelta, previousStock, newStock },
       });
 
       return sendSuccess(res, updatedProduct, 'Stock adjusted');
@@ -558,18 +598,33 @@ catalogRouter.patch(
   validateBody(promotionSchema.partial()),
   async (req, res, next) => {
     try {
+      const existing = await PromotionModel.findOne({
+        _id: req.params.id,
+        isDeleted: { $ne: true },
+      }).lean();
+      if (!existing) return next(new AppError('Promotion not found', 404, 'NOT_FOUND'));
+
       const updated = await PromotionModel.findOneAndUpdate(
         { _id: req.params.id, isDeleted: { $ne: true } },
         req.body,
         { new: true },
       );
       if (!updated) return next(new AppError('Promotion not found', 404, 'NOT_FOUND'));
+
+      const prevFields: Record<string, unknown> = {};
+      for (const k of Object.keys(req.body || {})) {
+        prevFields[k] = (existing as Record<string, unknown>)[k];
+      }
       await recordAuditLog({
         req,
         action: 'UPDATE_PROMOTION',
         module: MODULES.PROMOTIONS,
         entityType: 'Promotion',
         entityId: String(updated._id),
+        entityLabel: `${updated.title} (${updated.code})`,
+        summary: `Updated promotion ${updated.code}`,
+        previousState: prevFields,
+        nextState: req.body,
       });
       return sendSuccess(res, updated, 'Promotion updated');
     } catch (err) {
@@ -584,6 +639,11 @@ catalogRouter.delete(
   requirePermission(MODULES.PROMOTIONS, PERMISSION_ACTIONS.DELETE),
   async (req, res, next) => {
     try {
+      const existing = await PromotionModel.findOne({
+        _id: req.params.id,
+        isDeleted: { $ne: true },
+      }).lean();
+      if (!existing) return next(new AppError('Promotion not found', 404, 'NOT_FOUND'));
       const deleted = await PromotionModel.findOneAndUpdate(
         { _id: req.params.id, isDeleted: { $ne: true } },
         { isDeleted: true, isActive: false },
@@ -596,6 +656,10 @@ catalogRouter.delete(
         module: MODULES.PROMOTIONS,
         entityType: 'Promotion',
         entityId: String(deleted._id),
+        entityLabel: `${existing.title} (${existing.code})`,
+        summary: `Deleted promotion ${existing.code}`,
+        reversible: true,
+        previousState: sanitizeAuditSnapshot(existing),
       });
       return sendSuccess(res, null, 'Promotion deleted');
     } catch (err) {

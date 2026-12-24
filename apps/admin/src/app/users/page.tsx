@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, CheckSquare, RotateCcw, Save, ShieldCheck, Square, Users, X } from 'lucide-react';
+import { Check, CheckSquare, RotateCcw, Save, ShieldCheck, Square, Trash2, Users, X } from 'lucide-react';
 import {
   DEFAULT_ROLE_PERMISSIONS,
   MODULES,
@@ -305,6 +305,23 @@ export default function UsersAndRolesPage() {
     },
     onError: (err: Error) => {
       setFeedback({ type: 'error', text: err.message || 'Failed to update user role' });
+    },
+  });
+
+  const deleteUserMutation = useMutation({
+    mutationFn: (id: string) => adminApiClient.erp.deleteUser(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-users'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-hrm-employees'] });
+      queryClient.invalidateQueries({ queryKey: ['crm-sales-team'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-audit-logs'] });
+      setFeedback({
+        type: 'success',
+        text: 'User account removed. You can restore it within 30 days from Audit Logs.',
+      });
+    },
+    onError: (err: Error) => {
+      setFeedback({ type: 'error', text: err.message || 'Failed to delete user' });
     },
   });
 
@@ -650,22 +667,24 @@ export default function UsersAndRolesPage() {
           </form>
 
           <div className="grid gap-6 lg:grid-cols-3">
-            <div className="rounded-2xl border border-[#E6DEC8] bg-white p-5 shadow-sm lg:col-span-2">
-              <h2 className="mb-3 text-base font-bold text-gray-900">
+            <div className="rounded-2xl border border-[#E6DEC8] bg-white p-5 shadow-sm dark:border-[#242E38] dark:bg-[#141A20] lg:col-span-2">
+              <h2 className="mb-3 text-base font-bold text-gray-900 dark:text-white">
                 Enterprise Users ({usersRes?.data?.length ?? 0})
               </h2>
               {usersLoading ? (
-                <div className="py-8 text-center text-xs text-gray-500">Loading enterprise accounts...</div>
+                <div className="py-8 text-center text-xs text-gray-500 dark:text-slate-400">
+                  Loading enterprise accounts...
+                </div>
               ) : (
-                <div className="divide-y divide-[#EFE9D8] text-xs">
+                <div className="divide-y divide-[#EFE9D8] text-xs dark:divide-[#242E38]">
                   {(usersRes?.data || []).map((u) => (
                     <div
                       key={u._id}
                       className="flex flex-wrap items-center justify-between gap-3 py-3"
                     >
                       <div>
-                        <div className="font-bold text-gray-900">{u.name}</div>
-                        <div className="text-gray-500">
+                        <div className="font-bold text-gray-900 dark:text-white">{u.name}</div>
+                        <div className="text-gray-500 dark:text-slate-400">
                           {u.email} • {u.phone}
                         </div>
                       </div>
@@ -677,7 +696,7 @@ export default function UsersAndRolesPage() {
                             onChange={(e) =>
                               updateUserRole.mutate({ id: u._id, roleCode: e.target.value })
                             }
-                            className="rounded-lg border border-[#E6DEC8] bg-[#FDF3DB] px-2.5 py-1 text-[11px] font-bold text-[#8F6828]"
+                            className="rounded-lg border border-[#E6DEC8] bg-[#FDF3DB] px-2.5 py-1 text-[11px] font-bold text-[#8F6828] dark:border-[#3A301D] dark:bg-[#2A2213] dark:text-[#E5C17B]"
                           >
                             {Object.values(ROLES)
                               .filter((r) => r !== 'CUSTOMER')
@@ -688,9 +707,28 @@ export default function UsersAndRolesPage() {
                               ))}
                           </select>
                         ) : (
-                          <span className="rounded-full bg-[#FDF3DB] px-2.5 py-0.5 font-semibold text-[#8F6828]">
+                          <span className="rounded-full bg-[#FDF3DB] px-2.5 py-0.5 font-semibold text-[#8F6828] dark:bg-[#2A2213] dark:text-[#E5C17B]">
                             {u.roleCode}
                           </span>
+                        )}
+                        {u._id !== currentUser?._id && u.roleCode !== ROLES.SUPER_ADMIN && (
+                          <button
+                            type="button"
+                            disabled={deleteUserMutation.isPending}
+                            onClick={() => {
+                              if (
+                                window.confirm(
+                                  `Delete user "${u.name}"? You can revert this deletion within 30 days from Audit Logs.`,
+                                )
+                              ) {
+                                deleteUserMutation.mutate(u._id);
+                              }
+                            }}
+                            title="Delete user (recoverable 30 days)"
+                            className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-100 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300"
+                          >
+                            <Trash2 className="h-3 w-3" /> Delete
+                          </button>
                         )}
                       </div>
                     </div>
@@ -699,17 +737,20 @@ export default function UsersAndRolesPage() {
               )}
             </div>
 
-            <div className="rounded-2xl border border-[#E6DEC8] bg-white p-5 shadow-sm">
-              <h2 className="mb-3 text-base font-bold text-gray-900">
+            <div className="rounded-2xl border border-[#E6DEC8] bg-white p-5 shadow-sm dark:border-[#242E38] dark:bg-[#141A20]">
+              <h2 className="mb-3 text-base font-bold text-gray-900 dark:text-white">
                 Active Branches ({branches.length})
               </h2>
               <div className="space-y-2 text-xs">
                 {branches.map((b) => (
-                  <div key={b._id} className="flex justify-between border-b border-[#EFE9D8] py-2">
-                    <span className="font-semibold text-gray-900">
+                  <div
+                    key={b._id}
+                    className="flex justify-between border-b border-[#EFE9D8] py-2 dark:border-[#242E38]"
+                  >
+                    <span className="font-semibold text-gray-900 dark:text-white">
                       {b.name} ({b.code})
                     </span>
-                    <span className="text-gray-500">
+                    <span className="text-gray-500 dark:text-slate-400">
                       {b.city}, {b.state}
                     </span>
                   </div>

@@ -36,7 +36,7 @@ import {
 import { authenticate } from '../../middleware/auth';
 import { requirePermission } from '../../middleware/rbac';
 import { validateBody } from '../../middleware/validate';
-import { recordAuditLog } from '../../middleware/audit';
+import { recordAuditLog, sanitizeAuditSnapshot } from '../../middleware/audit';
 import { AppError } from '../../utils/AppError';
 import { buildPaginationMeta, parsePagination } from '../../utils/pagination';
 import { sendSuccess } from '../../utils/apiResponse';
@@ -522,13 +522,65 @@ crmRouter.patch(
   requirePermission(MODULES.CUSTOMERS, PERMISSION_ACTIONS.UPDATE),
   async (req, res, next) => {
     try {
+      const existing = await CustomerModel.findOne({ _id: req.params.id, isDeleted: false }).lean();
+      if (!existing) return next(new AppError('Customer not found', 404, 'CUSTOMER_NOT_FOUND'));
+
       const updated = await CustomerModel.findOneAndUpdate(
         { _id: req.params.id, isDeleted: false },
         req.body,
         { new: true },
       ).lean();
       if (!updated) return next(new AppError('Customer not found', 404, 'CUSTOMER_NOT_FOUND'));
+
+      const prevFields: Record<string, unknown> = {};
+      for (const k of Object.keys(req.body || {})) {
+        prevFields[k] = (existing as Record<string, unknown>)[k];
+      }
+      await recordAuditLog({
+        req,
+        action: 'UPDATE_CUSTOMER',
+        module: MODULES.CUSTOMERS,
+        entityType: 'Customer',
+        entityId: String(updated._id),
+        entityLabel: `${updated.name}${updated.customerCode ? ` (${updated.customerCode})` : ''}`,
+        summary: `Updated customer ${updated.name}`,
+        previousState: prevFields,
+        nextState: req.body,
+      });
       return sendSuccess(res, updated, 'Customer updated');
+    } catch (err) {
+      return next(err);
+    }
+  },
+);
+
+crmRouter.delete(
+  '/crm/customers/:id',
+  authenticate,
+  requirePermission(MODULES.CUSTOMERS, PERMISSION_ACTIONS.DELETE),
+  async (req, res, next) => {
+    try {
+      const existing = await CustomerModel.findOne({ _id: req.params.id, isDeleted: false }).lean();
+      if (!existing) return next(new AppError('Customer not found', 404, 'CUSTOMER_NOT_FOUND'));
+
+      await CustomerModel.updateOne(
+        { _id: existing._id },
+        { $set: { isDeleted: true, isActive: false, customerStatus: 'INACTIVE' } },
+      );
+
+      await recordAuditLog({
+        req,
+        action: 'DELETE_CUSTOMER',
+        module: MODULES.CUSTOMERS,
+        entityType: 'Customer',
+        entityId: String(existing._id),
+        entityLabel: `${existing.name}${existing.customerCode ? ` (${existing.customerCode})` : ` (${existing.phone})`}`,
+        summary: `Deleted customer ${existing.name} (${existing.email})`,
+        reversible: true,
+        previousState: sanitizeAuditSnapshot(existing),
+      });
+
+      return sendSuccess(res, null, 'Customer deleted');
     } catch (err) {
       return next(err);
     }
@@ -942,6 +994,10 @@ crmRouter.patch(
         module: MODULES.LEADS,
         entityType: 'Lead',
         entityId: String(existing._id),
+        entityLabel: `${existing.name}${existing.leadNumber ? ` (${existing.leadNumber})` : ''}`,
+        summary: `Updated lead ${existing.name} (${prevStage} -> ${existing.stage})`,
+        previousState: { stage: prevStage },
+        nextState: { stage: existing.stage },
         metadata: { fromStage: prevStage, toStage: existing.stage },
       });
 
@@ -959,6 +1015,9 @@ crmRouter.delete(
   async (req, res, next) => {
     try {
       const archiveOnly = req.query.archive === 'true';
+      const existing = await LeadModel.findOne({ _id: req.params.id, isDeleted: false }).lean();
+      if (!existing) return next(new AppError('Lead not found', 404, 'LEAD_NOT_FOUND'));
+
       const updated = await LeadModel.findOneAndUpdate(
         { _id: req.params.id, isDeleted: false },
         archiveOnly ? { isArchived: true } : { isDeleted: true },
@@ -971,6 +1030,10 @@ crmRouter.delete(
         module: MODULES.LEADS,
         entityType: 'Lead',
         entityId: String(updated._id),
+        entityLabel: `${existing.name}${existing.leadNumber ? ` (${existing.leadNumber})` : ` (${existing.phone})`}`,
+        summary: `${archiveOnly ? 'Archived' : 'Deleted'} lead ${existing.name}`,
+        reversible: true,
+        previousState: sanitizeAuditSnapshot(existing),
       });
       return sendSuccess(res, null, archiveOnly ? 'Lead archived' : 'Lead deleted');
     } catch (err) {

@@ -4,6 +4,8 @@ import type {
   AnimalDTO,
   ApiResponse,
   AttendanceRecordDTO,
+  AuditLogDTO,
+  AuditLogSummaryDTO,
   AuthSessionResponse,
   AuthTokensDTO,
   AuthUserDTO,
@@ -398,6 +400,17 @@ export class HolsteinApiClient {
       this.request<AuthUserDTO>('/users', { method: 'POST', body: JSON.stringify(body) }),
     updateUser: (id: string, body: Record<string, unknown>) =>
       this.request<AuthUserDTO>(`/users/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+    deleteUser: (id: string) => this.request<null>(`/users/${id}`, { method: 'DELETE' }),
+
+    getAuditLogs: (params: Record<string, unknown> = {}) =>
+      this.request<AuditLogDTO[]>(`/audit-logs${buildQueryString(params)}`),
+    getAuditLogSummary: (params: Record<string, unknown> = {}) =>
+      this.request<AuditLogSummaryDTO>(`/audit-logs/summary${buildQueryString(params)}`),
+    revertAuditLog: (id: string, reason?: string) =>
+      this.request<{ auditLog: AuditLogDTO; restoredEntity?: unknown }>(`/audit-logs/${id}/revert`, {
+        method: 'POST',
+        body: JSON.stringify({ reason }),
+      }),
 
     getCustomers: (params: Record<string, unknown> = {}) =>
       this.request<CustomerDTO[]>(`/customers${buildQueryString(params)}`),
@@ -604,6 +617,8 @@ export class HolsteinApiClient {
       this.request<CustomerDTO>('/crm/customers', { method: 'POST', body: JSON.stringify(body) }),
     updateCustomer: (id: string, body: Record<string, unknown>) =>
       this.request<CustomerDTO>(`/crm/customers/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+    deleteCustomer: (id: string) =>
+      this.request<null>(`/crm/customers/${id}`, { method: 'DELETE' }),
     addCustomerNote: (id: string, text: string) =>
       this.request<CustomerDTO>(`/crm/customers/${id}/notes`, {
         method: 'POST',

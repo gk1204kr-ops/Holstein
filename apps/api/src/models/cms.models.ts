@@ -138,6 +138,17 @@ export interface IAuditLog extends Document {
   module: string;
   entityType: string;
   entityId?: string;
+  entityLabel?: string;
+  summary?: string;
+  reversible: boolean;
+  previousState?: Record<string, unknown>;
+  nextState?: Record<string, unknown>;
+  reverted: boolean;
+  revertedAt?: Date;
+  revertedById?: mongoose.Types.ObjectId;
+  revertedByName?: string;
+  revertReason?: string;
+  expiresAt?: Date;
   metadata?: Record<string, unknown>;
   ipAddress?: string;
 }
@@ -149,8 +160,19 @@ const auditLogSchema = new Schema<IAuditLog>(
     actorRole: { type: String },
     action: { type: String, required: true, index: true },
     module: { type: String, required: true, index: true },
-    entityType: { type: String, required: true },
-    entityId: { type: String },
+    entityType: { type: String, required: true, index: true },
+    entityId: { type: String, index: true },
+    entityLabel: { type: String },
+    summary: { type: String },
+    reversible: { type: Boolean, default: false, index: true },
+    previousState: { type: Schema.Types.Mixed },
+    nextState: { type: Schema.Types.Mixed },
+    reverted: { type: Boolean, default: false, index: true },
+    revertedAt: { type: Date },
+    revertedById: { type: Schema.Types.ObjectId },
+    revertedByName: { type: String },
+    revertReason: { type: String },
+    expiresAt: { type: Date, index: true },
     metadata: { type: Schema.Types.Mixed },
     ipAddress: { type: String },
   },

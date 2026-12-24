@@ -17,7 +17,7 @@ import {
 import { authenticate } from '../../middleware/auth';
 import { requirePermission } from '../../middleware/rbac';
 import { validateBody } from '../../middleware/validate';
-import { recordAuditLog } from '../../middleware/audit';
+import { recordAuditLog, sanitizeAuditSnapshot } from '../../middleware/audit';
 import { getCloudinaryClient } from '../../config/integrations';
 import { AppError } from '../../utils/AppError';
 import { sendSuccess } from '../../utils/apiResponse';
@@ -245,14 +245,24 @@ cmsRouter.patch(
   validateBody(bannerSchema.partial()),
   async (req, res, next) => {
     try {
+      const existing = await BannerModel.findById(req.params.id).lean();
+      if (!existing) return next(new AppError('Banner not found', 404, 'NOT_FOUND'));
       const updated = await BannerModel.findByIdAndUpdate(req.params.id, req.body, { new: true });
       if (!updated) return next(new AppError('Banner not found', 404, 'NOT_FOUND'));
+      const prevFields: Record<string, unknown> = {};
+      for (const k of Object.keys(req.body || {})) {
+        prevFields[k] = (existing as Record<string, unknown>)[k];
+      }
       await recordAuditLog({
         req,
         action: 'UPDATE_BANNER',
         module: MODULES.BANNERS,
         entityType: 'Banner',
         entityId: String(updated._id),
+        entityLabel: updated.title,
+        summary: `Updated banner ${updated.title}`,
+        previousState: prevFields,
+        nextState: req.body,
       });
       return sendSuccess(res, updated, 'Banner updated');
     } catch (err) {
@@ -275,6 +285,10 @@ cmsRouter.delete(
         module: MODULES.BANNERS,
         entityType: 'Banner',
         entityId: String(deleted._id),
+        entityLabel: deleted.title,
+        summary: `Deleted banner ${deleted.title}`,
+        reversible: true,
+        previousState: sanitizeAuditSnapshot(deleted),
       });
       return sendSuccess(res, null, 'Banner deleted');
     } catch (err) {
@@ -319,14 +333,24 @@ cmsRouter.patch(
   validateBody(testimonialSchema.partial()),
   async (req, res, next) => {
     try {
+      const existing = await TestimonialModel.findById(req.params.id).lean();
+      if (!existing) return next(new AppError('Testimonial not found', 404, 'NOT_FOUND'));
       const updated = await TestimonialModel.findByIdAndUpdate(req.params.id, req.body, { new: true });
       if (!updated) return next(new AppError('Testimonial not found', 404, 'NOT_FOUND'));
+      const prevFields: Record<string, unknown> = {};
+      for (const k of Object.keys(req.body || {})) {
+        prevFields[k] = (existing as Record<string, unknown>)[k];
+      }
       await recordAuditLog({
         req,
         action: 'UPDATE_TESTIMONIAL',
         module: MODULES.TESTIMONIALS,
         entityType: 'Testimonial',
         entityId: String(updated._id),
+        entityLabel: updated.authorName,
+        summary: `Updated testimonial by ${updated.authorName}`,
+        previousState: prevFields,
+        nextState: req.body,
       });
       return sendSuccess(res, updated, 'Testimonial updated');
     } catch (err) {
@@ -349,6 +373,10 @@ cmsRouter.delete(
         module: MODULES.TESTIMONIALS,
         entityType: 'Testimonial',
         entityId: String(deleted._id),
+        entityLabel: deleted.authorName,
+        summary: `Deleted testimonial by ${deleted.authorName}`,
+        reversible: true,
+        previousState: sanitizeAuditSnapshot(deleted),
       });
       return sendSuccess(res, null, 'Testimonial deleted');
     } catch (err) {

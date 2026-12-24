@@ -19,7 +19,7 @@ import {
 import { authenticate, type AuthenticatedContext } from '../../middleware/auth';
 import { requirePermission } from '../../middleware/rbac';
 import { validateBody } from '../../middleware/validate';
-import { recordAuditLog } from '../../middleware/audit';
+import { recordAuditLog, sanitizeAuditSnapshot } from '../../middleware/audit';
 import { AppError } from '../../utils/AppError';
 import { sendSuccess } from '../../utils/apiResponse';
 import { generateNextSequenceCode, getTodayDateIso } from '../crm/crm.service';
@@ -1362,7 +1362,19 @@ hrmRouter.delete(
   requirePermission(MODULES.HOLIDAYS, PERMISSION_ACTIONS.DELETE),
   async (req, res, next) => {
     try {
-      await HolidayModel.findByIdAndDelete(req.params.id);
+      const deleted = await HolidayModel.findByIdAndDelete(req.params.id);
+      if (!deleted) return next(new AppError('Holiday not found', 404, 'HOLIDAY_NOT_FOUND'));
+      await recordAuditLog({
+        req,
+        action: 'DELETE_HOLIDAY',
+        module: MODULES.HOLIDAYS,
+        entityType: 'Holiday',
+        entityId: String(deleted._id),
+        entityLabel: deleted.name,
+        summary: `Deleted holiday ${deleted.name}`,
+        reversible: true,
+        previousState: sanitizeAuditSnapshot(deleted),
+      });
       return sendSuccess(res, null, 'Holiday deleted');
     } catch (err) {
       return next(err);

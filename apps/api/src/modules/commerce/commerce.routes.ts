@@ -513,6 +513,9 @@ commerceRouter.patch(
   validateBody(updateOrderStatusSchema),
   async (req, res, next) => {
     try {
+      const existing = await OrderModel.findById(req.params.id)
+        .select('orderStatus orderNumber')
+        .lean();
       const updated = await commerceService.updateOrderStatusByAdmin({
         orderId: req.params.id,
         nextStatus: req.body.status,
@@ -525,7 +528,12 @@ commerceRouter.patch(
         module: MODULES.ORDERS,
         entityType: 'Order',
         entityId: String(updated._id),
-        metadata: { status: req.body.status },
+        entityLabel: existing?.orderNumber || updated.orderNumber || String(updated._id),
+        summary: `Order status changed from ${existing?.orderStatus || 'UNKNOWN'} to ${req.body.status}`,
+        reversible: Boolean(existing?.orderStatus),
+        previousState: existing ? { orderStatus: existing.orderStatus } : undefined,
+        nextState: { orderStatus: req.body.status },
+        metadata: { previousStatus: existing?.orderStatus, status: req.body.status },
       });
       return sendSuccess(res, updated, 'Order status updated');
     } catch (err) {
