@@ -400,13 +400,13 @@ export default async function HomePage() {
         </section>
       )}
 
-      {/* 3. Who We Are Split Section matching hihello-iota.vercel.app (Rich Text CMS Enabled) */}
+      {/* 3. Who We Are Split Section matching hihello-iota.vercel.app (Top-Aligned, Zero Dead Space) */}
       {isVisible(about) && (
-        <section className="w-full overflow-hidden bg-white py-10 sm:py-16 md:py-20">
+        <section className="w-full overflow-hidden bg-white py-10 sm:py-14">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div className="grid grid-cols-1 items-center gap-6 sm:gap-8 md:grid-cols-12 lg:gap-12">
-              <div className="flex items-center justify-center md:col-span-5 lg:col-span-6">
-                <div className="w-full max-w-[460px] overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm sm:shadow-md">
+            <div className="grid grid-cols-1 items-start gap-6 sm:gap-8 md:grid-cols-12 lg:gap-10">
+              <div className="flex items-start justify-center md:col-span-5">
+                <div className="w-full max-w-[420px] overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm sm:shadow-md">
                   <img
                     src={about?.imageUrl || 'https://hihello-iota.vercel.app/ab1.png'}
                     alt="Holstein Nutrition Who We Are"
@@ -415,13 +415,13 @@ export default async function HomePage() {
                 </div>
               </div>
 
-              <div className="space-y-4 sm:space-y-5 md:col-span-7 lg:col-span-6">
+              <div className="space-y-4 sm:space-y-5 md:col-span-7">
                 {aboutSubtitle && (
                   <div className="inline-block rounded-md border border-[#E8D7B8] bg-[#FAF6ED] px-3 py-1 text-xs font-bold uppercase tracking-widest text-[#1E5B32]">
                     {aboutSubtitle}
                   </div>
                 )}
-                <h2 className="text-2xl font-bold leading-tight tracking-tight text-gray-900 sm:text-3xl lg:text-4xl">
+                <h2 className="text-2xl font-extrabold leading-tight tracking-tight text-gray-900 sm:text-3xl lg:text-4xl">
                   {about?.title || 'Building the Future of Dairy in India'}
                 </h2>
                 <RichHtmlContent
@@ -434,13 +434,35 @@ export default async function HomePage() {
                   }
                   className="text-sm leading-relaxed text-gray-600 md:text-base"
                 />
+
+                <div className="grid grid-cols-1 gap-3 pt-1 sm:grid-cols-3">
+                  <div className="rounded-xl border border-[#E8D7B8] bg-[#FAF6ED]/70 p-3.5 transition hover:border-[#A37835] hover:bg-[#FAF6ED]">
+                    <div className="text-sm font-extrabold text-[#1E5B32]">MMC Group</div>
+                    <div className="mt-0.5 text-xs text-gray-600">Trusted legacy since 2001</div>
+                  </div>
+                  <div className="rounded-xl border border-[#E8D7B8] bg-[#FAF6ED]/70 p-3.5 transition hover:border-[#A37835] hover:bg-[#FAF6ED]">
+                    <div className="text-sm font-extrabold text-[#1E5B32]">Lab Tested</div>
+                    <div className="mt-0.5 text-xs text-gray-600">Balanced bypass nutrition</div>
+                  </div>
+                  <div className="rounded-xl border border-[#E8D7B8] bg-[#FAF6ED]/70 p-3.5 transition hover:border-[#A37835] hover:bg-[#FAF6ED]">
+                    <div className="text-sm font-extrabold text-[#1E5B32]">200+ Farms</div>
+                    <div className="mt-0.5 text-xs text-gray-600">Across North India</div>
+                  </div>
+                </div>
+
                 {pickField(about, 'ctaLabel', 'Explore About Us →') && (
-                  <div className="pt-1">
+                  <div className="flex flex-wrap items-center gap-3 pt-1">
                     <Link
                       href={about?.ctaHref || '/about'}
-                      className="inline-flex items-center gap-2 text-sm font-bold text-[#1E5B32] transition hover:text-[#143D22]"
+                      className="inline-flex items-center gap-2 rounded-xl bg-[#1E5B32] px-5 py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-[#143D22]"
                     >
                       {pickField(about, 'ctaLabel', 'Explore About Us →')}
+                    </Link>
+                    <Link
+                      href="/products"
+                      className="inline-flex items-center gap-2 rounded-xl border border-[#E8D7B8] bg-[#FAF6ED] px-5 py-2.5 text-sm font-bold text-[#7A561E] transition hover:bg-[#E8D7B8]/60"
+                    >
+                      Browse Feeds
                     </Link>
                   </div>
                 )}

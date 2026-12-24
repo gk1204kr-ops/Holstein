@@ -87,9 +87,9 @@ export function HolsteinDifferenceTabs({
       : 'object-contain';
 
   return (
-    <section className="border-y border-[#C99C4D] bg-[#E2B86B] py-10 sm:py-14">
+    <section className="border-y border-[#C99C4D] bg-[#E2B86B] py-10 sm:py-12">
       <div className="mx-auto max-w-7xl px-4 sm:px-6">
-        <div className="mb-7 flex flex-col justify-between gap-4 md:flex-row md:items-end">
+        <div className="mb-5 flex flex-col justify-between gap-4 md:flex-row md:items-end">
           <div>
             <h2 className="text-2xl font-extrabold tracking-tight text-[#2D210E] sm:text-3xl lg:text-4xl">
               {title}
@@ -106,8 +106,8 @@ export function HolsteinDifferenceTabs({
           </Link>
         </div>
 
-        {/* Balanced 6/6 split centered vertically with zero vacant white bars */}
-        <div className="grid items-center gap-6 lg:grid-cols-12 lg:gap-8">
+        {/* Top-aligned 6/6 split so cards start directly below the header without blank vertical gap */}
+        <div className="grid items-start gap-6 lg:grid-cols-12 lg:gap-8">
           {/* Left Vertical Accordion Cards Column */}
           <div className="order-2 space-y-2.5 lg:order-1 lg:col-span-6">
             {tabs.map((tab, idx) => {
