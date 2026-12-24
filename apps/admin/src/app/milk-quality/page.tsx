@@ -8,6 +8,7 @@ import type { MilkQualityRecordDTO } from '@holstein/shared-types';
 import { formatDate } from '@holstein/shared-utils';
 import { adminApiClient } from '@/lib/api';
 import { DataTable } from '@/components/DataTable';
+import { validateMilkQualityForm } from '@/lib/validation';
 
 export default function MilkQualityPage() {
   const queryClient = useQueryClient();
@@ -16,6 +17,7 @@ export default function MilkQualityPage() {
   const [snfPercent, setSnfPercent] = useState('8.8');
   const [proteinPercent, setProteinPercent] = useState('3.4');
   const [result, setResult] = useState<'PASSED' | 'RETEST_REQUIRED' | 'FAILED'>('PASSED');
+  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   const { data: farms = [] } = useQuery({
     queryKey: ['admin-farms'],
@@ -28,15 +30,29 @@ export default function MilkQualityPage() {
   });
 
   const createTest = useMutation({
-    mutationFn: () =>
-      adminApiClient.erp.createMilkQualityRecord({
-        farmId: farmId || farms[0]?._id,
+    mutationFn: () => {
+      const resolvedFarmId = farmId || farms[0]?._id || '';
+      validateMilkQualityForm({
+        farmId: resolvedFarmId,
+        fatPercent,
+        snfPercent,
+        proteinPercent,
+      });
+      return adminApiClient.erp.createMilkQualityRecord({
+        farmId: resolvedFarmId,
         fatPercent: Number(fatPercent),
         snfPercent: Number(snfPercent),
         proteinPercent: Number(proteinPercent),
         result,
-      }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin-milk-quality'] }),
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-milk-quality'] });
+      setFeedback({ type: 'success', text: 'Milk quality lab result recorded cleanly.' });
+    },
+    onError: (err: Error) => {
+      setFeedback({ type: 'error', text: err.message || 'Failed to record lab result.' });
+    },
   });
 
   const avgs = useMemo(() => {
@@ -118,25 +134,56 @@ export default function MilkQualityPage() {
         <div className="rounded-2xl border border-[#E6DEC8] bg-white p-5 text-xs">
           <h2 className="mb-3 text-base font-bold">Log Quality Lab Test</h2>
           <div className="space-y-3">
-            <select
-              value={farmId || farms[0]?._id || ''}
-              onChange={(e) => setFarmId(e.target.value)}
-              className="w-full rounded-xl border border-[#E6DEC8] px-3 py-2"
+            {feedback && (
+              <div
+                className={`rounded-xl border px-3 py-2 text-[11px] font-medium ${
+                  feedback.type === 'success'
+                    ? 'border-green-200 bg-green-50 text-green-800'
+                    : 'border-red-200 bg-red-50 text-red-700'
+                }`}
+              >
+                {feedback.text}
+              </div>
+            )}
+            <div>
+              <label className="mb-1 block font-semibold">Farm <span className="text-red-500">*</span></label>
+              <select
+                value={farmId || farms[0]?._id || ''}
+                onChange={(e) => setFarmId(e.target.value)}
+                className="w-full rounded-xl border border-[#E6DEC8] px-3 py-2"
+              >
+                {farms.map((f) => (
+                  <option key={f._id} value={f._id}>{f.name}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block font-semibold">FAT % <span className="text-red-500">*</span></label>
+              <input type="number" step="0.1" placeholder="FAT %" value={fatPercent} onChange={(e) => setFatPercent(e.target.value)} className="w-full rounded-xl border px-3 py-2" />
+            </div>
+            <div>
+              <label className="mb-1 block font-semibold">SNF % <span className="text-red-500">*</span></label>
+              <input type="number" step="0.1" placeholder="SNF %" value={snfPercent} onChange={(e) => setSnfPercent(e.target.value)} className="w-full rounded-xl border px-3 py-2" />
+            </div>
+            <div>
+              <label className="mb-1 block font-semibold">Protein % <span className="text-red-500">*</span></label>
+              <input type="number" step="0.1" placeholder="Protein %" value={proteinPercent} onChange={(e) => setProteinPercent(e.target.value)} className="w-full rounded-xl border px-3 py-2" />
+            </div>
+            <div>
+              <label className="mb-1 block font-semibold">Result <span className="text-red-500">*</span></label>
+              <select value={result} onChange={(e) => setResult(e.target.value as typeof result)} className="w-full rounded-xl border px-3 py-2">
+                <option value="PASSED">PASSED</option>
+                <option value="RETEST_REQUIRED">RETEST_REQUIRED</option>
+                <option value="FAILED">FAILED</option>
+              </select>
+            </div>
+            <button
+              type="button"
+              disabled={createTest.isPending}
+              onClick={() => createTest.mutate()}
+              className="w-full rounded-xl bg-[#A57C36] py-2.5 font-bold text-white disabled:opacity-50"
             >
-              {farms.map((f) => (
-                <option key={f._id} value={f._id}>{f.name}</option>
-              ))}
-            </select>
-            <input type="number" step="0.1" placeholder="FAT %" value={fatPercent} onChange={(e) => setFatPercent(e.target.value)} className="w-full rounded-xl border px-3 py-2" />
-            <input type="number" step="0.1" placeholder="SNF %" value={snfPercent} onChange={(e) => setSnfPercent(e.target.value)} className="w-full rounded-xl border px-3 py-2" />
-            <input type="number" step="0.1" placeholder="Protein %" value={proteinPercent} onChange={(e) => setProteinPercent(e.target.value)} className="w-full rounded-xl border px-3 py-2" />
-            <select value={result} onChange={(e) => setResult(e.target.value as typeof result)} className="w-full rounded-xl border px-3 py-2">
-              <option value="PASSED">PASSED</option>
-              <option value="RETEST_REQUIRED">RETEST_REQUIRED</option>
-              <option value="FAILED">FAILED</option>
-            </select>
-            <button type="button" onClick={() => createTest.mutate()} className="w-full rounded-xl bg-[#A57C36] py-2.5 font-bold text-white">
-              Record Lab Result
+              {createTest.isPending ? 'Recording...' : 'Record Lab Result'}
             </button>
           </div>
         </div>

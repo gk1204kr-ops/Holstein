@@ -8,10 +8,12 @@ import { CASE_SEVERITIES } from '@holstein/constants';
 import { formatDate } from '@holstein/shared-utils';
 import { adminApiClient } from '@/lib/api';
 import { DataTable } from '@/components/DataTable';
+import { validateVeterinaryForm } from '@/lib/validation';
 
 export default function VeterinaryPage() {
   const queryClient = useQueryClient();
   const [showForm, setShowForm] = useState(false);
+  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [form, setForm] = useState({
     animalId: '',
     farmId: '',
@@ -43,15 +45,31 @@ export default function VeterinaryPage() {
   });
 
   const createVet = useMutation({
-    mutationFn: () =>
-      adminApiClient.erp.createVeterinaryRecord({
+    mutationFn: () => {
+      const resolvedAnimalId = form.animalId || animals[0]?._id || '';
+      const resolvedFarmId = form.farmId || farms[0]?._id || '';
+      validateVeterinaryForm({
+        animalId: resolvedAnimalId,
+        farmId: resolvedFarmId,
+        issue: form.issue,
+        treatmentGiven: form.treatmentGiven,
+      });
+      return adminApiClient.erp.createVeterinaryRecord({
         ...form,
-        animalId: form.animalId || animals[0]?._id,
-        farmId: form.farmId || farms[0]?._id,
-      }),
+        animalId: resolvedAnimalId,
+        farmId: resolvedFarmId,
+        issue: form.issue.trim(),
+        treatmentGiven: form.treatmentGiven.trim(),
+      });
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin-vet-records'] });
       setShowForm(false);
+      setForm({ ...form, issue: '', treatmentGiven: '' });
+      setFeedback({ type: 'success', text: 'Veterinary treatment record logged cleanly.' });
+    },
+    onError: (err: Error) => {
+      setFeedback({ type: 'error', text: err.message || 'Failed to log veterinary record.' });
     },
   });
 
@@ -67,47 +85,136 @@ export default function VeterinaryPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Veterinary & Medicine Management</h1>
-          <p className="text-xs text-gray-600">Monitor animal health cases, log treatments, and track medicine stock.</p>
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
+            Veterinary &amp; Medicine Management
+          </h1>
+          <p className="text-xs text-gray-600 dark:text-slate-400">
+            Monitor animal health cases, log treatments, and track medicine stock.
+          </p>
         </div>
         <button
           type="button"
-          onClick={() => setShowForm((v) => !v)}
+          onClick={() => {
+            setFeedback(null);
+            setShowForm((v) => !v);
+          }}
           className="rounded-xl bg-[#A57C36] px-4 py-2 text-xs font-bold text-white"
         >
           + Log Treatment / Case
         </button>
       </div>
 
+      {feedback && (
+        <div
+          className={`rounded-xl border px-4 py-3 text-xs font-medium ${
+            feedback.type === 'success'
+              ? 'border-green-200 bg-green-50 text-green-800'
+              : 'border-red-200 bg-red-50 text-red-700'
+          }`}
+        >
+          {feedback.text}
+        </div>
+      )}
+
       {showForm && (
-        <div className="grid gap-3 rounded-2xl border border-[#E6DEC8] bg-white p-5 sm:grid-cols-3 text-xs">
-          <select value={form.animalId || animals[0]?._id || ''} onChange={(e) => setForm({ ...form, animalId: e.target.value })} className="rounded-xl border px-3 py-2">
-            {animals.map((a) => <option key={a._id} value={a._id}>{a.animalCode} — {a.name}</option>)}
-          </select>
-          <select value={form.farmId || farms[0]?._id || ''} onChange={(e) => setForm({ ...form, farmId: e.target.value })} className="rounded-xl border px-3 py-2">
-            {farms.map((f) => <option key={f._id} value={f._id}>{f.name}</option>)}
-          </select>
-          <select value={form.severity} onChange={(e) => setForm({ ...form, severity: e.target.value })} className="rounded-xl border px-3 py-2">
-            {CASE_SEVERITIES.map((s) => <option key={s} value={s}>{s}</option>)}
-          </select>
-          <input placeholder="Health Issue (e.g. Mastitis)" value={form.issue} onChange={(e) => setForm({ ...form, issue: e.target.value })} className="rounded-xl border px-3 py-2" />
-          <input placeholder="Treatment Given" value={form.treatmentGiven} onChange={(e) => setForm({ ...form, treatmentGiven: e.target.value })} className="rounded-xl border px-3 py-2" />
-          <button type="button" onClick={() => createVet.mutate()} className="rounded-xl bg-[#1E5B32] px-4 py-2 font-bold text-white">
-            Save Veterinary Record
-          </button>
+        <div className="grid gap-3 rounded-2xl border border-[#E6DEC8] bg-white p-5 text-xs dark:border-[#242E38] dark:bg-[#141A20] sm:grid-cols-3">
+          <div>
+            <label className="mb-1 block font-semibold">
+              Animal <span className="text-red-500">*</span>
+            </label>
+            <select
+              value={form.animalId || animals[0]?._id || ''}
+              onChange={(e) => setForm({ ...form, animalId: e.target.value })}
+              className="w-full rounded-xl border px-3 py-2"
+            >
+              {animals.map((a) => (
+                <option key={a._id} value={a._id}>
+                  {a.animalCode} — {a.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="mb-1 block font-semibold">
+              Farm <span className="text-red-500">*</span>
+            </label>
+            <select
+              value={form.farmId || farms[0]?._id || ''}
+              onChange={(e) => setForm({ ...form, farmId: e.target.value })}
+              className="w-full rounded-xl border px-3 py-2"
+            >
+              {farms.map((f) => (
+                <option key={f._id} value={f._id}>
+                  {f.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="mb-1 block font-semibold">
+              Severity <span className="text-red-500">*</span>
+            </label>
+            <select
+              value={form.severity}
+              onChange={(e) => setForm({ ...form, severity: e.target.value })}
+              className="w-full rounded-xl border px-3 py-2"
+            >
+              {CASE_SEVERITIES.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="mb-1 block font-semibold">
+              Health Issue <span className="text-red-500">*</span>
+            </label>
+            <input
+              placeholder="e.g. Sub-clinical Mastitis"
+              value={form.issue}
+              onChange={(e) => setForm({ ...form, issue: e.target.value })}
+              className="w-full rounded-xl border px-3 py-2"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block font-semibold">
+              Treatment Given <span className="text-red-500">*</span>
+            </label>
+            <input
+              placeholder="Antibiotic course + topical ointment"
+              value={form.treatmentGiven}
+              onChange={(e) => setForm({ ...form, treatmentGiven: e.target.value })}
+              className="w-full rounded-xl border px-3 py-2"
+            />
+          </div>
+          <div className="flex items-end">
+            <button
+              type="button"
+              disabled={createVet.isPending}
+              onClick={() => createVet.mutate()}
+              className="w-full rounded-xl bg-[#1E5B32] px-4 py-2 font-bold text-white disabled:opacity-50"
+            >
+              {createVet.isPending ? 'Saving...' : 'Save Veterinary Record'}
+            </button>
+          </div>
         </div>
       )}
 
       <DataTable columns={columns} data={records} />
 
-      <div className="rounded-2xl border border-[#E6DEC8] bg-white p-5">
+      <div className="rounded-2xl border border-[#E6DEC8] bg-white p-5 dark:border-[#242E38] dark:bg-[#141A20]">
         <h2 className="mb-3 text-base font-bold">Veterinary Medicines Inventory</h2>
         <div className="grid gap-3 sm:grid-cols-3">
           {medicines.map((m) => (
-            <div key={m._id} className="rounded-xl border border-[#EFE9D8] p-3 text-xs">
-              <div className="font-bold text-gray-900">{m.name}</div>
-              <div className="text-gray-500">Code: {m.code} • Category: {m.category}</div>
-              <div className="mt-1 font-semibold text-[#1E5B32]">Stock: {m.stockQuantity} {m.unit}</div>
+            <div key={m._id} className="rounded-xl border border-[#EFE9D8] p-3 text-xs dark:border-[#242E38]">
+              <div className="font-bold text-gray-900 dark:text-white">{m.name}</div>
+              <div className="text-gray-500">
+                Code: {m.code} • Category: {m.category}
+              </div>
+              <div className="mt-1 font-semibold text-[#1E5B32]">
+                Stock: {m.stockQuantity} {m.unit}
+              </div>
             </div>
           ))}
         </div>

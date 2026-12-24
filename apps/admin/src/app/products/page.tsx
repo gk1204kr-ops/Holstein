@@ -12,6 +12,11 @@ import { DataTable } from '@/components/DataTable';
 import { ImageUploadField } from '@/components/ImageUploadField';
 import { RichTextEditor } from '@/components/RichTextEditor';
 import { downloadCsvExport } from '@/lib/exportCsv';
+import {
+  validateCategoryForm,
+  validateProductForm,
+  validateStockAdjustment,
+} from '@/lib/validation';
 
 interface ProductFormState {
   sku: string;
@@ -169,6 +174,12 @@ export default function AdminProductsPage() {
 
   const saveProduct = useMutation({
     mutationFn: async () => {
+      const resolvedCategoryId = form.categoryId || categories[0]?._id || '';
+      validateProductForm({
+        ...form,
+        categoryId: resolvedCategoryId,
+      });
+
       const nextImages = form.imageUrl.trim()
         ? [
             form.imageUrl.trim(),
@@ -179,7 +190,7 @@ export default function AdminProductsPage() {
       const payload = {
         sku: form.sku.trim().toUpperCase(),
         name: form.name.trim(),
-        categoryId: form.categoryId || categories[0]?._id,
+        categoryId: resolvedCategoryId,
         description: form.description.trim(),
         images: nextImages,
         packSize: Number(form.packSize),
@@ -230,13 +241,15 @@ export default function AdminProductsPage() {
   });
 
   const adjustStock = useMutation({
-    mutationFn: () =>
-      adminApiClient.erp.adjustStock({
+    mutationFn: () => {
+      const validDelta = validateStockAdjustment(adjustDelta, adjustTarget?.stockQuantity ?? 0);
+      return adminApiClient.erp.adjustStock({
         productId: adjustTarget!._id,
-        movementType: Number(adjustDelta) > 0 ? 'PURCHASE' : 'ADJUSTMENT_OUT',
-        quantityDelta: Number(adjustDelta),
+        movementType: validDelta > 0 ? 'PURCHASE' : 'ADJUSTMENT_OUT',
+        quantityDelta: validDelta,
         note: 'Admin stock adjustment',
-      }),
+      });
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin-products'] });
       queryClient.invalidateQueries({ queryKey: ['admin-stock-movements'] });
@@ -250,16 +263,17 @@ export default function AdminProductsPage() {
 
   const saveCategory = useMutation({
     mutationFn: async () => {
+      validateCategoryForm(catForm);
       if (editingCategory) {
         return adminApiClient.catalog.updateCategory(editingCategory._id, {
-          name: catForm.name,
-          description: catForm.description,
+          name: catForm.name.trim(),
+          description: catForm.description.trim(),
           sortOrder: Number(catForm.sortOrder),
         });
       }
       return adminApiClient.catalog.createCategory({
-        name: catForm.name,
-        description: catForm.description,
+        name: catForm.name.trim(),
+        description: catForm.description.trim(),
         sortOrder: Number(catForm.sortOrder),
         isActive: true,
       });
@@ -268,6 +282,10 @@ export default function AdminProductsPage() {
       queryClient.invalidateQueries({ queryKey: ['admin-categories'] });
       setEditingCategory(null);
       setCatForm({ name: '', description: '', sortOrder: 0 });
+      setFeedback({ type: 'success', text: 'Category saved successfully.' });
+    },
+    onError: (err: Error) => {
+      setFeedback({ type: 'error', text: err.message || 'Failed to save category' });
     },
   });
 
@@ -545,7 +563,9 @@ export default function AdminProductsPage() {
 
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 <div>
-                  <label className="mb-1 block font-semibold text-gray-600">SKU Code</label>
+                  <label className="mb-1 block font-semibold text-gray-600">
+                    SKU Code <span className="text-red-500">*</span>
+                  </label>
                   <input
                     placeholder="e.g. HN-PRIME-50"
                     value={form.sku}
@@ -554,7 +574,9 @@ export default function AdminProductsPage() {
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block font-semibold text-gray-600">Product Name</label>
+                  <label className="mb-1 block font-semibold text-gray-600">
+                    Product Name <span className="text-red-500">*</span>
+                  </label>
                   <input
                     placeholder="e.g. Xtra Milk 8000"
                     value={form.name}
@@ -563,7 +585,9 @@ export default function AdminProductsPage() {
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block font-semibold text-gray-600">Category</label>
+                  <label className="mb-1 block font-semibold text-gray-600">
+                    Category <span className="text-red-500">*</span>
+                  </label>
                   <select
                     value={form.categoryId || categories[0]?._id || ''}
                     onChange={(e) => setForm({ ...form, categoryId: e.target.value })}
@@ -577,7 +601,9 @@ export default function AdminProductsPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1 block font-semibold text-gray-600">Pack Size</label>
+                  <label className="mb-1 block font-semibold text-gray-600">
+                    Pack Size <span className="text-red-500">*</span>
+                  </label>
                   <input
                     type="number"
                     value={form.packSize}
@@ -586,7 +612,9 @@ export default function AdminProductsPage() {
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block font-semibold text-gray-600">Unit</label>
+                  <label className="mb-1 block font-semibold text-gray-600">
+                    Unit <span className="text-red-500">*</span>
+                  </label>
                   <select
                     value={form.unit}
                     onChange={(e) => setForm({ ...form, unit: e.target.value })}
@@ -600,7 +628,9 @@ export default function AdminProductsPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1 block font-semibold text-gray-600">Selling Price (₹)</label>
+                  <label className="mb-1 block font-semibold text-gray-600">
+                    Selling Price (₹) <span className="text-red-500">*</span>
+                  </label>
                   <input
                     type="number"
                     value={form.sellingPrice}
@@ -609,7 +639,9 @@ export default function AdminProductsPage() {
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block font-semibold text-gray-600">MRP (₹)</label>
+                  <label className="mb-1 block font-semibold text-gray-600">
+                    MRP (₹) <span className="text-red-500">*</span>
+                  </label>
                   <input
                     type="number"
                     value={form.mrp}
@@ -618,7 +650,9 @@ export default function AdminProductsPage() {
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block font-semibold text-gray-600">GST % / HSN Code</label>
+                  <label className="mb-1 block font-semibold text-gray-600">
+                    GST % / HSN Code <span className="text-red-500">*</span>
+                  </label>
                   <div className="flex gap-2">
                     <input
                       type="number"
@@ -639,7 +673,8 @@ export default function AdminProductsPage() {
                 </div>
                 <div>
                   <label className="mb-1 block font-semibold text-gray-600">
-                    {editingProduct ? 'Stock Quantity (Packs)' : 'Opening Stock (Packs)'}
+                    {editingProduct ? 'Stock Quantity (Packs)' : 'Opening Stock (Packs)'}{' '}
+                    <span className="text-red-500">*</span>
                   </label>
                   <input
                     type="number"
@@ -651,6 +686,7 @@ export default function AdminProductsPage() {
                 <div className="sm:col-span-2 lg:col-span-3">
                   <ImageUploadField
                     label="Product Card Image"
+                    required
                     value={form.imageUrl}
                     onChange={(url) => setForm({ ...form, imageUrl: url })}
                     guideKey="PRODUCT_CARD"
@@ -659,7 +695,8 @@ export default function AdminProductsPage() {
                 </div>
                 <div className="sm:col-span-2 lg:col-span-3">
                   <label className="mb-1.5 block font-semibold text-gray-600 dark:text-slate-300">
-                    Formatted Product Description <span className="font-normal text-gray-400">(min 10 characters)</span>
+                    Formatted Product Description <span className="text-red-500">*</span>{' '}
+                    <span className="font-normal text-gray-400">(min 10 characters)</span>
                   </label>
                   <RichTextEditor
                     value={form.description}
@@ -838,7 +875,9 @@ export default function AdminProductsPage() {
             </h2>
             <div className="space-y-3">
               <div>
-                <label className="mb-1 block font-semibold text-gray-600">Category Name</label>
+                <label className="mb-1 block font-semibold text-gray-600">
+                  Category Name <span className="text-red-500">*</span>
+                </label>
                 <input
                   placeholder="e.g. Mineral Supplements"
                   value={catForm.name}
@@ -847,7 +886,9 @@ export default function AdminProductsPage() {
                 />
               </div>
               <div>
-                <label className="mb-1 block font-semibold text-gray-600">Description</label>
+                <label className="mb-1 block font-semibold text-gray-600">
+                  Description <span className="text-red-500">*</span>
+                </label>
                 <textarea
                   rows={3}
                   placeholder="Short description of this feed category"
@@ -857,7 +898,9 @@ export default function AdminProductsPage() {
                 />
               </div>
               <div>
-                <label className="mb-1 block font-semibold text-gray-600">Sort Order</label>
+                <label className="mb-1 block font-semibold text-gray-600">
+                  Sort Order <span className="text-red-500">*</span>
+                </label>
                 <input
                   type="number"
                   value={catForm.sortOrder}
@@ -868,7 +911,7 @@ export default function AdminProductsPage() {
               <div className="flex gap-2">
                 <button
                   type="button"
-                  disabled={!catForm.name.trim() || saveCategory.isPending}
+                  disabled={saveCategory.isPending}
                   onClick={() => saveCategory.mutate()}
                   className="flex-1 rounded-xl bg-[#1E5B32] py-2.5 font-bold text-white disabled:opacity-50"
                 >

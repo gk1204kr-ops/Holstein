@@ -270,8 +270,8 @@ export default function UsersAndRolesPage() {
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
         throw new Error('Please enter a valid email address.');
       }
-      if (!/^\d{10}$/.test(normalizedPhone)) {
-        throw new Error('Please enter a valid 10-digit mobile number.');
+      if (!/^[6-9]\d{9}$/.test(normalizedPhone)) {
+        throw new Error('Please enter a valid 10-digit Indian mobile number.');
       }
       if (password.length < 8) {
         throw new Error('Password must be at least 8 characters.');

@@ -37,6 +37,17 @@ import { formatCurrency, formatDate } from '@holstein/shared-utils';
 import { adminApiClient } from '@/lib/api';
 import { DataTable } from '@/components/DataTable';
 import { downloadCsvExport } from '@/lib/exportCsv';
+import {
+  assertOrThrow,
+  isValidEmail,
+  isValidIndianPhone,
+  normalizeIndianPhone,
+  validateCrmTaskForm,
+  validateCustomerForm,
+  validateSalesPlanForm,
+  validateSalesTargetForm,
+  validateSalesVisitForm,
+} from '@/lib/validation';
 
 export function CustomersTab({ salesTeam }: { salesTeam: SalesmanDTO[] }) {
   const queryClient = useQueryClient();
@@ -85,7 +96,21 @@ export function CustomersTab({ salesTeam }: { salesTeam: SalesmanDTO[] }) {
   });
 
   const createCustomerMutation = useMutation({
-    mutationFn: () => adminApiClient.crm.createCustomer(form),
+    mutationFn: () => {
+      validateCustomerForm({
+        name: form.name,
+        phone: form.phone,
+        email: form.email,
+        region: form.region,
+        city: form.city || form.territory,
+      });
+      return adminApiClient.crm.createCustomer({
+        ...form,
+        name: form.name.trim(),
+        phone: normalizeIndianPhone(form.phone),
+        email: form.email.trim().toLowerCase(),
+      });
+    },
     onSuccess: () => {
       setShowAddCustomer(false);
       setForm({
@@ -349,10 +374,10 @@ export function CustomersTab({ salesTeam }: { salesTeam: SalesmanDTO[] }) {
             <div className="grid gap-3 sm:grid-cols-2">
               <input placeholder="Customer Name *" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="rounded-xl border border-[#E6DEC8] px-3 py-2" />
               <input placeholder="Company / Dairy Farm Name" value={form.companyName} onChange={(e) => setForm({ ...form, companyName: e.target.value })} className="rounded-xl border border-[#E6DEC8] px-3 py-2" />
-              <input placeholder="Mobile Number *" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className="rounded-xl border border-[#E6DEC8] px-3 py-2" />
+              <input placeholder="Mobile Number (10 digits) *" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className="rounded-xl border border-[#E6DEC8] px-3 py-2" />
               <input placeholder="Email Address *" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="rounded-xl border border-[#E6DEC8] px-3 py-2" />
-              <input placeholder="Region (e.g. Punjab)" value={form.region} onChange={(e) => setForm({ ...form, region: e.target.value })} className="rounded-xl border border-[#E6DEC8] px-3 py-2" />
-              <input placeholder="Territory / City" value={form.territory} onChange={(e) => setForm({ ...form, territory: e.target.value, city: e.target.value })} className="rounded-xl border border-[#E6DEC8] px-3 py-2" />
+              <input placeholder="Region (e.g. Punjab) *" value={form.region} onChange={(e) => setForm({ ...form, region: e.target.value })} className="rounded-xl border border-[#E6DEC8] px-3 py-2" />
+              <input placeholder="Territory / City *" value={form.territory} onChange={(e) => setForm({ ...form, territory: e.target.value, city: e.target.value })} className="rounded-xl border border-[#E6DEC8] px-3 py-2" />
               <select value={form.customerType} onChange={(e) => setForm({ ...form, customerType: e.target.value })} className="rounded-xl border border-[#E6DEC8] px-3 py-2">
                 {['DIRECT_FARM', 'DEALER', 'DISTRIBUTOR', 'RETAIL', 'INSTITUTIONAL'].map((t) => (
                   <option key={t} value={t}>{t}</option>
@@ -365,15 +390,20 @@ export function CustomersTab({ salesTeam }: { salesTeam: SalesmanDTO[] }) {
                 ))}
               </select>
             </div>
+            {createCustomerMutation.isError && (
+              <div className="mt-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-[11px] font-medium text-red-700">
+                {(createCustomerMutation.error as Error)?.message || 'Failed to add customer.'}
+              </div>
+            )}
             <div className="mt-4 flex justify-end gap-2">
               <button type="button" onClick={() => setShowAddCustomer(false)} className="rounded-xl border border-[#E6DEC8] px-4 py-2 font-semibold">Cancel</button>
               <button
                 type="button"
-                disabled={!form.name || !form.phone || !form.email || createCustomerMutation.isPending}
+                disabled={createCustomerMutation.isPending}
                 onClick={() => createCustomerMutation.mutate()}
                 className="rounded-xl bg-[#1E5B32] px-4 py-2 font-bold text-white disabled:opacity-40"
               >
-                Save Customer
+                {createCustomerMutation.isPending ? 'Saving...' : 'Save Customer'}
               </button>
             </div>
           </div>
@@ -468,35 +498,40 @@ export function SalesTeamTab({ salesTeam }: { salesTeam: SalesmanDTO[] }) {
   });
 
   const saveSalesman = useMutation({
-    mutationFn: () =>
-      adminApiClient.crm.upsertSalesman(
-        linkMode === 'EXISTING'
-          ? {
-              existingEmployeeId: form.existingEmployeeId,
-              roleCode: form.roleCode,
-              managerId: form.managerId,
-              teamName: form.teamName,
-              region: form.region,
-              area: form.area,
-              territory: form.territory,
-              designation: form.designation,
-              crmAssignmentEligible: form.crmAssignmentEligible,
-            }
-          : {
-              name: form.name,
-              email: form.email,
-              phone: form.phone,
-              password: form.password,
-              roleCode: form.roleCode,
-              managerId: form.managerId,
-              teamName: form.teamName,
-              region: form.region,
-              area: form.area,
-              territory: form.territory,
-              designation: form.designation,
-              crmAssignmentEligible: form.crmAssignmentEligible,
-            },
-      ),
+    mutationFn: () => {
+      if (linkMode === 'EXISTING') {
+        assertOrThrow(Boolean(form.existingEmployeeId), 'Please select an existing HRM employee.');
+        return adminApiClient.crm.upsertSalesman({
+          existingEmployeeId: form.existingEmployeeId,
+          roleCode: form.roleCode,
+          managerId: form.managerId,
+          teamName: form.teamName,
+          region: form.region,
+          area: form.area,
+          territory: form.territory,
+          designation: form.designation,
+          crmAssignmentEligible: form.crmAssignmentEligible,
+        });
+      }
+      assertOrThrow(form.name.trim().length >= 2, 'Salesman Full Name is required.');
+      assertOrThrow(isValidEmail(form.email), 'Valid Salesman Email is required.');
+      assertOrThrow(isValidIndianPhone(form.phone), 'Valid 10-digit Indian mobile number is required.');
+      assertOrThrow((form.password || '').trim().length >= 8, 'Password must be at least 8 characters.');
+      return adminApiClient.crm.upsertSalesman({
+        name: form.name.trim(),
+        email: form.email.trim().toLowerCase(),
+        phone: normalizeIndianPhone(form.phone),
+        password: form.password,
+        roleCode: form.roleCode,
+        managerId: form.managerId,
+        teamName: form.teamName,
+        region: form.region,
+        area: form.area,
+        territory: form.territory,
+        designation: form.designation,
+        crmAssignmentEligible: form.crmAssignmentEligible,
+      });
+    },
     onSuccess: () => {
       setShowAdd(false);
       setFeedback('Salesman linked with HRM Employee & ready for Round-Robin distribution.');
@@ -733,7 +768,10 @@ export function TasksTab({ leads, salesTeam }: { leads: LeadDTO[]; salesTeam: Sa
   });
 
   const createTaskMutation = useMutation({
-    mutationFn: () => adminApiClient.crm.createTask(form),
+    mutationFn: () => {
+      validateCrmTaskForm({ title: form.title, dueDate: form.dueDate });
+      return adminApiClient.crm.createTask({ ...form, title: form.title.trim() });
+    },
     onSuccess: () => {
       setShowCreate(false);
       setForm({ ...form, title: '', description: '' });
@@ -886,11 +924,16 @@ export function TasksTab({ leads, salesTeam }: { leads: LeadDTO[]; salesTeam: Sa
                 <input value={form.dueTime} onChange={(e) => setForm({ ...form, dueTime: e.target.value })} placeholder="Time e.g. 02:30 PM" className="rounded-xl border border-[#E6DEC8] px-3 py-2" />
               </div>
               <textarea rows={2} placeholder="Remarks / Agenda" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className="rounded-xl border border-[#E6DEC8] px-3 py-2" />
+              {createTaskMutation.isError && (
+                <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-[11px] font-medium text-red-700">
+                  {(createTaskMutation.error as Error)?.message || 'Failed to schedule task.'}
+                </div>
+              )}
             </div>
             <div className="mt-4 flex justify-end gap-2">
               <button type="button" onClick={() => setShowCreate(false)} className="rounded-xl border border-[#E6DEC8] px-4 py-2 font-semibold">Cancel</button>
-              <button type="button" disabled={!form.title} onClick={() => createTaskMutation.mutate()} className="rounded-xl bg-[#1E5B32] px-4 py-2 font-bold text-white disabled:opacity-40">
-                Save Task
+              <button type="button" disabled={createTaskMutation.isPending} onClick={() => createTaskMutation.mutate()} className="rounded-xl bg-[#1E5B32] px-4 py-2 font-bold text-white disabled:opacity-40">
+                {createTaskMutation.isPending ? 'Saving...' : 'Save Task'}
               </button>
             </div>
           </div>
@@ -930,18 +973,30 @@ export function PlansAndVisitsTab({ salesTeam }: { salesTeam: SalesmanDTO[] }) {
   });
 
   const createPlan = useMutation({
-    mutationFn: () =>
-      adminApiClient.crm.createPlan({
+    mutationFn: () => {
+      validateSalesPlanForm({
         title: planForm.title,
+        planDate: planForm.planDate,
+        targetName: planForm.targetName,
+        location: planForm.location,
+      });
+      return adminApiClient.crm.createPlan({
+        title: planForm.title.trim(),
         planType: planForm.planType,
         planDate: planForm.planDate,
         salesmanId: planForm.salesmanId || undefined,
         region: planForm.region,
         territory: planForm.territory,
-        items: planForm.targetName
-          ? [{ kind: 'CUSTOMER_VISIT', targetName: planForm.targetName, location: planForm.location, completed: false }]
-          : [],
-      }),
+        items: [
+          {
+            kind: 'CUSTOMER_VISIT',
+            targetName: planForm.targetName.trim(),
+            location: planForm.location.trim(),
+            completed: false,
+          },
+        ],
+      });
+    },
     onSuccess: () => {
       setPlanForm({ ...planForm, title: '', targetName: '' });
       queryClient.invalidateQueries({ queryKey: ['crm-plans'] });
@@ -959,7 +1014,17 @@ export function PlansAndVisitsTab({ salesTeam }: { salesTeam: SalesmanDTO[] }) {
   });
 
   const createVisit = useMutation({
-    mutationFn: () => adminApiClient.crm.createVisit({ ...visitForm, status: 'COMPLETED' }),
+    mutationFn: () => {
+      validateSalesVisitForm(visitForm);
+      return adminApiClient.crm.createVisit({
+        ...visitForm,
+        customerName: visitForm.customerName.trim(),
+        location: visitForm.location.trim(),
+        purpose: visitForm.purpose.trim(),
+        outcome: visitForm.outcome.trim(),
+        status: 'COMPLETED',
+      });
+    },
     onSuccess: () => {
       setVisitForm({ customerName: '', location: '', purpose: 'Feed Nutrition Consultation', outcome: '' });
       queryClient.invalidateQueries({ queryKey: ['crm-visits'] });
@@ -973,21 +1038,26 @@ export function PlansAndVisitsTab({ salesTeam }: { salesTeam: SalesmanDTO[] }) {
       <div className="space-y-4 rounded-2xl border border-[#E6DEC8] bg-white p-5 text-xs dark:border-[#242E38] dark:bg-[#141A20]">
         <h3 className="text-sm font-bold">Beat Plans &amp; Daily/Weekly Sales Plans</h3>
         <div className="grid gap-2 sm:grid-cols-2">
-          <input placeholder="Plan Title (e.g. Ludhiana Dairy Route)" value={planForm.title} onChange={(e) => setPlanForm({ ...planForm, title: e.target.value })} className="rounded-xl border border-[#E6DEC8] px-3 py-2 sm:col-span-2" />
+          <input placeholder="Plan Title * (e.g. Ludhiana Dairy Route)" value={planForm.title} onChange={(e) => setPlanForm({ ...planForm, title: e.target.value })} className="rounded-xl border border-[#E6DEC8] px-3 py-2 sm:col-span-2" />
           <input type="date" value={planForm.planDate} onChange={(e) => setPlanForm({ ...planForm, planDate: e.target.value })} className="rounded-xl border border-[#E6DEC8] px-3 py-2" />
           <select value={planForm.salesmanId} onChange={(e) => setPlanForm({ ...planForm, salesmanId: e.target.value })} className="rounded-xl border border-[#E6DEC8] px-3 py-2">
             <option value="">Salesman (Self)...</option>
             {salesTeam.map((s) => <option key={s.userId} value={s.userId}>{s.name}</option>)}
           </select>
-          <input placeholder="First Planned Stop / Farm" value={planForm.targetName} onChange={(e) => setPlanForm({ ...planForm, targetName: e.target.value })} className="rounded-xl border border-[#E6DEC8] px-3 py-2" />
-          <input placeholder="Territory / Village" value={planForm.location} onChange={(e) => setFormLocation(e.target.value)} className="rounded-xl border border-[#E6DEC8] px-3 py-2" />
+          <input placeholder="First Planned Stop / Farm *" value={planForm.targetName} onChange={(e) => setPlanForm({ ...planForm, targetName: e.target.value })} className="rounded-xl border border-[#E6DEC8] px-3 py-2" />
+          <input placeholder="Territory / Village *" value={planForm.location} onChange={(e) => setFormLocation(e.target.value)} className="rounded-xl border border-[#E6DEC8] px-3 py-2" />
+          {createPlan.isError && (
+            <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-[11px] font-medium text-red-700 sm:col-span-2">
+              {(createPlan.error as Error)?.message || 'Failed to create sales plan.'}
+            </div>
+          )}
           <button
             type="button"
-            disabled={!planForm.title}
+            disabled={createPlan.isPending}
             onClick={() => createPlan.mutate()}
             className="rounded-xl bg-[#A57C36] px-4 py-2 font-bold text-white disabled:opacity-40 sm:col-span-2"
           >
-            + Create Sales Plan
+            {createPlan.isPending ? 'Creating...' : '+ Create Sales Plan'}
           </button>
         </div>
 
@@ -1026,15 +1096,20 @@ export function PlansAndVisitsTab({ salesTeam }: { salesTeam: SalesmanDTO[] }) {
         <div className="grid gap-2">
           <input placeholder="Customer / Farm / Dealer Name *" value={visitForm.customerName} onChange={(e) => setVisitForm({ ...visitForm, customerName: e.target.value })} className="rounded-xl border border-[#E6DEC8] px-3 py-2" />
           <input placeholder="Village / City / Territory *" value={visitForm.location} onChange={(e) => setVisitForm({ ...visitForm, location: e.target.value })} className="rounded-xl border border-[#E6DEC8] px-3 py-2" />
-          <input placeholder="Purpose" value={visitForm.purpose} onChange={(e) => setVisitForm({ ...visitForm, purpose: e.target.value })} className="rounded-xl border border-[#E6DEC8] px-3 py-2" />
+          <input placeholder="Purpose *" value={visitForm.purpose} onChange={(e) => setVisitForm({ ...visitForm, purpose: e.target.value })} className="rounded-xl border border-[#E6DEC8] px-3 py-2" />
           <input placeholder="Outcome & Follow-up Remarks *" value={visitForm.outcome} onChange={(e) => setVisitForm({ ...visitForm, outcome: e.target.value })} className="rounded-xl border border-[#E6DEC8] px-3 py-2" />
+          {createVisit.isError && (
+            <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-[11px] font-medium text-red-700">
+              {(createVisit.error as Error)?.message || 'Failed to record field visit.'}
+            </div>
+          )}
           <button
             type="button"
-            disabled={!visitForm.customerName || !visitForm.location || !visitForm.outcome}
+            disabled={createVisit.isPending}
             onClick={() => createVisit.mutate()}
             className="rounded-xl bg-[#1E5B32] px-4 py-2 font-bold text-white disabled:opacity-40"
           >
-            + Record Field Visit
+            {createVisit.isPending ? 'Saving...' : '+ Record Field Visit'}
           </button>
         </div>
 
@@ -1091,13 +1166,15 @@ export function TargetsAndSettingsTab({
   });
 
   const createTarget = useMutation({
-    mutationFn: () =>
-      adminApiClient.crm.createTarget({
+    mutationFn: () => {
+      validateSalesTargetForm(targetForm);
+      return adminApiClient.crm.createTarget({
         ...targetForm,
         targetRevenue: Number(targetForm.targetRevenue),
         targetLeads: Number(targetForm.targetLeads),
         targetVisits: Number(targetForm.targetVisits),
-      }),
+      });
+    },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['crm-targets'] }),
   });
 
@@ -1166,17 +1243,22 @@ export function TargetsAndSettingsTab({
 
         <div className="mb-4 grid gap-2 rounded-xl border border-[#EFE9D8] bg-[#FAF8F3] p-3 sm:grid-cols-6 dark:border-[#242E38] dark:bg-[#192028]">
           <select value={targetForm.salesOfficerId} onChange={(e) => setTargetForm({ ...targetForm, salesOfficerId: e.target.value })} className="rounded-lg border border-[#E6DEC8] bg-white px-2.5 py-2 sm:col-span-2">
-            <option value="">Select Sales Manager / Officer...</option>
+            <option value="">Select Sales Manager / Officer *...</option>
             {salesTeam.map((s) => <option key={s.userId} value={s.userId}>{s.name}</option>)}
           </select>
           <select value={targetForm.hierarchyLevel} onChange={(e) => setTargetForm({ ...targetForm, hierarchyLevel: e.target.value })} className="rounded-lg border border-[#E6DEC8] bg-white px-2.5 py-2">
             {['NATIONAL', 'REGIONAL', 'AREA', 'TERRITORY', 'SALESMAN'].map((lvl) => <option key={lvl} value={lvl}>{lvl}</option>)}
           </select>
-          <input value={targetForm.region} onChange={(e) => setTargetForm({ ...targetForm, region: e.target.value })} placeholder="Region" className="rounded-lg border border-[#E6DEC8] bg-white px-2.5 py-2" />
-          <input type="number" value={targetForm.targetRevenue} onChange={(e) => setTargetForm({ ...targetForm, targetRevenue: e.target.value })} placeholder="Target ₹" className="rounded-lg border border-[#E6DEC8] bg-white px-2.5 py-2" />
-          <button type="button" disabled={!targetForm.salesOfficerId} onClick={() => createTarget.mutate()} className="rounded-lg bg-[#1E5B32] px-3 py-2 font-bold text-white disabled:opacity-40">
-            + Set Target
+          <input value={targetForm.region} onChange={(e) => setTargetForm({ ...targetForm, region: e.target.value })} placeholder="Region *" className="rounded-lg border border-[#E6DEC8] bg-white px-2.5 py-2" />
+          <input type="number" value={targetForm.targetRevenue} onChange={(e) => setTargetForm({ ...targetForm, targetRevenue: e.target.value })} placeholder="Target ₹ *" className="rounded-lg border border-[#E6DEC8] bg-white px-2.5 py-2" />
+          <button type="button" disabled={createTarget.isPending} onClick={() => createTarget.mutate()} className="rounded-lg bg-[#1E5B32] px-3 py-2 font-bold text-white disabled:opacity-40">
+            {createTarget.isPending ? 'Saving...' : '+ Set Target'}
           </button>
+          {createTarget.isError && (
+            <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-[11px] font-medium text-red-700 sm:col-span-6">
+              {(createTarget.error as Error)?.message || 'Failed to create sales target.'}
+            </div>
+          )}
         </div>
 
         <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">

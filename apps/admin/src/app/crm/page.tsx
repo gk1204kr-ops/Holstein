@@ -52,6 +52,7 @@ import {
   TargetsAndSettingsTab,
   TasksTab,
 } from '@/components/crm/CrmOperationsTabs';
+import { normalizeIndianPhone, validateLeadForm } from '@/lib/validation';
 
 const PIE_COLORS = ['#A57C36', '#1E5B32', '#1D4ED8', '#7C3AED', '#DC2626', '#0D9488'];
 
@@ -150,15 +151,33 @@ export default function AdvancedAdminCrmPage() {
   }, [crmSettings]);
 
   const createLeadMutation = useMutation({
-    mutationFn: () =>
-      adminApiClient.crm.createLead({
+    mutationFn: () => {
+      validateLeadForm({
+        name: leadForm.name,
+        phone: leadForm.phone,
+        alternatePhone: leadForm.alternatePhone,
+        email: leadForm.email,
+        pincode: leadForm.pincode,
+        city: leadForm.city,
+        state: leadForm.state,
+        region: leadForm.region,
+        estimatedBusinessValue: leadForm.estimatedBusinessValue,
+      });
+      return adminApiClient.crm.createLead({
         ...leadForm,
+        name: leadForm.name.trim(),
+        phone: normalizeIndianPhone(leadForm.phone),
+        alternatePhone: leadForm.alternatePhone.trim()
+          ? normalizeIndianPhone(leadForm.alternatePhone)
+          : '',
+        email: leadForm.email.trim(),
         estimatedBusinessValue: leadForm.estimatedBusinessValue
           ? Number(leadForm.estimatedBusinessValue)
           : undefined,
         nextFollowUpDate: leadForm.nextFollowUpDate || undefined,
         assignedToId: leadForm.assignedToId || undefined,
-      }),
+      });
+    },
     onSuccess: (res) => {
       setShowCreateLead(false);
       setLeadForm({
@@ -740,15 +759,15 @@ export default function AdvancedAdminCrmPage() {
             </div>
             <div className="grid gap-3 overflow-y-auto p-5 text-xs sm:grid-cols-3">
               <input placeholder="Lead Name *" value={leadForm.name} onChange={(e) => setLeadForm({ ...leadForm, name: e.target.value })} className="rounded-xl border border-[#E6DEC8] px-3 py-2" />
-              <input placeholder="Mobile Number *" value={leadForm.phone} onChange={(e) => setLeadForm({ ...leadForm, phone: e.target.value })} className="rounded-xl border border-[#E6DEC8] px-3 py-2" />
-              <input placeholder="Email" value={leadForm.email} onChange={(e) => setLeadForm({ ...leadForm, email: e.target.value })} className="rounded-xl border border-[#E6DEC8] px-3 py-2" />
+              <input placeholder="Mobile Number (10 digits) *" value={leadForm.phone} onChange={(e) => setLeadForm({ ...leadForm, phone: e.target.value })} className="rounded-xl border border-[#E6DEC8] px-3 py-2" />
+              <input placeholder="Email (optional)" value={leadForm.email} onChange={(e) => setLeadForm({ ...leadForm, email: e.target.value })} className="rounded-xl border border-[#E6DEC8] px-3 py-2" />
               <input placeholder="Company / Dairy Farm Name" value={leadForm.companyName} onChange={(e) => setLeadForm({ ...leadForm, companyName: e.target.value })} className="rounded-xl border border-[#E6DEC8] px-3 py-2" />
               <input placeholder="Alternate Number" value={leadForm.alternatePhone} onChange={(e) => setLeadForm({ ...leadForm, alternatePhone: e.target.value })} className="rounded-xl border border-[#E6DEC8] px-3 py-2" />
               <input placeholder="Address" value={leadForm.address} onChange={(e) => setLeadForm({ ...leadForm, address: e.target.value })} className="rounded-xl border border-[#E6DEC8] px-3 py-2" />
-              <input placeholder="City" value={leadForm.city} onChange={(e) => setLeadForm({ ...leadForm, city: e.target.value })} className="rounded-xl border border-[#E6DEC8] px-3 py-2" />
-              <input placeholder="State" value={leadForm.state} onChange={(e) => setLeadForm({ ...leadForm, state: e.target.value })} className="rounded-xl border border-[#E6DEC8] px-3 py-2" />
-              <input placeholder="Pincode" value={leadForm.pincode} onChange={(e) => setLeadForm({ ...leadForm, pincode: e.target.value })} className="rounded-xl border border-[#E6DEC8] px-3 py-2" />
-              <input placeholder="Region (e.g. Punjab)" value={leadForm.region} onChange={(e) => setLeadForm({ ...leadForm, region: e.target.value })} className="rounded-xl border border-[#E6DEC8] px-3 py-2" />
+              <input placeholder="City *" value={leadForm.city} onChange={(e) => setLeadForm({ ...leadForm, city: e.target.value })} className="rounded-xl border border-[#E6DEC8] px-3 py-2" />
+              <input placeholder="State *" value={leadForm.state} onChange={(e) => setLeadForm({ ...leadForm, state: e.target.value })} className="rounded-xl border border-[#E6DEC8] px-3 py-2" />
+              <input placeholder="Pincode (6 digits)" value={leadForm.pincode} onChange={(e) => setLeadForm({ ...leadForm, pincode: e.target.value })} className="rounded-xl border border-[#E6DEC8] px-3 py-2" />
+              <input placeholder="Region (e.g. Punjab) *" value={leadForm.region} onChange={(e) => setLeadForm({ ...leadForm, region: e.target.value })} className="rounded-xl border border-[#E6DEC8] px-3 py-2" />
               <input placeholder="Area (e.g. Malwa)" value={leadForm.area} onChange={(e) => setLeadForm({ ...leadForm, area: e.target.value })} className="rounded-xl border border-[#E6DEC8] px-3 py-2" />
               <input placeholder="Territory (e.g. Ludhiana)" value={leadForm.territory} onChange={(e) => setLeadForm({ ...leadForm, territory: e.target.value })} className="rounded-xl border border-[#E6DEC8] px-3 py-2" />
               <select value={leadForm.source} onChange={(e) => setLeadForm({ ...leadForm, source: e.target.value })} className="rounded-xl border border-[#E6DEC8] px-3 py-2">
@@ -779,11 +798,11 @@ export default function AdvancedAdminCrmPage() {
                 <button type="button" onClick={() => setShowCreateLead(false)} className="rounded-xl border border-[#E6DEC8] px-4 py-2 font-semibold">Cancel</button>
                 <button
                   type="button"
-                  disabled={!leadForm.name || !leadForm.phone || createLeadMutation.isPending}
+                  disabled={createLeadMutation.isPending}
                   onClick={() => createLeadMutation.mutate()}
                   className="rounded-xl bg-[#1E5B32] px-4 py-2 font-bold text-white disabled:opacity-40"
                 >
-                  Save Lead
+                  {createLeadMutation.isPending ? 'Saving...' : 'Save Lead'}
                 </button>
               </div>
             </div>

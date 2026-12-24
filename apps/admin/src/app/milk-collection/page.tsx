@@ -7,6 +7,7 @@ import type { MilkCollectionDTO } from '@holstein/shared-types';
 import { formatDate, generateIdempotencyKey } from '@holstein/shared-utils';
 import { adminApiClient } from '@/lib/api';
 import { DataTable } from '@/components/DataTable';
+import { validateMilkCollectionForm } from '@/lib/validation';
 
 export default function MilkCollectionPage() {
   const queryClient = useQueryClient();
@@ -15,6 +16,7 @@ export default function MilkCollectionPage() {
   const [quantityLitres, setQuantityLitres] = useState('');
   const [fatPercent, setFatPercent] = useState('4.2');
   const [snfPercent, setSnfPercent] = useState('8.7');
+  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   const { data: farms = [] } = useQuery({
     queryKey: ['admin-farms'],
@@ -27,19 +29,31 @@ export default function MilkCollectionPage() {
   });
 
   const saveMutation = useMutation({
-    mutationFn: () =>
-      adminApiClient.erp.createMilkCollection({
-        farmId: farmId || farms[0]?._id,
+    mutationFn: () => {
+      const resolvedFarmId = farmId || farms[0]?._id || '';
+      validateMilkCollectionForm({
+        farmId: resolvedFarmId,
+        quantityLitres,
+        fatPercent,
+        snfPercent,
+      });
+      return adminApiClient.erp.createMilkCollection({
+        farmId: resolvedFarmId,
         sourceType: 'FARM',
         shift,
         quantityLitres: Number(quantityLitres),
         fatPercent: Number(fatPercent),
         snfPercent: Number(snfPercent),
         clientRequestId: generateIdempotencyKey('admin_milk'),
-      }),
+      });
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin-milk-collections'] });
       setQuantityLitres('');
+      setFeedback({ type: 'success', text: 'Milk collection entry saved cleanly.' });
+    },
+    onError: (err: Error) => {
+      setFeedback({ type: 'error', text: err.message || 'Failed to save milk collection.' });
     },
   });
 
@@ -113,8 +127,21 @@ export default function MilkCollectionPage() {
           </div>
 
           <div className="mt-4 space-y-3 text-xs">
+            {feedback && (
+              <div
+                className={`rounded-xl border px-3 py-2 text-[11px] font-medium ${
+                  feedback.type === 'success'
+                    ? 'border-green-200 bg-green-50 text-green-800'
+                    : 'border-red-200 bg-red-50 text-red-700'
+                }`}
+              >
+                {feedback.text}
+              </div>
+            )}
             <div>
-              <label className="font-semibold text-gray-600">Farm / Center</label>
+              <label className="font-semibold text-gray-600">
+                Farm / Center <span className="text-red-500">*</span>
+              </label>
               <select
                 value={farmId || farms[0]?._id || ''}
                 onChange={(e) => setFarmId(e.target.value)}
@@ -126,7 +153,9 @@ export default function MilkCollectionPage() {
               </select>
             </div>
             <div>
-              <label className="font-semibold text-gray-600">Quantity (Ltr)</label>
+              <label className="font-semibold text-gray-600">
+                Quantity (Ltr) <span className="text-red-500">*</span>
+              </label>
               <input
                 type="number"
                 value={quantityLitres}
@@ -137,7 +166,9 @@ export default function MilkCollectionPage() {
             </div>
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="font-semibold text-gray-600">FAT %</label>
+                <label className="font-semibold text-gray-600">
+                  FAT % <span className="text-red-500">*</span>
+                </label>
                 <input
                   type="number"
                   step="0.1"
@@ -147,7 +178,9 @@ export default function MilkCollectionPage() {
                 />
               </div>
               <div>
-                <label className="font-semibold text-gray-600">SNF %</label>
+                <label className="font-semibold text-gray-600">
+                  SNF % <span className="text-red-500">*</span>
+                </label>
                 <input
                   type="number"
                   step="0.1"
@@ -159,7 +192,7 @@ export default function MilkCollectionPage() {
             </div>
             <button
               type="button"
-              disabled={!quantityLitres || saveMutation.isPending}
+              disabled={saveMutation.isPending}
               onClick={() => saveMutation.mutate()}
               className="w-full rounded-xl bg-[#5B8F29] py-2.5 text-xs font-bold text-white hover:bg-[#4b7821] disabled:opacity-50"
             >

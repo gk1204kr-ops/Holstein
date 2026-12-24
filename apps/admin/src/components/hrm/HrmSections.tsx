@@ -33,6 +33,13 @@ import { formatDate } from '@holstein/shared-utils';
 import { adminApiClient } from '@/lib/api';
 import { DataTable } from '@/components/DataTable';
 import { downloadCsvExport } from '@/lib/exportCsv';
+import {
+  assertOrThrow,
+  normalizeIndianPhone,
+  validateHolidayForm,
+  validateHrmEmployeeForm,
+  validateLeaveForm,
+} from '@/lib/validation';
 
 export function EmployeesAndOrgTab() {
   const queryClient = useQueryClient();
@@ -103,12 +110,19 @@ export function EmployeesAndOrgTab() {
   });
 
   const createEmp = useMutation({
-    mutationFn: () =>
-      adminApiClient.hrm.createEmployee({
+    mutationFn: () => {
+      validateHrmEmployeeForm(empForm);
+      return adminApiClient.hrm.createEmployee({
         ...empForm,
+        fullName: empForm.fullName.trim(),
+        email: empForm.email.trim().toLowerCase(),
+        mobile: normalizeIndianPhone(empForm.mobile),
+        department: empForm.department.trim(),
+        designation: empForm.designation.trim(),
         dateOfBirth: empForm.dateOfBirth || undefined,
         reportingManagerId: empForm.reportingManagerId || undefined,
-      }),
+      });
+    },
     onSuccess: () => {
       setShowAddEmp(false);
       setFeedback('Employee created & synced cleanly with authentication & CRM.');
@@ -146,10 +160,12 @@ export function EmployeesAndOrgTab() {
 
   const createOrgItem = useMutation({
     mutationFn: async () => {
-      if (sub === 'DEPARTMENTS') return adminApiClient.hrm.createDepartment({ name: orgForm.name, code: orgForm.code, description: orgForm.extra });
-      if (sub === 'DESIGNATIONS') return adminApiClient.hrm.createDesignation({ name: orgForm.name, code: orgForm.code, department: orgForm.extra });
-      if (sub === 'TEAMS') return adminApiClient.hrm.createTeam({ name: orgForm.name, code: orgForm.code, region: orgForm.extra });
-      return adminApiClient.hrm.createShift({ name: orgForm.name, code: orgForm.code, startTime: '09:30', endTime: '18:30' });
+      assertOrThrow(orgForm.name.trim().length >= 2, 'Name is required (minimum 2 characters).');
+      assertOrThrow(orgForm.code.trim().length >= 2, 'Code is required (minimum 2 characters).');
+      if (sub === 'DEPARTMENTS') return adminApiClient.hrm.createDepartment({ name: orgForm.name.trim(), code: orgForm.code.trim(), description: orgForm.extra });
+      if (sub === 'DESIGNATIONS') return adminApiClient.hrm.createDesignation({ name: orgForm.name.trim(), code: orgForm.code.trim(), department: orgForm.extra });
+      if (sub === 'TEAMS') return adminApiClient.hrm.createTeam({ name: orgForm.name.trim(), code: orgForm.code.trim(), region: orgForm.extra });
+      return adminApiClient.hrm.createShift({ name: orgForm.name.trim(), code: orgForm.code.trim(), startTime: '09:30', endTime: '18:30' });
     },
     onSuccess: () => {
       setOrgForm({ name: '', code: '', extra: '' });
@@ -505,7 +521,13 @@ export function LeaveAndHolidayTab({ employees: _employees }: { employees: Emplo
   });
 
   const applyLeave = useMutation({
-    mutationFn: () => adminApiClient.hrm.applyLeave(leaveForm),
+    mutationFn: () => {
+      validateLeaveForm(leaveForm);
+      return adminApiClient.hrm.applyLeave({
+        ...leaveForm,
+        reason: leaveForm.reason.trim(),
+      });
+    },
     onSuccess: () => {
       setShowApplyLeave(false);
       setLeaveForm({ ...leaveForm, reason: '' });
@@ -525,7 +547,13 @@ export function LeaveAndHolidayTab({ employees: _employees }: { employees: Emplo
   });
 
   const addHoliday = useMutation({
-    mutationFn: () => adminApiClient.hrm.createHoliday(holidayForm),
+    mutationFn: () => {
+      validateHolidayForm(holidayForm);
+      return adminApiClient.hrm.createHoliday({
+        ...holidayForm,
+        name: holidayForm.name.trim(),
+      });
+    },
     onSuccess: () => {
       setHolidayForm({ ...holidayForm, name: '', description: '' });
       queryClient.invalidateQueries({ queryKey: ['admin-hrm-holidays'] });
@@ -681,14 +709,19 @@ export function LeaveAndHolidayTab({ employees: _employees }: { employees: Emplo
             <select value={holidayForm.holidayType} onChange={(e) => setHolidayForm({ ...holidayForm, holidayType: e.target.value })} className="w-full rounded-xl border border-[#E6DEC8] px-3 py-2">
               {HOLIDAY_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
             </select>
+            {addHoliday.isError && (
+              <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-[11px] font-medium text-red-700">
+                {(addHoliday.error as Error)?.message || 'Failed to add holiday.'}
+              </div>
+            )}
             <input placeholder="Applicable Region (Optional)" value={holidayForm.applicableRegion} onChange={(e) => setHolidayForm({ ...holidayForm, applicableRegion: e.target.value })} className="w-full rounded-xl border border-[#E6DEC8] px-3 py-2" />
             <button
               type="button"
-              disabled={!holidayForm.name}
+              disabled={addHoliday.isPending}
               onClick={() => addHoliday.mutate()}
               className="w-full rounded-xl bg-[#1E5B32] px-4 py-2.5 font-bold text-white disabled:opacity-40"
             >
-              + Add Holiday
+              {addHoliday.isPending ? 'Adding...' : '+ Add Holiday'}
             </button>
           </div>
 
@@ -740,11 +773,16 @@ export function LeaveAndHolidayTab({ employees: _employees }: { employees: Emplo
                 <option value="SECOND_HALF">Second Half (0.5 day)</option>
               </select>
               <textarea rows={3} placeholder="Reason for leave *" value={leaveForm.reason} onChange={(e) => setLeaveForm({ ...leaveForm, reason: e.target.value })} className="w-full rounded-xl border border-[#E6DEC8] px-3 py-2" />
+              {applyLeave.isError && (
+                <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-[11px] font-medium text-red-700">
+                  {(applyLeave.error as Error)?.message || 'Failed to submit leave request.'}
+                </div>
+              )}
             </div>
             <div className="mt-4 flex justify-end gap-2">
               <button type="button" onClick={() => setShowApplyLeave(false)} className="rounded-xl border border-[#E6DEC8] px-4 py-2 font-semibold">Cancel</button>
-              <button type="button" disabled={leaveForm.reason.trim().length < 3} onClick={() => applyLeave.mutate()} className="rounded-xl bg-[#D97706] px-4 py-2 font-bold text-white disabled:opacity-40">
-                Submit Request
+              <button type="button" disabled={applyLeave.isPending} onClick={() => applyLeave.mutate()} className="rounded-xl bg-[#D97706] px-4 py-2 font-bold text-white disabled:opacity-40">
+                {applyLeave.isPending ? 'Submitting...' : 'Submit Request'}
               </button>
             </div>
           </div>

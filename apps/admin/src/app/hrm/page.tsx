@@ -33,6 +33,7 @@ import { adminApiClient } from '@/lib/api';
 import { DataTable } from '@/components/DataTable';
 import { downloadCsvExport } from '@/lib/exportCsv';
 import { EmployeesAndOrgTab, LeaveAndHolidayTab } from '@/components/hrm/HrmSections';
+import { assertOrThrow } from '@/lib/validation';
 
 type HrmTabId = 'DASHBOARD' | 'ATTENDANCE' | 'EMPLOYEES' | 'LEAVES';
 
@@ -105,16 +106,22 @@ export default function AdminHrmPage() {
   });
 
   const submitCorrection = useMutation({
-    mutationFn: () =>
-      adminApiClient.hrm.requestAttendanceCorrection(correctionTarget!._id, {
-        reason: correctionReason,
-      }),
+    mutationFn: () => {
+      assertOrThrow(
+        correctionReason.trim().length >= 5,
+        'Please provide a valid correction reason (minimum 5 characters).',
+      );
+      return adminApiClient.hrm.requestAttendanceCorrection(correctionTarget!._id, {
+        reason: correctionReason.trim(),
+      });
+    },
     onSuccess: () => {
       setCorrectionTarget(null);
       setCorrectionReason('');
       setFeedback('Attendance correction request submitted.');
       queryClient.invalidateQueries({ queryKey: ['admin-hrm-attendance'] });
     },
+    onError: (e: Error) => setFeedback(e.message),
   });
 
   const reviewCorrection = useMutation({

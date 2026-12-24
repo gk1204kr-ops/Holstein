@@ -9,6 +9,7 @@ import { ANIMAL_CATEGORIES } from '@holstein/constants';
 import { formatDate } from '@holstein/shared-utils';
 import { adminApiClient } from '@/lib/api';
 import { DataTable } from '@/components/DataTable';
+import { validateAnimalForm } from '@/lib/validation';
 
 export default function AnimalsRegistryPage() {
   const queryClient = useQueryClient();
@@ -16,6 +17,7 @@ export default function AnimalsRegistryPage() {
   const [categoryFilter, setCategoryFilter] = useState('');
   const [selectedAnimal, setSelectedAnimal] = useState<AnimalDTO | null>(null);
   const [showCreate, setShowCreate] = useState(false);
+  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   const [newAnimal, setNewAnimal] = useState({
     farmId: '',
@@ -48,15 +50,38 @@ export default function AnimalsRegistryPage() {
   });
 
   const createMutation = useMutation({
-    mutationFn: () =>
-      adminApiClient.erp.createAnimal({
+    mutationFn: () => {
+      const resolvedFarmId = newAnimal.farmId || farms?.[0]?._id || '';
+      validateAnimalForm({ ...newAnimal, farmId: resolvedFarmId });
+      return adminApiClient.erp.createAnimal({
         ...newAnimal,
-        farmId: newAnimal.farmId || farms?.[0]?._id,
+        farmId: resolvedFarmId,
+        animalCode: newAnimal.animalCode.trim().toUpperCase(),
+        earTag: newAnimal.earTag.trim(),
+        name: newAnimal.name.trim(),
+        breed: newAnimal.breed.trim(),
         weightKg: Number(newAnimal.weightKg),
-      }),
+      });
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin-animals'] });
       setShowCreate(false);
+      setNewAnimal({
+        farmId: '',
+        animalCode: '',
+        earTag: '',
+        rfidTag: '',
+        name: '',
+        breed: 'Holstein Friesian',
+        category: 'LACTATING_COW',
+        gender: 'FEMALE',
+        dateOfBirth: '2022-01-15',
+        weightKg: 480,
+      });
+      setFeedback({ type: 'success', text: 'Animal registered cleanly.' });
+    },
+    onError: (err: Error) => {
+      setFeedback({ type: 'error', text: err.message || 'Failed to register animal.' });
     },
   });
 
@@ -175,64 +200,125 @@ export default function AnimalsRegistryPage() {
         ))}
       </div>
 
+      {feedback && (
+        <div
+          className={`rounded-xl border px-4 py-3 text-xs font-medium ${
+            feedback.type === 'success'
+              ? 'border-green-200 bg-green-50 text-green-800'
+              : 'border-red-200 bg-red-50 text-red-700'
+          }`}
+        >
+          {feedback.text}
+        </div>
+      )}
+
       {showCreate && (
-        <div className="grid gap-3 rounded-2xl border border-[#E6DEC8] bg-white p-5 sm:grid-cols-3">
-          <select
-            value={newAnimal.farmId || farms?.[0]?._id || ''}
-            onChange={(e) => setNewAnimal({ ...newAnimal, farmId: e.target.value })}
-            className="rounded-xl border border-[#E6DEC8] px-3 py-2 text-xs"
-          >
-            {(farms || []).map((f) => (
-              <option key={f._id} value={f._id}>{f.name}</option>
-            ))}
-          </select>
-          <input
-            placeholder="Animal Code (e.g. ANI-009)"
-            value={newAnimal.animalCode}
-            onChange={(e) => setNewAnimal({ ...newAnimal, animalCode: e.target.value })}
-            className="rounded-xl border border-[#E6DEC8] px-3 py-2 text-xs"
-          />
-          <input
-            placeholder="Ear Tag (e.g. 1009)"
-            value={newAnimal.earTag}
-            onChange={(e) => setNewAnimal({ ...newAnimal, earTag: e.target.value })}
-            className="rounded-xl border border-[#E6DEC8] px-3 py-2 text-xs"
-          />
-          <input
-            placeholder="Animal Name"
-            value={newAnimal.name}
-            onChange={(e) => setNewAnimal({ ...newAnimal, name: e.target.value })}
-            className="rounded-xl border border-[#E6DEC8] px-3 py-2 text-xs"
-          />
-          <input
-            placeholder="Breed"
-            value={newAnimal.breed}
-            onChange={(e) => setNewAnimal({ ...newAnimal, breed: e.target.value })}
-            className="rounded-xl border border-[#E6DEC8] px-3 py-2 text-xs"
-          />
-          <select
-            value={newAnimal.category}
-            onChange={(e) => setNewAnimal({ ...newAnimal, category: e.target.value })}
-            className="rounded-xl border border-[#E6DEC8] px-3 py-2 text-xs"
-          >
-            {ANIMAL_CATEGORIES.map((c) => (
-              <option key={c} value={c}>{c.replace(/_/g, ' ')}</option>
-            ))}
-          </select>
-          <input
-            type="number"
-            placeholder="Weight (kg)"
-            value={newAnimal.weightKg}
-            onChange={(e) => setNewAnimal({ ...newAnimal, weightKg: Number(e.target.value) })}
-            className="rounded-xl border border-[#E6DEC8] px-3 py-2 text-xs"
-          />
-          <button
-            type="button"
-            onClick={() => createMutation.mutate()}
-            className="rounded-xl bg-[#1E5B32] px-4 py-2 text-xs font-bold text-white"
-          >
-            Save Animal Record
-          </button>
+        <div className="grid gap-3 rounded-2xl border border-[#E6DEC8] bg-white p-5 text-xs dark:border-[#242E38] dark:bg-[#141A20] sm:grid-cols-4">
+          <div>
+            <label className="mb-1 block font-semibold">
+              Farm <span className="text-red-500">*</span>
+            </label>
+            <select
+              value={newAnimal.farmId || farms?.[0]?._id || ''}
+              onChange={(e) => setNewAnimal({ ...newAnimal, farmId: e.target.value })}
+              className="w-full rounded-xl border border-[#E6DEC8] px-3 py-2"
+            >
+              {(farms || []).map((f) => (
+                <option key={f._id} value={f._id}>{f.name}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="mb-1 block font-semibold">
+              Animal Code <span className="text-red-500">*</span>
+            </label>
+            <input
+              placeholder="e.g. ANI-009"
+              value={newAnimal.animalCode}
+              onChange={(e) => setNewAnimal({ ...newAnimal, animalCode: e.target.value })}
+              className="w-full rounded-xl border border-[#E6DEC8] px-3 py-2"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block font-semibold">
+              Ear Tag <span className="text-red-500">*</span>
+            </label>
+            <input
+              placeholder="e.g. 1009"
+              value={newAnimal.earTag}
+              onChange={(e) => setNewAnimal({ ...newAnimal, earTag: e.target.value })}
+              className="w-full rounded-xl border border-[#E6DEC8] px-3 py-2"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block font-semibold">
+              Animal Name <span className="text-red-500">*</span>
+            </label>
+            <input
+              placeholder="Animal Name"
+              value={newAnimal.name}
+              onChange={(e) => setNewAnimal({ ...newAnimal, name: e.target.value })}
+              className="w-full rounded-xl border border-[#E6DEC8] px-3 py-2"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block font-semibold">
+              Breed <span className="text-red-500">*</span>
+            </label>
+            <input
+              placeholder="Breed"
+              value={newAnimal.breed}
+              onChange={(e) => setNewAnimal({ ...newAnimal, breed: e.target.value })}
+              className="w-full rounded-xl border border-[#E6DEC8] px-3 py-2"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block font-semibold">
+              Category <span className="text-red-500">*</span>
+            </label>
+            <select
+              value={newAnimal.category}
+              onChange={(e) => setNewAnimal({ ...newAnimal, category: e.target.value })}
+              className="w-full rounded-xl border border-[#E6DEC8] px-3 py-2"
+            >
+              {ANIMAL_CATEGORIES.map((c) => (
+                <option key={c} value={c}>{c.replace(/_/g, ' ')}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="mb-1 block font-semibold">
+              Date of Birth <span className="text-red-500">*</span>
+            </label>
+            <input
+              type="date"
+              value={newAnimal.dateOfBirth}
+              onChange={(e) => setNewAnimal({ ...newAnimal, dateOfBirth: e.target.value })}
+              className="w-full rounded-xl border border-[#E6DEC8] px-3 py-2"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block font-semibold">
+              Weight (kg) <span className="text-red-500">*</span>
+            </label>
+            <input
+              type="number"
+              placeholder="Weight (kg)"
+              value={newAnimal.weightKg}
+              onChange={(e) => setNewAnimal({ ...newAnimal, weightKg: Number(e.target.value) })}
+              className="w-full rounded-xl border border-[#E6DEC8] px-3 py-2"
+            />
+          </div>
+          <div className="sm:col-span-4 flex justify-end">
+            <button
+              type="button"
+              disabled={createMutation.isPending}
+              onClick={() => createMutation.mutate()}
+              className="rounded-xl bg-[#1E5B32] px-5 py-2 text-xs font-bold text-white disabled:opacity-50"
+            >
+              {createMutation.isPending ? 'Saving...' : 'Save Animal Record'}
+            </button>
+          </div>
         </div>
       )}
 

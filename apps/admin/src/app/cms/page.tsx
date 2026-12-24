@@ -31,6 +31,7 @@ import type { CmsSectionDTO, TestimonialDTO } from '@holstein/shared-types';
 import { adminApiClient } from '@/lib/api';
 import { ImageUploadField } from '@/components/ImageUploadField';
 import { RichTextEditor } from '@/components/RichTextEditor';
+import { validateCmsSectionForm, validateTestimonialForm } from '@/lib/validation';
 
 interface SectionItemDraft {
   title: string;
@@ -542,6 +543,26 @@ export default function AdminCmsPage() {
 
   const saveSectionMutation = useMutation({
     mutationFn: () => {
+      validateCmsSectionForm({
+        selectedKey,
+        title: sectionForm.title,
+        subtitle: sectionForm.subtitle,
+        body: sectionForm.body,
+        ctaLabel: sectionForm.ctaLabel,
+        ctaHref: sectionForm.ctaHref,
+        imageUrl: sectionForm.imageUrl,
+        images: sectionForm.images,
+        heroBannerUrl: sectionForm.heroBannerUrl,
+        missionImageUrl: sectionForm.missionImageUrl,
+        visionImageUrl: sectionForm.visionImageUrl,
+        futureImageUrl: sectionForm.futureImageUrl,
+        badge: sectionForm.badge,
+        secondaryCtaLabel: sectionForm.secondaryCtaLabel,
+        secondaryCtaHref: sectionForm.secondaryCtaHref,
+        heroBanners: sectionForm.heroBanners,
+        items: sectionForm.items,
+      });
+
       const existing = sections.find((s) => s.sectionKey === selectedKey);
       const existingMeta = { ...((existing?.metadata as Record<string, unknown>) || {}) };
 
@@ -612,6 +633,7 @@ export default function AdminCmsPage() {
 
   const saveTestimonialMutation = useMutation({
     mutationFn: () => {
+      validateTestimonialForm(testimonialForm);
       const payload = {
         ...testimonialForm,
         rating: Number(testimonialForm.rating) || 5,
@@ -1060,7 +1082,7 @@ export default function AdminCmsPage() {
                         </div>
                         <div>
                           <label className="mb-1 block font-semibold">
-                            Subtitle / Eyebrow Tag <span className="font-normal text-gray-400">(Optional)</span>
+                            Subtitle / Eyebrow Tag <span className="text-red-500">*</span>
                           </label>
                           <input
                             value={currentHeroSlide.subtitle}
@@ -1074,7 +1096,7 @@ export default function AdminCmsPage() {
                         </div>
                         <div className="sm:col-span-2">
                           <label className="mb-1 block font-semibold">
-                            Supporting Description <span className="font-normal text-gray-400">(Optional)</span>
+                            Supporting Description <span className="text-red-500">*</span>
                           </label>
                           <textarea
                             rows={2}
@@ -1088,7 +1110,9 @@ export default function AdminCmsPage() {
                           />
                         </div>
                         <div>
-                          <label className="mb-1 block font-semibold">CTA Button Text</label>
+                          <label className="mb-1 block font-semibold">
+                            CTA Button Text <span className="text-red-500">*</span>
+                          </label>
                           <input
                             value={currentHeroSlide.ctaText}
                             onChange={(e) => {
@@ -1100,7 +1124,9 @@ export default function AdminCmsPage() {
                           />
                         </div>
                         <div>
-                          <label className="mb-1 block font-semibold">CTA Destination URL</label>
+                          <label className="mb-1 block font-semibold">
+                            CTA Destination URL <span className="text-red-500">*</span>
+                          </label>
                           <input
                             value={currentHeroSlide.ctaLink}
                             onChange={(e) => {
@@ -1646,7 +1672,9 @@ export default function AdminCmsPage() {
                 />
               </div>
               <div>
-                <label className="mb-1 block font-semibold">Location</label>
+                <label className="mb-1 block font-semibold">
+                  Location <span className="text-red-500">*</span>
+                </label>
                 <input
                   placeholder="Ludhiana, Punjab"
                   value={testimonialForm.location}
@@ -1665,7 +1693,9 @@ export default function AdminCmsPage() {
               </div>
             </div>
             <div>
-              <label className="mb-1 block font-semibold">YouTube or MP4 Video URL</label>
+              <label className="mb-1 block font-semibold">
+                YouTube or MP4 Video URL <span className="text-red-500">*</span>
+              </label>
               <input
                 placeholder="https://youtu.be/..."
                 value={testimonialForm.videoUrl}
@@ -1675,13 +1705,16 @@ export default function AdminCmsPage() {
             </div>
             <ImageUploadField
               label="Video Thumbnail Image"
+              required
               value={testimonialForm.avatarUrl}
               onChange={(url) => setTestimonialForm((p) => ({ ...p, avatarUrl: url }))}
               guideKey="TESTIMONIAL_THUMBNAIL"
               folder="holstein-testimonials"
             />
             <div>
-              <label className="mb-1 block font-semibold">Video Description / Quote</label>
+              <label className="mb-1 block font-semibold">
+                Video Description / Quote <span className="text-red-500">*</span>
+              </label>
               <textarea
                 rows={2}
                 placeholder="Short story summary shown with testimonial..."
@@ -1712,7 +1745,7 @@ export default function AdminCmsPage() {
               <button
                 type="button"
                 onClick={() => saveTestimonialMutation.mutate()}
-                disabled={!testimonialForm.authorName.trim() || saveTestimonialMutation.isPending}
+                disabled={saveTestimonialMutation.isPending}
                 className="flex-1 rounded-xl bg-[#1E5B32] py-2.5 font-bold text-white disabled:opacity-50"
               >
                 {saveTestimonialMutation.isPending

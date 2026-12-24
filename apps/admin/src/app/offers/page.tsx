@@ -10,6 +10,7 @@ import { formatCurrency, formatDate } from '@holstein/shared-utils';
 import { adminApiClient } from '@/lib/api';
 import { DataTable } from '@/components/DataTable';
 import { ImageUploadField } from '@/components/ImageUploadField';
+import { validateOfferForm } from '@/lib/validation';
 
 interface OfferFormState {
   code: string;
@@ -151,6 +152,7 @@ export default function AdminOffersPage() {
 
   const saveOffer = useMutation({
     mutationFn: () => {
+      validateOfferForm(form);
       const payload = {
         code: form.code.trim().toUpperCase(),
         title: form.title.trim(),
@@ -413,7 +415,7 @@ export default function AdminOffersPage() {
             </div>
             <div>
               <label className="mb-1 block font-semibold">
-                Discount Value ({form.discountType === 'PERCENT' ? '%' : '₹'})
+                Discount Value ({form.discountType === 'PERCENT' ? '%' : '₹'}) <span className="text-red-500">*</span>
               </label>
               <input
                 type="number"
@@ -452,7 +454,9 @@ export default function AdminOffersPage() {
               />
             </div>
             <div>
-              <label className="mb-1 block font-semibold">Valid From</label>
+              <label className="mb-1 block font-semibold">
+                Valid From <span className="text-red-500">*</span>
+              </label>
               <input
                 type="date"
                 value={form.validFrom}
@@ -461,7 +465,9 @@ export default function AdminOffersPage() {
               />
             </div>
             <div>
-              <label className="mb-1 block font-semibold">Valid Until</label>
+              <label className="mb-1 block font-semibold">
+                Valid Until <span className="text-red-500">*</span>
+              </label>
               <input
                 type="date"
                 value={form.validTo}
@@ -608,6 +614,7 @@ export default function AdminOffersPage() {
                 <div className="sm:col-span-2 lg:col-span-3">
                   <ImageUploadField
                     label="Promotional Popup Banner"
+                    required
                     value={form.popupImageUrl}
                     onChange={(url) => setForm((p) => ({ ...p, popupImageUrl: url }))}
                     guideKey="POPUP_BANNER"
