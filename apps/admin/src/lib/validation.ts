@@ -221,20 +221,17 @@ type SectionKey = (typeof CMS_SECTION_KEYS)[number];
 
 const EDITORIAL_BODY_SECTIONS = new Set<SectionKey>([
   'ABOUT_HOLSTEIN',
-  'HOLSTEIN_DIFFERENCE',
   'WHY_CHOOSE_HOLSTEIN',
   'BREEDING_EXCELLENCE',
   'ANIMAL_HEALTH',
   'DAIRY_INTELLIGENCE',
   'DEALERSHIP_ENQUIRY',
   'POLICIES',
-  'CONTACT_AND_FOOTER',
 ]);
 
 const CTA_REQUIRED_SECTIONS = new Set<SectionKey>([
   'HERO_BANNER',
   'ABOUT_HOLSTEIN',
-  'HOLSTEIN_DIFFERENCE',
   'FEATURED_PRODUCTS',
   'DEALERSHIP_ENQUIRY',
 ]);
@@ -248,20 +245,139 @@ const IMAGE_REQUIRED_SECTIONS = new Set<SectionKey>([
   'DAIRY_INTELLIGENCE',
 ]);
 
-const CARD_IMAGE_REQUIRED_SECTIONS = new Set<SectionKey>([
-  'NUTRITIOUS_FEED',
-  'PRODUCT_GALLERY',
-  'PARTNER_FARMS',
-  'REGISTERED_ANIMALS',
-]);
+export interface CmsCardRuleSpec {
+  titleRequired: boolean;
+  subtitleRequired: boolean;
+  hrefRequired: boolean;
+  imageRequired: boolean;
+  descRequired: boolean;
+}
 
-const CARD_DESC_REQUIRED_SECTIONS = new Set<SectionKey>([
-  'WHY_CHOOSE_HOLSTEIN',
-  'NUTRITIOUS_FEED',
-  'HOLSTEIN_DIFFERENCE',
-  'PRODUCT_BENEFITS',
-  'PARTNER_FARMS',
-]);
+export interface CmsCardFieldErrors {
+  title?: string;
+  subtitle?: string;
+  href?: string;
+  imageUrl?: string;
+  desc?: string;
+}
+
+export function getCmsCardRuleSpec(sectionKey: SectionKey): CmsCardRuleSpec {
+  switch (sectionKey) {
+    case 'HERO_BANNER':
+    case 'WHY_CHOOSE_HOLSTEIN':
+      return {
+        titleRequired: true,
+        subtitleRequired: false,
+        hrefRequired: true,
+        imageRequired: true,
+        descRequired: true,
+      };
+    case 'NUTRITIOUS_FEED':
+      return {
+        titleRequired: true,
+        subtitleRequired: true,
+        hrefRequired: true,
+        imageRequired: true,
+        descRequired: true,
+      };
+    case 'HOLSTEIN_DIFFERENCE':
+    case 'PRODUCT_BENEFITS':
+      return {
+        titleRequired: true,
+        subtitleRequired: false,
+        hrefRequired: false,
+        imageRequired: false,
+        descRequired: true,
+      };
+    case 'COMPANY_STATISTICS':
+      return {
+        titleRequired: true,
+        subtitleRequired: true,
+        hrefRequired: false,
+        imageRequired: false,
+        descRequired: true,
+      };
+    case 'PARTNER_FARMS':
+    case 'REGISTERED_ANIMALS':
+    case 'PRODUCT_GALLERY':
+      return {
+        titleRequired: true,
+        subtitleRequired: true,
+        hrefRequired: false,
+        imageRequired: true,
+        descRequired: true,
+      };
+    default:
+      return {
+        titleRequired: true,
+        subtitleRequired: false,
+        hrefRequired: false,
+        imageRequired: false,
+        descRequired: true,
+      };
+  }
+}
+
+export function getCmsCardFieldErrors(
+  sectionKey: SectionKey,
+  item: {
+    title?: string;
+    subtitle?: string;
+    value?: string;
+    href?: string;
+    imageUrl?: string;
+    desc?: string;
+  },
+): CmsCardFieldErrors {
+  const rules = getCmsCardRuleSpec(sectionKey);
+  const errors: CmsCardFieldErrors = {};
+
+  if (rules.titleRequired && (item.title || '').trim().length < 2) {
+    errors.title =
+      sectionKey === 'COMPANY_STATISTICS'
+        ? 'Stat label is required (min 2 chars).'
+        : 'Card title is required (min 2 chars).';
+  }
+
+  const subVal = (item.subtitle || item.value || '').trim();
+  if (rules.subtitleRequired) {
+    if (sectionKey === 'COMPANY_STATISTICS' && subVal.length < 1) {
+      errors.subtitle = 'Stat value is required (e.g. 200+).';
+    } else if (sectionKey !== 'COMPANY_STATISTICS' && subVal.length < 2) {
+      errors.subtitle = 'Subtitle / value is required (min 2 chars).';
+    }
+  } else if (subVal && subVal.length < 2) {
+    errors.subtitle = 'Must be at least 2 characters.';
+  }
+
+  const hrefVal = (item.href || '').trim();
+  if (rules.hrefRequired) {
+    if (!hrefVal) {
+      errors.href = 'Destination link is required (e.g. /products).';
+    } else if (!isValidUrlOrPath(hrefVal)) {
+      errors.href = 'Link must start with / or http(s)://.';
+    }
+  } else if (hrefVal && !isValidUrlOrPath(hrefVal)) {
+    errors.href = 'Link must start with / or http(s)://.';
+  }
+
+  const imgVal = (item.imageUrl || '').trim();
+  if (rules.imageRequired) {
+    if (!imgVal) {
+      errors.imageUrl = 'Card image is required (upload or paste URL).';
+    } else if (!isValidHttpUrl(imgVal)) {
+      errors.imageUrl = 'Image must be a valid http(s) URL.';
+    }
+  } else if (imgVal && !isValidHttpUrl(imgVal)) {
+    errors.imageUrl = 'Image must be a valid http(s) URL.';
+  }
+
+  if (rules.descRequired && (item.desc || '').trim().length < 8) {
+    errors.desc = 'Card description is required (min 8 chars).';
+  }
+
+  return errors;
+}
 
 export function validateCmsSectionForm(params: {
   selectedKey: SectionKey;
@@ -421,60 +537,17 @@ export function validateCmsSectionForm(params: {
     }
   });
 
-  // Validate every added/existing dynamic Card item in the section
+  // Validate every added/existing dynamic Card item in the section using per-section rules
   params.items.forEach((item, idx) => {
     const n = idx + 1;
-    assertOrThrow(
-      (item.title || '').trim().length >= 2,
-      `Card #${n}: Card Title / Label is mandatory (minimum 2 characters).`,
-    );
-
-    if (selectedKey === 'COMPANY_STATISTICS') {
-      assertOrThrow(
-        (item.value || item.subtitle || '').trim().length >= 1,
-        `Stat Card #${n}: Stat Value (e.g. 200+) is mandatory.`,
-      );
-    }
-
-    if (CARD_DESC_REQUIRED_SECTIONS.has(selectedKey)) {
-      assertOrThrow(
-        (item.desc || '').trim().length >= 8,
-        `Card #${n}: Card Description is mandatory (minimum 8 characters).`,
-      );
-    }
-
-    if (selectedKey === 'HERO_BANNER') {
-      assertOrThrow(
-        (item.subtitle || '').trim().length >= 2,
-        `Hero Quick Card #${n}: Subtitle / Eyebrow is mandatory.`,
-      );
-      assertOrThrow(
-        isValidUrlOrPath(item.href || ''),
-        `Hero Quick Card #${n}: Destination Link (/path or https://...) is mandatory.`,
-      );
-    } else if (selectedKey === 'NUTRITIOUS_FEED') {
-      assertOrThrow(
-        isValidUrlOrPath(item.href || ''),
-        `Feed Card #${n}: Destination Link (/nutritious-feed or /products) is mandatory.`,
-      );
-    } else if ((item.href || '').trim()) {
-      assertOrThrow(
-        isValidUrlOrPath(item.href || ''),
-        `Card #${n}: Destination Link must start with / or http(s)://.`,
-      );
-    }
-
-    if (CARD_IMAGE_REQUIRED_SECTIONS.has(selectedKey)) {
-      assertOrThrow(
-        isValidHttpUrl(item.imageUrl || ''),
-        `Card #${n}: Card Image is mandatory (upload an image or enter a valid URL).`,
-      );
-    } else if ((item.imageUrl || '').trim()) {
-      assertOrThrow(
-        isValidHttpUrl(item.imageUrl || ''),
-        `Card #${n}: Card Image URL must be a valid http(s) URL.`,
-      );
-    }
+    const cardErrors = getCmsCardFieldErrors(selectedKey, item);
+    const firstMsg =
+      cardErrors.title ||
+      cardErrors.subtitle ||
+      cardErrors.href ||
+      cardErrors.imageUrl ||
+      cardErrors.desc;
+    assertOrThrow(!firstMsg, `Card #${n}: ${firstMsg}`);
   });
 }
 

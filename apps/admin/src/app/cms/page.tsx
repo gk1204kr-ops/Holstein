@@ -31,7 +31,12 @@ import type { CmsSectionDTO, TestimonialDTO } from '@holstein/shared-types';
 import { adminApiClient } from '@/lib/api';
 import { ImageUploadField } from '@/components/ImageUploadField';
 import { RichTextEditor } from '@/components/RichTextEditor';
-import { validateCmsSectionForm, validateTestimonialForm } from '@/lib/validation';
+import {
+  getCmsCardFieldErrors,
+  getCmsCardRuleSpec,
+  validateCmsSectionForm,
+  validateTestimonialForm,
+} from '@/lib/validation';
 
 interface SectionItemDraft {
   title: string;
@@ -346,6 +351,7 @@ export default function AdminCmsPage() {
 
   const [activeSlideIdx, setActiveSlideIdx] = useState(0);
   const [uploadingTarget, setUploadingTarget] = useState<string | null>(null);
+  const [cardValidationActive, setCardValidationActive] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   const [editingTestimonialId, setEditingTestimonialId] = useState<string | null>(null);
@@ -502,6 +508,7 @@ export default function AdminCmsPage() {
       isPublished: existing ? existing.isPublished !== false : true,
     });
     setActiveSlideIdx(0);
+    setCardValidationActive(false);
     setHasUnsavedChanges(false);
   };
 
@@ -543,6 +550,7 @@ export default function AdminCmsPage() {
 
   const saveSectionMutation = useMutation({
     mutationFn: () => {
+      setCardValidationActive(true);
       validateCmsSectionForm({
         selectedKey,
         title: sectionForm.title,
@@ -620,6 +628,7 @@ export default function AdminCmsPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin-cms-sections'] });
+      setCardValidationActive(false);
       setHasUnsavedChanges(false);
       setFeedback({
         type: 'success',
@@ -1422,197 +1431,351 @@ export default function AdminCmsPage() {
               </div>
 
               {/* GROUP: DYNAMIC CARDS BUILDER */}
-              <div className="space-y-3 rounded-2xl border border-[#E6DEC8] bg-[#FAF8F3]/60 p-4 dark:border-[#242E38] dark:bg-[#192028]/60">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <div className="font-bold text-gray-800 dark:text-slate-100">
-                      {selectedKey === 'HERO_BANNER'
-                        ? '4. Hero Quick-Action Solution Cards'
-                        : `4. ${currentSectionEntry?.label || 'Section'} Cards & Highlights`}{' '}
-                      ({sectionForm.items.length})
-                    </div>
-                    <div className="text-[11px] text-gray-500 dark:text-slate-400">
-                      Card Thumbnail Spec:{' '}
-                      {(CMS_IMAGE_GUIDES[sectionGuideKey] || CMS_IMAGE_GUIDES.NUTRITIOUS_FEED).recommendedDimensions} (
-                      {(CMS_IMAGE_GUIDES[sectionGuideKey] || CMS_IMAGE_GUIDES.NUTRITIOUS_FEED).aspectRatio}) • JPG, PNG, WebP.
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      updateSectionForm((p) => ({
-                        ...p,
-                        items: [
-                          ...p.items,
-                          {
-                            title: '',
-                            subtitle: '',
-                            desc: '',
-                            imageUrl: '',
-                            href: selectedKey === 'NUTRITIOUS_FEED' ? '/nutritious-feed' : '',
-                            isEnabled: true,
-                          },
-                        ],
-                      }))
-                    }
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#1E5B32] px-3.5 py-2 font-bold text-white shadow-sm hover:bg-[#174826]"
-                  >
-                    <Plus className="h-3.5 w-3.5" /> Add Card
-                  </button>
-                </div>
+              {(() => {
+                const cardRules = getCmsCardRuleSpec(selectedKey);
+                const handleAddCard = () => {
+                  const firstInvalidIdx = sectionForm.items.findIndex((item) => {
+                    const errs = getCmsCardFieldErrors(selectedKey, item);
+                    return Object.values(errs).some(Boolean);
+                  });
+                  if (firstInvalidIdx !== -1) {
+                    const errs = getCmsCardFieldErrors(
+                      selectedKey,
+                      sectionForm.items[firstInvalidIdx],
+                    );
+                    const msg =
+                      errs.title ||
+                      errs.subtitle ||
+                      errs.href ||
+                      errs.imageUrl ||
+                      errs.desc ||
+                      'Complete mandatory fields first.';
+                    setCardValidationActive(true);
+                    setFeedback({
+                      type: 'error',
+                      text: `Please complete Card #${firstInvalidIdx + 1} before adding another card (${msg})`,
+                    });
+                    return;
+                  }
+                  setCardValidationActive(false);
+                  setFeedback(null);
+                  updateSectionForm((p) => ({
+                    ...p,
+                    items: [
+                      ...p.items,
+                      {
+                        title: '',
+                        subtitle: '',
+                        desc: '',
+                        imageUrl: '',
+                        href: selectedKey === 'NUTRITIOUS_FEED' ? '/nutritious-feed' : '',
+                        isEnabled: true,
+                      },
+                    ],
+                  }));
+                };
 
-                {sectionForm.items.length === 0 ? (
-                  <p className="rounded-xl border border-dashed border-[#E6DEC8] py-5 text-center text-xs text-gray-500 dark:border-[#2D3844] dark:text-slate-400">
-                    No custom cards in this section yet. Click &ldquo;Add Card&rdquo; to attach dynamic items.
-                  </p>
-                ) : (
-                  <div className="space-y-3">
-                    {sectionForm.items.map((item, idx) => (
-                      <div
-                        key={idx}
-                        className="rounded-xl border border-[#E6DEC8] bg-white p-3.5 dark:border-[#2D3844] dark:bg-[#141A20]"
-                      >
-                        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                          <span className="text-[11px] font-bold uppercase tracking-wider text-[#A57C36] dark:text-[#E5BD6B]">
-                            Card #{idx + 1}
-                          </span>
-                          <div className="flex items-center gap-1.5">
-                            <label className="mr-2 inline-flex cursor-pointer items-center gap-1 text-[11px] font-semibold">
-                              <input
-                                type="checkbox"
-                                checked={item.isEnabled !== false}
-                                onChange={(e) => {
-                                  const next = [...sectionForm.items];
-                                  next[idx] = { ...next[idx], isEnabled: e.target.checked };
-                                  updateSectionForm((p) => ({ ...p, items: next }));
-                                }}
-                              />
-                              Visible
-                            </label>
-                            <button
-                              type="button"
-                              title="Move Up"
-                              onClick={() => moveItem(idx, -1)}
-                              disabled={idx === 0}
-                              className="rounded-lg border border-[#E6DEC8] p-1 disabled:opacity-30 dark:border-[#2D3844]"
-                            >
-                              <ArrowUp className="h-3.5 w-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              title="Move Down"
-                              onClick={() => moveItem(idx, 1)}
-                              disabled={idx === sectionForm.items.length - 1}
-                              className="rounded-lg border border-[#E6DEC8] p-1 disabled:opacity-30 dark:border-[#2D3844]"
-                            >
-                              <ArrowDown className="h-3.5 w-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              title="Remove Card"
-                              onClick={() =>
-                                updateSectionForm((p) => ({
-                                  ...p,
-                                  items: p.items.filter((_, i) => i !== idx),
-                                }))
-                              }
-                              className="rounded-lg bg-red-50 p-1 text-red-600 hover:bg-red-100"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
-                          </div>
+                return (
+                  <div className="space-y-3 rounded-2xl border border-[#E6DEC8] bg-[#FAF8F3]/60 p-4 dark:border-[#242E38] dark:bg-[#192028]/60">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <div className="font-bold text-gray-800 dark:text-slate-100">
+                          {selectedKey === 'HERO_BANNER'
+                            ? '4. Hero Quick-Action Solution Cards'
+                            : `4. ${currentSectionEntry?.label || 'Section'} Cards & Highlights`}{' '}
+                          ({sectionForm.items.length})
                         </div>
-
-                        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                          <input
-                            placeholder="Card Title / Stat Label *"
-                            value={item.title || ''}
-                            onChange={(e) => {
-                              const next = [...sectionForm.items];
-                              next[idx] = { ...next[idx], title: e.target.value };
-                              updateSectionForm((p) => ({ ...p, items: next }));
-                            }}
-                            className="rounded-xl border border-[#E6DEC8] px-3 py-2"
-                          />
-                          <input
-                            placeholder="Subtitle or Stat Value (Optional)"
-                            value={item.subtitle || item.value || ''}
-                            onChange={(e) => {
-                              const next = [...sectionForm.items];
-                              next[idx] = { ...next[idx], subtitle: e.target.value, value: e.target.value };
-                              updateSectionForm((p) => ({ ...p, items: next }));
-                            }}
-                            className="rounded-xl border border-[#E6DEC8] px-3 py-2"
-                          />
-                          <input
-                            placeholder="Destination Link (/nutritious-feed)"
-                            value={item.href || ''}
-                            onChange={(e) => {
-                              const next = [...sectionForm.items];
-                              next[idx] = { ...next[idx], href: e.target.value };
-                              updateSectionForm((p) => ({ ...p, items: next }));
-                            }}
-                            className="rounded-xl border border-[#E6DEC8] px-3 py-2"
-                          />
-                          <div className="flex gap-2 sm:col-span-2 lg:col-span-3">
-                            <input
-                              placeholder="Card Image URL (Optional)"
-                              value={item.imageUrl || ''}
-                              onChange={(e) => {
-                                const next = [...sectionForm.items];
-                                next[idx] = { ...next[idx], imageUrl: e.target.value };
-                                updateSectionForm((p) => ({ ...p, items: next }));
-                              }}
-                              className="flex-1 rounded-xl border border-[#E6DEC8] px-3 py-2"
-                            />
-                            <label className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-[#A57C36] px-3 py-2 font-semibold text-[#A57C36] hover:bg-[#FDF3DB]">
-                              <Upload className="h-3.5 w-3.5" />
-                              Upload
-                              <input
-                                type="file"
-                                accept="image/png,image/jpeg,image/webp"
-                                className="hidden"
-                                onChange={async (e) => {
-                                  const file = e.target.files?.[0];
-                                  if (!file) return;
-                                  setUploadingTarget(`ITEM_${idx}`);
-                                  try {
-                                    const url = await uploadSingleImage(file, 'holstein-cards');
-                                    const next = [...sectionForm.items];
-                                    next[idx] = { ...next[idx], imageUrl: url };
-                                    updateSectionForm((p) => ({ ...p, items: next }));
-                                  } finally {
-                                    setUploadingTarget(null);
-                                    e.target.value = '';
-                                  }
-                                }}
-                              />
-                            </label>
-                            {item.imageUrl && (
-                              <img
-                                src={item.imageUrl}
-                                alt={item.title || 'Card'}
-                                className="h-9 w-12 shrink-0 rounded-lg border object-cover"
-                              />
-                            )}
-                          </div>
-                          <textarea
-                            rows={2}
-                            placeholder="Card Description / Supporting Copy"
-                            value={item.desc || ''}
-                            onChange={(e) => {
-                              const next = [...sectionForm.items];
-                              next[idx] = { ...next[idx], desc: e.target.value };
-                              updateSectionForm((p) => ({ ...p, items: next }));
-                            }}
-                            className="rounded-xl border border-[#E6DEC8] px-3 py-2 sm:col-span-2 lg:col-span-3"
-                          />
+                        <div className="text-[11px] text-gray-500 dark:text-slate-400">
+                          Card Thumbnail Spec:{' '}
+                          {(CMS_IMAGE_GUIDES[sectionGuideKey] || CMS_IMAGE_GUIDES.NUTRITIOUS_FEED).recommendedDimensions} (
+                          {(CMS_IMAGE_GUIDES[sectionGuideKey] || CMS_IMAGE_GUIDES.NUTRITIOUS_FEED).aspectRatio}) • Fields marked{' '}
+                          <span className="font-bold text-red-500">*</span> are mandatory.
                         </div>
                       </div>
-                    ))}
+                      <button
+                        type="button"
+                        onClick={handleAddCard}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-[#1E5B32] px-3.5 py-2 font-bold text-white shadow-sm hover:bg-[#174826]"
+                      >
+                        <Plus className="h-3.5 w-3.5" /> Add Card
+                      </button>
+                    </div>
+
+                    {sectionForm.items.length === 0 ? (
+                      <p className="rounded-xl border border-dashed border-[#E6DEC8] py-5 text-center text-xs text-gray-500 dark:border-[#2D3844] dark:text-slate-400">
+                        No custom cards in this section yet. Click &ldquo;Add Card&rdquo; to attach dynamic items.
+                      </p>
+                    ) : (
+                      <div className="space-y-3">
+                        {sectionForm.items.map((item, idx) => {
+                          const cardErrors = getCmsCardFieldErrors(selectedKey, item);
+                          const isNewlyAddedEmpty =
+                            !item.title?.trim() &&
+                            !item.desc?.trim() &&
+                            !item.imageUrl?.trim() &&
+                            idx === sectionForm.items.length - 1;
+                          const showErrors = cardValidationActive || isNewlyAddedEmpty;
+                          const titleErr =
+                            showErrors || (item.title || '').trim().length > 0
+                              ? cardErrors.title
+                              : undefined;
+                          const subErr =
+                            showErrors || (item.subtitle || item.value || '').trim().length > 0
+                              ? cardErrors.subtitle
+                              : undefined;
+                          const hrefErr =
+                            showErrors || (item.href || '').trim().length > 0
+                              ? cardErrors.href
+                              : undefined;
+                          const imgErr =
+                            showErrors || (item.imageUrl || '').trim().length > 0
+                              ? cardErrors.imageUrl
+                              : undefined;
+                          const descErr =
+                            showErrors || (item.desc || '').trim().length > 0
+                              ? cardErrors.desc
+                              : undefined;
+                          const hasCardError = Boolean(titleErr || subErr || hrefErr || imgErr || descErr);
+
+                          return (
+                            <div
+                              key={idx}
+                              className={`rounded-xl border bg-white p-3.5 dark:bg-[#141A20] ${
+                                hasCardError && cardValidationActive
+                                  ? 'border-red-400 dark:border-red-500/60'
+                                  : 'border-[#E6DEC8] dark:border-[#2D3844]'
+                              }`}
+                            >
+                              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                                <div className="flex items-center gap-2">
+                                  <span className="text-[11px] font-bold uppercase tracking-wider text-[#A57C36] dark:text-[#E5BD6B]">
+                                    Card #{idx + 1}
+                                  </span>
+                                  {hasCardError && cardValidationActive && (
+                                    <span className="rounded-full bg-red-50 px-2 py-0.5 text-[10px] font-bold text-red-600 dark:bg-red-500/15 dark:text-red-300">
+                                      Mandatory fields missing
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="flex items-center gap-1.5">
+                                  <label className="mr-2 inline-flex cursor-pointer items-center gap-1 text-[11px] font-semibold">
+                                    <input
+                                      type="checkbox"
+                                      checked={item.isEnabled !== false}
+                                      onChange={(e) => {
+                                        const next = [...sectionForm.items];
+                                        next[idx] = { ...next[idx], isEnabled: e.target.checked };
+                                        updateSectionForm((p) => ({ ...p, items: next }));
+                                      }}
+                                    />
+                                    Visible
+                                  </label>
+                                  <button
+                                    type="button"
+                                    title="Move Up"
+                                    onClick={() => moveItem(idx, -1)}
+                                    disabled={idx === 0}
+                                    className="rounded-lg border border-[#E6DEC8] p-1 disabled:opacity-30 dark:border-[#2D3844]"
+                                  >
+                                    <ArrowUp className="h-3.5 w-3.5" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    title="Move Down"
+                                    onClick={() => moveItem(idx, 1)}
+                                    disabled={idx === sectionForm.items.length - 1}
+                                    className="rounded-lg border border-[#E6DEC8] p-1 disabled:opacity-30 dark:border-[#2D3844]"
+                                  >
+                                    <ArrowDown className="h-3.5 w-3.5" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    title="Remove Card"
+                                    onClick={() =>
+                                      updateSectionForm((p) => ({
+                                        ...p,
+                                        items: p.items.filter((_, i) => i !== idx),
+                                      }))
+                                    }
+                                    className="rounded-lg bg-red-50 p-1 text-red-600 hover:bg-red-100"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </button>
+                                </div>
+                              </div>
+
+                              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                                <div>
+                                  <label className="mb-1 block text-[11px] font-semibold text-gray-600 dark:text-slate-300">
+                                    {selectedKey === 'COMPANY_STATISTICS' ? 'Stat Label' : 'Card Title'}{' '}
+                                    {cardRules.titleRequired && <span className="text-red-500">*</span>}
+                                  </label>
+                                  <input
+                                    placeholder={
+                                      selectedKey === 'COMPANY_STATISTICS'
+                                        ? 'e.g. PARTNER FARMS'
+                                        : 'e.g. Animal Health'
+                                    }
+                                    value={item.title || ''}
+                                    onChange={(e) => {
+                                      const next = [...sectionForm.items];
+                                      next[idx] = { ...next[idx], title: e.target.value };
+                                      updateSectionForm((p) => ({ ...p, items: next }));
+                                    }}
+                                    className={`w-full rounded-xl border px-3 py-2 ${
+                                      titleErr ? 'border-red-500' : 'border-[#E6DEC8] dark:border-[#2D3844]'
+                                    }`}
+                                  />
+                                  {titleErr && <p className="mt-1 text-[10px] font-medium text-red-500">{titleErr}</p>}
+                                </div>
+
+                                <div>
+                                  <label className="mb-1 block text-[11px] font-semibold text-gray-600 dark:text-slate-300">
+                                    {selectedKey === 'COMPANY_STATISTICS' ? 'Stat Value' : 'Subtitle / Eyebrow'}{' '}
+                                    {cardRules.subtitleRequired ? (
+                                      <span className="text-red-500">*</span>
+                                    ) : (
+                                      <span className="font-normal text-gray-400">(Optional)</span>
+                                    )}
+                                  </label>
+                                  <input
+                                    placeholder={
+                                      selectedKey === 'COMPANY_STATISTICS'
+                                        ? 'e.g. 200+'
+                                        : 'Short subtitle or metric'
+                                    }
+                                    value={item.subtitle || item.value || ''}
+                                    onChange={(e) => {
+                                      const next = [...sectionForm.items];
+                                      next[idx] = {
+                                        ...next[idx],
+                                        subtitle: e.target.value,
+                                        value: e.target.value,
+                                      };
+                                      updateSectionForm((p) => ({ ...p, items: next }));
+                                    }}
+                                    className={`w-full rounded-xl border px-3 py-2 ${
+                                      subErr ? 'border-red-500' : 'border-[#E6DEC8] dark:border-[#2D3844]'
+                                    }`}
+                                  />
+                                  {subErr && <p className="mt-1 text-[10px] font-medium text-red-500">{subErr}</p>}
+                                </div>
+
+                                <div>
+                                  <label className="mb-1 block text-[11px] font-semibold text-gray-600 dark:text-slate-300">
+                                    Destination Link{' '}
+                                    {cardRules.hrefRequired ? (
+                                      <span className="text-red-500">*</span>
+                                    ) : (
+                                      <span className="font-normal text-gray-400">(Optional)</span>
+                                    )}
+                                  </label>
+                                  <input
+                                    placeholder="/nutritious-feed or /products"
+                                    value={item.href || ''}
+                                    onChange={(e) => {
+                                      const next = [...sectionForm.items];
+                                      next[idx] = { ...next[idx], href: e.target.value };
+                                      updateSectionForm((p) => ({ ...p, items: next }));
+                                    }}
+                                    className={`w-full rounded-xl border px-3 py-2 ${
+                                      hrefErr ? 'border-red-500' : 'border-[#E6DEC8] dark:border-[#2D3844]'
+                                    }`}
+                                  />
+                                  {hrefErr && <p className="mt-1 text-[10px] font-medium text-red-500">{hrefErr}</p>}
+                                </div>
+
+                                <div className="sm:col-span-2 lg:col-span-3">
+                                  <label className="mb-1 block text-[11px] font-semibold text-gray-600 dark:text-slate-300">
+                                    Card Image URL{' '}
+                                    {cardRules.imageRequired ? (
+                                      <span className="text-red-500">*</span>
+                                    ) : (
+                                      <span className="font-normal text-gray-400">(Optional)</span>
+                                    )}
+                                  </label>
+                                  <div className="flex gap-2">
+                                    <input
+                                      placeholder="https://... or upload image"
+                                      value={item.imageUrl || ''}
+                                      onChange={(e) => {
+                                        const next = [...sectionForm.items];
+                                        next[idx] = { ...next[idx], imageUrl: e.target.value };
+                                        updateSectionForm((p) => ({ ...p, items: next }));
+                                      }}
+                                      className={`flex-1 rounded-xl border px-3 py-2 ${
+                                        imgErr ? 'border-red-500' : 'border-[#E6DEC8] dark:border-[#2D3844]'
+                                      }`}
+                                    />
+                                    <label className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-[#A57C36] px-3 py-2 font-semibold text-[#A57C36] hover:bg-[#FDF3DB]">
+                                      <Upload className="h-3.5 w-3.5" />
+                                      Upload
+                                      <input
+                                        type="file"
+                                        accept="image/png,image/jpeg,image/webp"
+                                        className="hidden"
+                                        onChange={async (e) => {
+                                          const file = e.target.files?.[0];
+                                          if (!file) return;
+                                          setUploadingTarget(`ITEM_${idx}`);
+                                          try {
+                                            const url = await uploadSingleImage(file, 'holstein-cards');
+                                            const next = [...sectionForm.items];
+                                            next[idx] = { ...next[idx], imageUrl: url };
+                                            updateSectionForm((p) => ({ ...p, items: next }));
+                                          } finally {
+                                            setUploadingTarget(null);
+                                            e.target.value = '';
+                                          }
+                                        }}
+                                      />
+                                    </label>
+                                    {item.imageUrl && (
+                                      <img
+                                        src={item.imageUrl}
+                                        alt={item.title || 'Card'}
+                                        className="h-9 w-12 shrink-0 rounded-lg border object-cover"
+                                      />
+                                    )}
+                                  </div>
+                                  {imgErr && <p className="mt-1 text-[10px] font-medium text-red-500">{imgErr}</p>}
+                                </div>
+
+                                <div className="sm:col-span-2 lg:col-span-3">
+                                  <label className="mb-1 block text-[11px] font-semibold text-gray-600 dark:text-slate-300">
+                                    Card Description / Supporting Copy{' '}
+                                    {cardRules.descRequired && <span className="text-red-500">*</span>}
+                                  </label>
+                                  <textarea
+                                    rows={2}
+                                    placeholder="Supporting copy shown inside this card (min 8 chars)"
+                                    value={item.desc || ''}
+                                    onChange={(e) => {
+                                      const next = [...sectionForm.items];
+                                      next[idx] = { ...next[idx], desc: e.target.value };
+                                      updateSectionForm((p) => ({ ...p, items: next }));
+                                    }}
+                                    className={`w-full rounded-xl border px-3 py-2 ${
+                                      descErr ? 'border-red-500' : 'border-[#E6DEC8] dark:border-[#2D3844]'
+                                    }`}
+                                  />
+                                  {descErr && <p className="mt-1 text-[10px] font-medium text-red-500">{descErr}</p>}
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
-                )}
-              </div>
+                );
+              })()}
+
+              {feedback?.type === 'error' && (
+                <div className="rounded-xl border border-red-300 bg-red-50 px-4 py-2.5 text-xs font-semibold text-red-700 dark:border-red-500/40 dark:bg-red-500/10 dark:text-red-300">
+                  {feedback.text}
+                </div>
+              )}
 
               <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
                 {hasUnsavedChanges && (
