@@ -63,6 +63,8 @@ export function assertOrThrow(condition: unknown, message: string): void {
 // Products, Categories & Inventory
 // ============================================================================
 
+export const CLEAN_ID_PATTERN = /^[A-Za-z0-9]+$/;
+
 export function validateProductForm(form: {
   sku: string;
   name: string;
@@ -77,7 +79,12 @@ export function validateProductForm(form: {
   hsnCode: string;
   stockQuantity: number;
 }) {
-  assertOrThrow(form.sku.trim().length >= 2, 'SKU Code is required (minimum 2 characters).');
+  if (form.sku.trim()) {
+    assertOrThrow(
+      form.sku.trim().length >= 2 && CLEAN_ID_PATTERN.test(form.sku.trim()),
+      'Product ID must start with letters and numbers only (no hyphens, underscores, or slashes, e.g. P018).',
+    );
+  }
   assertOrThrow(form.name.trim().length >= 2, 'Product Name is required (minimum 2 characters).');
   assertOrThrow(Boolean(form.categoryId?.trim()), 'Please select a Product Category.');
   assertOrThrow(Number(form.packSize) > 0, 'Pack Size must be greater than 0.');
@@ -603,7 +610,10 @@ export function validateFarmForm(form: {
   state: string;
   capacity: number;
 }) {
-  assertOrThrow(form.code.trim().length >= 2, 'Farm Code is required (minimum 2 characters).');
+  assertOrThrow(
+    form.code.trim().length >= 2 && CLEAN_ID_PATTERN.test(form.code.trim()),
+    'Farm ID must contain letters and numbers only (no hyphens, underscores, or slashes, e.g. F003).',
+  );
   assertOrThrow(form.name.trim().length >= 2, 'Farm Name is required (minimum 2 characters).');
   assertOrThrow(form.ownerName.trim().length >= 2, 'Owner Name is required.');
   assertOrThrow(isValidIndianPhone(form.phone), 'Valid 10-digit Indian mobile number is required.');
@@ -628,7 +638,10 @@ export function validateAnimalForm(form: {
   weightKg: number;
 }) {
   assertOrThrow(Boolean(form.farmId?.trim()), 'Please select a Farm.');
-  assertOrThrow(form.animalCode.trim().length >= 2, 'Animal Code is required (minimum 2 characters).');
+  assertOrThrow(
+    form.animalCode.trim().length >= 2 && CLEAN_ID_PATTERN.test(form.animalCode.trim()),
+    'Animal ID must contain letters and numbers only (no hyphens, underscores, or slashes, e.g. A008).',
+  );
   assertOrThrow(form.earTag.trim().length >= 2, 'Ear Tag is required (minimum 2 characters).');
   assertOrThrow(form.name.trim().length >= 1, 'Animal Name is required.');
   assertOrThrow(form.breed.trim().length >= 2, 'Breed is required.');

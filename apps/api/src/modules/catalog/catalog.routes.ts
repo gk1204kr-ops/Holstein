@@ -24,6 +24,7 @@ import { buildPaginationMeta, parsePagination } from '../../utils/pagination';
 import { sendSuccess } from '../../utils/apiResponse';
 import { withTransaction } from '../../utils/transactions';
 import { computeCartBreakdown, evaluateCouponForCart } from '../commerce/commerce.service';
+import { generateNextSequenceCode } from '../crm/crm.service';
 
 export const catalogRouter: Router = Router();
 
@@ -50,7 +51,10 @@ catalogRouter.post(
   async (req, res, next) => {
     try {
       const slug = req.body.slug || slugify(req.body.name);
-      const created = await CategoryModel.create({ ...req.body, slug });
+      const code = req.body.code?.trim()
+        ? req.body.code.trim().toUpperCase().replace(/[^A-Z0-9]/g, '')
+        : await generateNextSequenceCode('C', CategoryModel, 'code');
+      const created = await CategoryModel.create({ ...req.body, code, slug });
       await recordAuditLog({
         req,
         action: 'CREATE_CATEGORY',
@@ -243,9 +247,12 @@ catalogRouter.post(
   validateBody(productSchema),
   async (req, res, next) => {
     try {
-      const slug = req.body.slug || slugify(`${req.body.name}-${req.body.sku}`);
+      const cleanSku = req.body.sku?.trim()
+        ? req.body.sku.trim().toUpperCase().replace(/[^A-Z0-9]/g, '')
+        : await generateNextSequenceCode('P', ProductModel, 'sku');
+      const slug = req.body.slug || slugify(`${req.body.name}-${cleanSku}`);
       const product = await withTransaction(async (session) => {
-        const [created] = await ProductModel.create([{ ...req.body, slug }], {
+        const [created] = await ProductModel.create([{ ...req.body, sku: cleanSku, slug }], {
           session: session || undefined,
         });
         if (created.stockQuantity > 0) {

@@ -9,7 +9,7 @@ import { formatDate } from '@holstein/shared-utils';
 import { adminApiClient } from '@/lib/api';
 import { DataTable } from '@/components/DataTable';
 import { validateVeterinaryForm } from '@/lib/validation';
-import { formatLabel } from '@/lib/formatLabel';
+import { formatCodeLabel, formatLabel } from '@/lib/formatLabel';
 
 export default function VeterinaryPage() {
   const queryClient = useQueryClient();
@@ -75,7 +75,24 @@ export default function VeterinaryPage() {
   });
 
   const columns: ColumnDef<VeterinaryRecordDTO>[] = [
-    { accessorKey: 'animalCode', header: 'Animal ID' },
+    {
+      id: 'caseCode',
+      header: 'Case ID',
+      cell: ({ row }) => (
+        <span className="font-bold text-[#8F6828] dark:text-[#E5C17B]">
+          {`V${String(row.index + 1).padStart(3, '0')}`}
+        </span>
+      ),
+    },
+    {
+      accessorKey: 'animalCode',
+      header: 'Animal ID',
+      cell: ({ row }) => (
+        <span className="font-semibold text-gray-900 dark:text-white">
+          {formatCodeLabel(row.original.animalCode)}
+        </span>
+      ),
+    },
     { accessorKey: 'issue', header: 'Issue / Case' },
     {
       accessorKey: 'severity',

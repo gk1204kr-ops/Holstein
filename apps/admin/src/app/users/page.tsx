@@ -15,7 +15,7 @@ import {
 import type { RoleDTO } from '@holstein/shared-types';
 import { adminApiClient } from '@/lib/api';
 import { useAdminAuthStore } from '@/store/adminAuthStore';
-import { formatLabel } from '@/lib/formatLabel';
+import { formatCodeLabel, formatLabel } from '@/lib/formatLabel';
 
 const ALL_MODULES = Object.values(MODULES) as ModuleCode[];
 const ALL_ACTIONS = Object.values(PERMISSION_ACTIONS) as PermissionAction[];
@@ -772,7 +772,7 @@ export default function UsersAndRolesPage() {
                     className="flex justify-between border-b border-[#EFE9D8] py-2 dark:border-[#242E38]"
                   >
                     <span className="font-semibold text-gray-900 dark:text-white">
-                      {b.name} ({b.code})
+                      {b.name} ({formatCodeLabel(b.code)})
                     </span>
                     <span className="text-gray-500 dark:text-slate-400">
                       {b.city}, {b.state}

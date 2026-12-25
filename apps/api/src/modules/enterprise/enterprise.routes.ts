@@ -30,6 +30,7 @@ import { DELETION_ACTION_REGEX, getAuditRetentionCutoff, revertAuditTransaction 
 import { AppError } from '../../utils/AppError';
 import { buildPaginationMeta, parsePagination } from '../../utils/pagination';
 import { sendSuccess } from '../../utils/apiResponse';
+import { generateNextSequenceCode } from '../crm/crm.service';
 
 export const enterpriseRouter: Router = Router();
 
@@ -56,7 +57,10 @@ enterpriseRouter.post(
   requirePermission(MODULES.ORGANIZATIONS, PERMISSION_ACTIONS.CREATE),
   async (req, res, next) => {
     try {
-      const created = await OrganizationModel.create(req.body);
+      const cleanCode = req.body.code?.trim()
+        ? req.body.code.trim().toUpperCase().replace(/[^A-Z0-9]/g, '')
+        : await generateNextSequenceCode('H', OrganizationModel, 'code');
+      const created = await OrganizationModel.create({ ...req.body, code: cleanCode });
       return sendSuccess(res, created, 'Organization created', 201);
     } catch (err) {
       return next(err);
@@ -84,7 +88,10 @@ enterpriseRouter.post(
   requirePermission(MODULES.REGIONS, PERMISSION_ACTIONS.CREATE),
   async (req, res, next) => {
     try {
-      const created = await RegionModel.create(req.body);
+      const cleanCode = req.body.code?.trim()
+        ? req.body.code.trim().toUpperCase().replace(/[^A-Z0-9]/g, '')
+        : await generateNextSequenceCode('R', RegionModel, 'code');
+      const created = await RegionModel.create({ ...req.body, code: cleanCode });
       return sendSuccess(res, created, 'Region created', 201);
     } catch (err) {
       return next(err);
@@ -114,7 +121,10 @@ enterpriseRouter.post(
   requirePermission(MODULES.BRANCHES, PERMISSION_ACTIONS.CREATE),
   async (req, res, next) => {
     try {
-      const created = await BranchModel.create(req.body);
+      const cleanCode = req.body.code?.trim()
+        ? req.body.code.trim().toUpperCase().replace(/[^A-Z0-9]/g, '')
+        : await generateNextSequenceCode('B', BranchModel, 'code');
+      const created = await BranchModel.create({ ...req.body, code: cleanCode });
       return sendSuccess(res, created, 'Branch created', 201);
     } catch (err) {
       return next(err);
@@ -250,11 +260,7 @@ enterpriseRouter.post(
           ROLES.REGIONAL_MANAGER,
         ]);
         const isSales = salesRoles.has(created.roleCode);
-        const empCount = await EmployeeModel.countDocuments();
-        let empCode = `EMP-${empCount + 1001}`;
-        while (await EmployeeModel.exists({ employeeCode: empCode })) {
-          empCode = `EMP-${empCount + 1001 + Math.floor(Math.random() * 900)}`;
-        }
+        const empCode = await generateNextSequenceCode('E', EmployeeModel, 'employeeCode');
         await EmployeeModel.findOneAndUpdate(
           { userId: created._id },
           {

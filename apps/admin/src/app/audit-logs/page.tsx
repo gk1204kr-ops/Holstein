@@ -132,13 +132,13 @@ export default function AuditLogsPage() {
   const revertMutation = useMutation({
     mutationFn: ({ id, reason }: { id: string; reason?: string }) =>
       adminApiClient.erp.revertAuditLog(id, reason),
-    onSuccess: (_res, vars) => {
+    onSuccess: () => {
       const restoredName = revertTarget?.entityLabel || revertTarget?.entityType || 'Record';
       setRevertTarget(null);
       setRevertReason('');
       setFeedback({
         type: 'success',
-        text: `Successfully reverted "${restoredName}" (Log ${vars.id.slice(-6)}). The record is now visible again in its respective section.`,
+        text: `Successfully reverted "${restoredName}". The record is now visible again in its respective section.`,
       });
       // Refresh audit logs and all potentially restored entity caches across the admin panel
       const keysToInvalidate = [
@@ -236,17 +236,15 @@ export default function AuditLogsPage() {
       header: 'Affected Record',
       cell: ({ row }) => (
         <div className="max-w-xs">
-          <div className="font-semibold text-gray-900 dark:text-slate-100">
-            {row.original.entityLabel || row.original.entityType}
+          <div className="flex items-center gap-1.5 font-semibold text-gray-900 dark:text-slate-100">
+            <span className="rounded bg-[#FDF3DB] px-1.5 py-0.5 text-[10px] font-bold text-[#8F6828] dark:bg-[#2A2213] dark:text-[#E5C17B]">
+              {`AU${String(row.index + 1).padStart(3, '0')}`}
+            </span>
+            <span>{row.original.entityLabel || row.original.entityType}</span>
           </div>
           <div className="text-[11px] text-gray-600 dark:text-slate-300">
             {row.original.summary || `${row.original.entityType} transaction`}
           </div>
-          {row.original.entityId && (
-            <div className="font-mono text-[10px] text-gray-400 dark:text-slate-500">
-              ID: {row.original.entityId}
-            </div>
-          )}
         </div>
       ),
     },

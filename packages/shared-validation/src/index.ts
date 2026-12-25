@@ -327,8 +327,17 @@ export const addressSchema = z.object({
   isDefault: z.boolean().default(false),
 });
 
+export const CLEAN_ID_REGEX = /^[A-Za-z0-9]+$/;
+
 export const productSchema = z.object({
-  sku: z.string().trim().min(2).max(40).toUpperCase(),
+  sku: z
+    .string()
+    .trim()
+    .max(40)
+    .toUpperCase()
+    .regex(CLEAN_ID_REGEX, 'Product ID can only contain letters and numbers (no hyphens, underscores, or slashes)')
+    .optional()
+    .or(z.literal('')),
   name: z.string().trim().min(2).max(180),
   slug: z.string().trim().min(2).max(200).optional(),
   categoryId: objectIdSchema,
@@ -355,6 +364,14 @@ export const productSchema = z.object({
 });
 
 export const categorySchema = z.object({
+  code: z
+    .string()
+    .trim()
+    .max(20)
+    .toUpperCase()
+    .regex(CLEAN_ID_REGEX, 'Category ID can only contain letters and numbers (no hyphens, underscores, or slashes)')
+    .optional()
+    .or(z.literal('')),
   name: z.string().trim().min(2).max(100),
   slug: z.string().trim().min(2).max(120).optional(),
   description: z.string().trim().max(500).optional(),
@@ -412,7 +429,13 @@ export const stockAdjustmentSchema = z.object({
 // ============================================================================
 
 export const farmSchema = z.object({
-  code: z.string().trim().min(2).max(30).toUpperCase(),
+  code: z
+    .string()
+    .trim()
+    .min(2)
+    .max(30)
+    .toUpperCase()
+    .regex(CLEAN_ID_REGEX, 'Farm ID can only contain letters and numbers (no hyphens, underscores, or slashes)'),
   name: z.string().trim().min(2).max(140),
   ownerName: z.string().trim().min(2).max(120),
   phone: z.string().trim().regex(/^[6-9]\d{9}$/, 'Valid 10-digit mobile number required'),
@@ -427,7 +450,13 @@ export const farmSchema = z.object({
 
 export const animalSchema = z.object({
   farmId: objectIdSchema,
-  animalCode: z.string().trim().min(2).max(30).toUpperCase(),
+  animalCode: z
+    .string()
+    .trim()
+    .min(2)
+    .max(30)
+    .toUpperCase()
+    .regex(CLEAN_ID_REGEX, 'Animal ID can only contain letters and numbers (no hyphens, underscores, or slashes)'),
   earTag: z.string().trim().min(2).max(40),
   rfidTag: z.string().trim().max(64).optional(),
   name: z.string().trim().min(1).max(80),

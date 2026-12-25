@@ -8,6 +8,7 @@ import {
   RoleCode,
 } from '@holstein/constants';
 import { connectDatabase, disconnectDatabase } from '../config/database';
+import { ensureCleanNomenclatureMigrated } from '../modules/crm/crm.service';
 import {
   AnimalModel,
   BannerModel,
@@ -46,10 +47,10 @@ import {
 export async function runSeed() {
   // 1. Organization, Region & Branch
   const org = await OrganizationModel.findOneAndUpdate(
-    { code: 'HOLSTEIN-HQ' },
+    { $or: [{ code: 'H001' }, { code: 'HOLSTEIN-HQ' }] },
     {
       name: 'Holstein Nutrition Private Limited',
-      code: 'HOLSTEIN-HQ',
+      code: 'H001',
       gstin: '03AAACH1234F1Z5',
       email: 'info@holstein.in',
       phone: '1800-296-5555',
@@ -60,11 +61,11 @@ export async function runSeed() {
   );
 
   const region = await RegionModel.findOneAndUpdate(
-    { code: 'NORTH-PB' },
+    { $or: [{ code: 'R001' }, { code: 'NORTH-PB' }] },
     {
       organizationId: org._id,
       name: 'Green Valley Dairy Region',
-      code: 'NORTH-PB',
+      code: 'R001',
       state: 'Punjab',
       isActive: true,
     },
@@ -72,12 +73,12 @@ export async function runSeed() {
   );
 
   const branch = await BranchModel.findOneAndUpdate(
-    { code: 'PB-CHANDIGARH' },
+    { $or: [{ code: 'B001' }, { code: 'PB-CHANDIGARH' }] },
     {
       organizationId: org._id,
       regionId: region._id,
       name: 'New Chandigarh Hub',
-      code: 'PB-CHANDIGARH',
+      code: 'B001',
       city: 'Mohali',
       state: 'Punjab',
       phone: '1800-296-5555',
@@ -115,15 +116,15 @@ export async function runSeed() {
 
   // 3. Farms (matching client screenshot farm names)
   const farmGreenValley = await FarmModel.findOneAndUpdate(
-    { code: 'GV-01' },
+    { $or: [{ code: 'F001' }, { code: 'GV-01' }] },
     {
       organizationId: org._id,
       branchId: branch._id,
       regionId: region._id,
-      code: 'GV-01',
+      code: 'F001',
       name: 'Green Valley Dairy Farm',
       ownerName: 'Harpreet Singh',
-      phone: '9876543210',
+      phone: '9815011101',
       village: 'Mullanpur Dakha',
       district: 'Ludhiana',
       state: 'Punjab',
@@ -133,15 +134,15 @@ export async function runSeed() {
   );
 
   const farmKaveri = await FarmModel.findOneAndUpdate(
-    { code: 'KV-02' },
+    { $or: [{ code: 'F002' }, { code: 'KV-02' }] },
     {
       organizationId: org._id,
       branchId: branch._id,
       regionId: region._id,
-      code: 'KV-02',
+      code: 'F002',
       name: 'Kaveri Farm',
       ownerName: 'Gurpreet Gill',
-      phone: '9876543211',
+      phone: '9815011102',
       village: 'Kharar',
       district: 'Mohali',
       state: 'Punjab',
@@ -169,6 +170,7 @@ export async function runSeed() {
   ];
 
   const userMap: Record<string, string> = {};
+  let empSeq = 1;
   for (const u of seedUsers) {
     const doc = await UserModel.findOneAndUpdate(
       { email: u.email },
@@ -184,6 +186,8 @@ export async function runSeed() {
     );
     userMap[u.roleCode] = String(doc._id);
     if (u.roleCode !== ROLES.DEALER) {
+      const employeeCode = `E${String(empSeq).padStart(3, '0')}`;
+      empSeq += 1;
       const isTelecaller = u.roleCode === ROLES.TELECALLER;
       const isSales =
         u.roleCode === ROLES.SALES_OFFICER ||
@@ -200,7 +204,7 @@ export async function runSeed() {
         { userId: doc._id },
         {
           userId: doc._id,
-          employeeCode: `EMP-${u.roleCode}`,
+          employeeCode,
           fullName: u.name,
           email: u.email,
           mobile: u.phone,
@@ -251,6 +255,7 @@ export async function runSeed() {
   await CustomerModel.findOneAndUpdate(
     { email: 'customer@holstein.in' },
     {
+      customerCode: 'CU001',
       name: 'Sukhdev Dairy Farm',
       email: 'customer@holstein.in',
       phone: '9810000099',
@@ -264,11 +269,11 @@ export async function runSeed() {
 
   // 5. Categories & All 17 Holstein Products (exact Cloudinary images & catalog from holstein-ecommerce.vercel.app)
   const categoriesData = [
-    { name: 'Cow Feed', slug: 'cow-feed', sortOrder: 1, description: 'Calf, heifer, dry, transition, and high-yield milking cattle feeds.' },
-    { name: 'Buff Feed', slug: 'buff-feed', sortOrder: 2, description: 'Specialized high-butterfat buffalo lactation feeds.' },
-    { name: 'Bull Feed', slug: 'bull-feed', sortOrder: 3, description: 'Balanced fertility and vitality feed for breeding bulls.' },
-    { name: 'Swine', slug: 'swine', sortOrder: 4, description: 'Starter, grower, gestation, and lactating sow formulations.' },
-    { name: 'Dog Feed', slug: 'dog-feed', sortOrder: 5, description: 'Balanced canine nutrition range.' },
+    { code: 'C001', name: 'Cow Feed', slug: 'cow-feed', sortOrder: 1, description: 'Calf, heifer, dry, transition, and high-yield milking cattle feeds.' },
+    { code: 'C002', name: 'Buff Feed', slug: 'buff-feed', sortOrder: 2, description: 'Specialized high-butterfat buffalo lactation feeds.' },
+    { code: 'C003', name: 'Bull Feed', slug: 'bull-feed', sortOrder: 3, description: 'Balanced fertility and vitality feed for breeding bulls.' },
+    { code: 'C004', name: 'Swine', slug: 'swine', sortOrder: 4, description: 'Starter, grower, gestation, and lactating sow formulations.' },
+    { code: 'C005', name: 'Dog Feed', slug: 'dog-feed', sortOrder: 5, description: 'Balanced canine nutrition range.' },
   ];
 
   // Deactivate legacy seed categories not in the current catalog list
@@ -285,7 +290,7 @@ export async function runSeed() {
 
   const productsData = [
     {
-      sku: 'HL-CALFSTART-25KG',
+      sku: 'P001',
       name: 'Calf Starter',
       slug: 'calf-starter',
       categoryId: catMap['cow-feed'],
@@ -314,7 +319,7 @@ export async function runSeed() {
       isFeatured: true,
     },
     {
-      sku: 'HN-CALF-GB-50',
+      sku: 'P002',
       name: 'Calf Growth Booster',
       slug: 'calf-growth-booster',
       categoryId: catMap['cow-feed'],
@@ -340,7 +345,7 @@ export async function runSeed() {
       isFeatured: true,
     },
     {
-      sku: 'HN-HEIFER-50',
+      sku: 'P003',
       name: 'Heifer Prime Care',
       slug: 'heifer-prime-care',
       categoryId: catMap['cow-feed'],
@@ -366,7 +371,7 @@ export async function runSeed() {
       isFeatured: true,
     },
     {
-      sku: 'HN-DRY-50',
+      sku: 'P004',
       name: 'Ultimate Dry Care',
       slug: 'ultimate-dry-care',
       categoryId: catMap['cow-feed'],
@@ -392,7 +397,7 @@ export async function runSeed() {
       isFeatured: true,
     },
     {
-      sku: 'HN-TRANS-PRE-50',
+      sku: 'P005',
       name: 'Transition Wellness (Pre 20)',
       slug: 'transition-wellness-pre-20',
       categoryId: catMap['cow-feed'],
@@ -415,7 +420,7 @@ export async function runSeed() {
       isFeatured: false,
     },
     {
-      sku: 'HN-TRANS-POST-50',
+      sku: 'P006',
       name: 'Transition Wellness (Post 20)',
       slug: 'transition-wellness-post-20',
       categoryId: catMap['cow-feed'],
@@ -438,7 +443,7 @@ export async function runSeed() {
       isFeatured: false,
     },
     {
-      sku: 'HN-XTRA-EVERGREEN',
+      sku: 'P007',
       name: 'Xtra Milk Evergreen',
       slug: 'xtra-milk-evergreen',
       categoryId: catMap['cow-feed'],
@@ -461,7 +466,7 @@ export async function runSeed() {
       isFeatured: false,
     },
     {
-      sku: 'HN-XTRA-MASH',
+      sku: 'P008',
       name: 'Xtra Milk Mash',
       slug: 'xtra-milk-mash',
       categoryId: catMap['cow-feed'],
@@ -484,7 +489,7 @@ export async function runSeed() {
       isFeatured: false,
     },
     {
-      sku: 'HN-XTRA-MILK',
+      sku: 'P009',
       name: 'Xtra Milk',
       slug: 'xtra-milk',
       categoryId: catMap['cow-feed'],
@@ -507,7 +512,7 @@ export async function runSeed() {
       isFeatured: false,
     },
     {
-      sku: 'HN-XTRA-8000',
+      sku: 'P010',
       name: 'Xtra Milk 8000',
       slug: 'xtra-milk-8000',
       categoryId: catMap['cow-feed'],
@@ -537,7 +542,7 @@ export async function runSeed() {
       isFeatured: false,
     },
     {
-      sku: 'HN-XTRA-PRIME',
+      sku: 'P011',
       name: 'Xtra Milk Prime',
       slug: 'xtra-milk-prime',
       categoryId: catMap['cow-feed'],
@@ -560,7 +565,7 @@ export async function runSeed() {
       isFeatured: false,
     },
     {
-      sku: 'HN-BUFF-50',
+      sku: 'P012',
       name: 'Xtra Milk Buff',
       slug: 'xtra-milk-buff',
       categoryId: catMap['buff-feed'],
@@ -586,7 +591,7 @@ export async function runSeed() {
       isFeatured: false,
     },
     {
-      sku: 'HN-NANDIRAJ-BULL',
+      sku: 'P013',
       name: 'Nandiraj Bull Feed',
       slug: 'nandiraj-bull-feed',
       categoryId: catMap['bull-feed'],
@@ -609,7 +614,7 @@ export async function runSeed() {
       isFeatured: false,
     },
     {
-      sku: 'HN-SWINE-STARTER',
+      sku: 'P014',
       name: 'Swine Starter',
       slug: 'swine-starter',
       categoryId: catMap['swine'],
@@ -631,7 +636,7 @@ export async function runSeed() {
       isFeatured: false,
     },
     {
-      sku: 'HN-SWINE-GROWER',
+      sku: 'P015',
       name: 'Swine Grower',
       slug: 'swine-grower',
       categoryId: catMap['swine'],
@@ -653,7 +658,7 @@ export async function runSeed() {
       isFeatured: false,
     },
     {
-      sku: 'HN-SWINE-GESTATION',
+      sku: 'P016',
       name: 'Swine Gestation',
       slug: 'swine-gestation',
       categoryId: catMap['swine'],
@@ -675,7 +680,7 @@ export async function runSeed() {
       isFeatured: false,
     },
     {
-      sku: 'HN-SWINE-LACTATING',
+      sku: 'P017',
       name: 'Swine Lactating Sow',
       slug: 'swine-lactating-sow',
       categoryId: catMap['swine'],
@@ -698,11 +703,6 @@ export async function runSeed() {
     },
   ];
 
-  await ProductModel.updateMany(
-    { sku: { $nin: productsData.map((p) => p.sku) } },
-    { $set: { isActive: false } },
-  );
-
   for (const p of productsData) {
     const existing = await ProductModel.findOne({ $or: [{ sku: p.sku }, { slug: p.slug }] });
     const doc = await ProductModel.findOneAndUpdate(
@@ -722,6 +722,11 @@ export async function runSeed() {
       });
     }
   }
+
+  await ProductModel.updateMany(
+    { sku: { $nin: productsData.map((p) => p.sku) } },
+    { $set: { isActive: false } },
+  );
 
   // Promotion & Interactive Popup Offer
   await PromotionModel.findOneAndUpdate(
@@ -755,19 +760,19 @@ export async function runSeed() {
 
   // 6. Animals & Veterinary & Milk Collections (matching screenshots)
   const animalsData = [
-    { animalCode: 'ANI-001', earTag: '1001', rfidTag: '982000123456', name: 'Gauri', breed: 'Holstein Friesian', category: 'LACTATING_COW', gender: 'FEMALE', dateOfBirth: new Date('2020-01-12'), weightKg: 520, heightCm: 145, bodyConditionScore: 3.5, healthStatus: 'UNDER_TREATMENT', lactationStage: 'Lactating', daysInLactation: 145, avgDailyMilkLitres: 24.5, photoUrl: 'https://images.unsplash.com/photo-1546445317-29f4545e9d53?auto=format&fit=crop&w=400&q=80' },
-    { animalCode: 'ANI-002', earTag: '1002', rfidTag: '982000123457', name: 'Rani', breed: 'Jersey', category: 'LACTATING_COW', gender: 'FEMALE', dateOfBirth: new Date('2021-02-03'), weightKg: 460, heightCm: 138, bodyConditionScore: 3.8, healthStatus: 'HEALTHY', lactationStage: 'Lactating', daysInLactation: 92, avgDailyMilkLitres: 21.0, photoUrl: 'https://images.unsplash.com/photo-1570042225831-d98fa7577f1e?auto=format&fit=crop&w=400&q=80' },
-    { animalCode: 'ANI-003', earTag: '1003', rfidTag: '982000123458', name: 'Shyam', breed: 'Holstein Friesian', category: 'DRY_COW', gender: 'FEMALE', dateOfBirth: new Date('2019-03-18'), weightKg: 490, heightCm: 142, bodyConditionScore: 3.4, healthStatus: 'HEALTHY', lactationStage: 'Dry', avgDailyMilkLitres: 0, photoUrl: 'https://images.unsplash.com/photo-1500595046743-cd271d694d30?auto=format&fit=crop&w=400&q=80' },
-    { animalCode: 'ANI-004', earTag: '1004', rfidTag: '982000123459', name: 'Kavya', breed: 'Jersey', category: 'HEIFER', gender: 'FEMALE', dateOfBirth: new Date('2024-05-27'), weightKg: 320, heightCm: 126, bodyConditionScore: 3.6, healthStatus: 'HEALTHY', photoUrl: 'https://images.unsplash.com/photo-1516467508483-a7212febe31a?auto=format&fit=crop&w=400&q=80' },
-    { animalCode: 'ANI-005', earTag: '1005', rfidTag: '982000123460', name: 'Raju', breed: 'HF Cross', category: 'CALF', gender: 'MALE', dateOfBirth: new Date('2026-04-10'), weightKg: 115, heightCm: 95, bodyConditionScore: 3.5, healthStatus: 'HEALTHY', photoUrl: 'https://images.unsplash.com/photo-1596733430284-f7437764b1a9?auto=format&fit=crop&w=400&q=80' },
-    { animalCode: 'ANI-006', earTag: '1006', rfidTag: '982000123461', name: 'Laxmi', breed: 'Sahiwal', category: 'LACTATING_COW', gender: 'FEMALE', dateOfBirth: new Date('2019-11-14'), weightKg: 440, heightCm: 136, bodyConditionScore: 3.7, healthStatus: 'HEALTHY', lactationStage: 'Lactating', daysInLactation: 110, avgDailyMilkLitres: 19.8, photoUrl: 'https://images.unsplash.com/photo-1527153857715-3908f2bae5e8?auto=format&fit=crop&w=400&q=80' },
-    { animalCode: 'ANI-007', earTag: '1007', rfidTag: '982000123462', name: 'Bholu', breed: 'Holstein Friesian', category: 'BULL', gender: 'MALE', dateOfBirth: new Date('2021-07-05'), weightKg: 620, heightCm: 155, bodyConditionScore: 4.0, healthStatus: 'ATTENTION_REQUIRED', photoUrl: 'https://images.unsplash.com/photo-1545468800-85cc9bc6ecf7?auto=format&fit=crop&w=400&q=80' },
+    { animalCode: 'A001', earTag: '1001', rfidTag: '982000123456', name: 'Gauri', breed: 'Holstein Friesian', category: 'LACTATING_COW', gender: 'FEMALE', dateOfBirth: new Date('2020-01-12'), weightKg: 520, heightCm: 145, bodyConditionScore: 3.5, healthStatus: 'UNDER_TREATMENT', lactationStage: 'Lactating', daysInLactation: 145, avgDailyMilkLitres: 24.5, photoUrl: 'https://images.unsplash.com/photo-1546445317-29f4545e9d53?auto=format&fit=crop&w=400&q=80' },
+    { animalCode: 'A002', earTag: '1002', rfidTag: '982000123457', name: 'Rani', breed: 'Jersey', category: 'LACTATING_COW', gender: 'FEMALE', dateOfBirth: new Date('2021-02-03'), weightKg: 460, heightCm: 138, bodyConditionScore: 3.8, healthStatus: 'HEALTHY', lactationStage: 'Lactating', daysInLactation: 92, avgDailyMilkLitres: 21.0, photoUrl: 'https://images.unsplash.com/photo-1570042225831-d98fa7577f1e?auto=format&fit=crop&w=400&q=80' },
+    { animalCode: 'A003', earTag: '1003', rfidTag: '982000123458', name: 'Shyam', breed: 'Holstein Friesian', category: 'DRY_COW', gender: 'FEMALE', dateOfBirth: new Date('2019-03-18'), weightKg: 490, heightCm: 142, bodyConditionScore: 3.4, healthStatus: 'HEALTHY', lactationStage: 'Dry', avgDailyMilkLitres: 0, photoUrl: 'https://images.unsplash.com/photo-1500595046743-cd271d694d30?auto=format&fit=crop&w=400&q=80' },
+    { animalCode: 'A004', earTag: '1004', rfidTag: '982000123459', name: 'Kavya', breed: 'Jersey', category: 'HEIFER', gender: 'FEMALE', dateOfBirth: new Date('2024-05-27'), weightKg: 320, heightCm: 126, bodyConditionScore: 3.6, healthStatus: 'HEALTHY', photoUrl: 'https://images.unsplash.com/photo-1516467508483-a7212febe31a?auto=format&fit=crop&w=400&q=80' },
+    { animalCode: 'A005', earTag: '1005', rfidTag: '982000123460', name: 'Raju', breed: 'HF Cross', category: 'CALF', gender: 'MALE', dateOfBirth: new Date('2026-04-10'), weightKg: 115, heightCm: 95, bodyConditionScore: 3.5, healthStatus: 'HEALTHY', photoUrl: 'https://images.unsplash.com/photo-1596733430284-f7437764b1a9?auto=format&fit=crop&w=400&q=80' },
+    { animalCode: 'A006', earTag: '1006', rfidTag: '982000123461', name: 'Laxmi', breed: 'Sahiwal', category: 'LACTATING_COW', gender: 'FEMALE', dateOfBirth: new Date('2019-11-14'), weightKg: 440, heightCm: 136, bodyConditionScore: 3.7, healthStatus: 'HEALTHY', lactationStage: 'Lactating', daysInLactation: 110, avgDailyMilkLitres: 19.8, photoUrl: 'https://images.unsplash.com/photo-1527153857715-3908f2bae5e8?auto=format&fit=crop&w=400&q=80' },
+    { animalCode: 'A007', earTag: '1007', rfidTag: '982000123462', name: 'Bholu', breed: 'Holstein Friesian', category: 'BULL', gender: 'MALE', dateOfBirth: new Date('2021-07-05'), weightKg: 620, heightCm: 155, bodyConditionScore: 4.0, healthStatus: 'ATTENTION_REQUIRED', photoUrl: 'https://images.unsplash.com/photo-1545468800-85cc9bc6ecf7?auto=format&fit=crop&w=400&q=80' },
   ];
 
   const animalMap: Record<string, string> = {};
   for (const a of animalsData) {
     const doc = await AnimalModel.findOneAndUpdate(
-      { animalCode: a.animalCode },
+      { $or: [{ animalCode: a.animalCode }, { earTag: a.earTag }] },
       { ...a, farmId: farmGreenValley._id },
       { upsert: true, new: true },
     );
@@ -776,10 +781,10 @@ export async function runSeed() {
 
   // Medicine & Vet
   const med = await MedicineModel.findOneAndUpdate(
-    { code: 'MED-CA-GEL' },
+    { $or: [{ code: 'M001' }, { code: 'MED-CA-GEL' }] },
     {
       name: 'CalciBoost IV & Oral Gel',
-      code: 'MED-CA-GEL',
+      code: 'M001',
       manufacturer: 'Holstein Vet Labs',
       category: 'Metabolic Supplement',
       unit: 'BOTTLE',
@@ -793,7 +798,7 @@ export async function runSeed() {
   if (vetCount === 0) {
     await VeterinaryRecordModel.insertMany([
       {
-        animalId: animalMap['ANI-001'],
+        animalId: animalMap['A001'],
         farmId: farmGreenValley._id,
         veterinaryOfficerId: userMap[ROLES.VETERINARY_OFFICER],
         caseType: 'DISEASE',
@@ -808,7 +813,7 @@ export async function runSeed() {
         status: 'UNDER_TREATMENT',
       },
       {
-        animalId: animalMap['ANI-007'],
+        animalId: animalMap['A007'],
         farmId: farmGreenValley._id,
         veterinaryOfficerId: userMap[ROLES.VETERINARY_OFFICER],
         caseType: 'CHECKUP',
@@ -837,16 +842,16 @@ export async function runSeed() {
   const qualityCount = await MilkQualityRecordModel.countDocuments();
   if (qualityCount === 0) {
     await MilkQualityRecordModel.insertMany([
-      { farmId: farmGreenValley._id, animalId: animalMap['ANI-001'], fatPercent: 4.2, snfPercent: 8.9, proteinPercent: 3.4, adulterationFree: true, result: 'PASSED', testedBy: 'Lab Tech 1' },
-      { farmId: farmGreenValley._id, animalId: animalMap['ANI-002'], fatPercent: 4.6, snfPercent: 9.1, proteinPercent: 3.6, adulterationFree: true, result: 'PASSED', testedBy: 'Lab Tech 1' },
-      { farmId: farmGreenValley._id, animalId: animalMap['ANI-006'], fatPercent: 3.2, snfPercent: 7.8, proteinPercent: 2.8, adulterationFree: true, result: 'RETEST_REQUIRED', testedBy: 'Lab Tech 2' },
+      { farmId: farmGreenValley._id, animalId: animalMap['A001'], fatPercent: 4.2, snfPercent: 8.9, proteinPercent: 3.4, adulterationFree: true, result: 'PASSED', testedBy: 'Lab Tech 1' },
+      { farmId: farmGreenValley._id, animalId: animalMap['A002'], fatPercent: 4.6, snfPercent: 9.1, proteinPercent: 3.6, adulterationFree: true, result: 'PASSED', testedBy: 'Lab Tech 1' },
+      { farmId: farmGreenValley._id, animalId: animalMap['A006'], fatPercent: 3.2, snfPercent: 7.8, proteinPercent: 2.8, adulterationFree: true, result: 'RETEST_REQUIRED', testedBy: 'Lab Tech 2' },
     ]);
   }
 
   // CRM Leads, Tasks, Round-Robin & HRM Reference Data
   if ((await LeadModel.countDocuments()) === 0) {
     const seededLead = await LeadModel.create({
-      leadNumber: 'LD-1001',
+      leadNumber: 'L001',
       name: 'Balwinder Dairy Enterprises',
       phone: '9876500112',
       email: 'balwinder@example.in',
@@ -870,7 +875,7 @@ export async function runSeed() {
 
     if ((await CrmTaskModel.countDocuments()) === 0) {
       await CrmTaskModel.create({
-        taskNumber: 'TASK-1001',
+        taskNumber: 'T001',
         title: 'Follow up with Balwinder Dairy Enterprises',
         description: 'Confirm monthly feed requirement and sample trial bag dispatch.',
         taskType: 'FOLLOW_UP',
@@ -914,27 +919,27 @@ export async function runSeed() {
 
   // HRM Seed Reference Data
   for (const d of [
-    { name: 'Sales', code: 'SALES', description: 'Field sales, territory distribution & dealer onboarding' },
-    { name: 'Operations', code: 'OPS', description: 'Dairy farm, milk procurement & logistics' },
-    { name: 'Human Resources', code: 'HR', description: 'People operations, attendance & leave administration' },
-    { name: 'Veterinary', code: 'VET', description: 'Animal health & nutrition advisory' },
+    { name: 'Sales', code: 'D001', description: 'Field sales, territory distribution & dealer onboarding' },
+    { name: 'Operations', code: 'D002', description: 'Dairy farm, milk procurement & logistics' },
+    { name: 'Human Resources', code: 'D003', description: 'People operations, attendance & leave administration' },
+    { name: 'Veterinary', code: 'D004', description: 'Animal health & nutrition advisory' },
   ]) {
-    await DepartmentModel.findOneAndUpdate({ code: d.code }, d, { upsert: true });
+    await DepartmentModel.findOneAndUpdate({ name: d.name }, d, { upsert: true });
   }
   for (const dg of [
-    { name: 'Salesman', code: 'SALESMAN', department: 'Sales', level: 2 },
-    { name: 'Sales Officer', code: 'SALES_OFFICER', department: 'Sales', level: 2 },
-    { name: 'Sales Manager', code: 'SALES_MANAGER', department: 'Sales', level: 4 },
-    { name: 'HR Manager', code: 'HR_MANAGER', department: 'Human Resources', level: 5 },
-    { name: 'Veterinary Officer', code: 'VET_OFFICER', department: 'Veterinary', level: 4 },
+    { name: 'Salesman', code: 'DG001', department: 'Sales', level: 2 },
+    { name: 'Sales Officer', code: 'DG002', department: 'Sales', level: 2 },
+    { name: 'Sales Manager', code: 'DG003', department: 'Sales', level: 4 },
+    { name: 'HR Manager', code: 'DG004', department: 'Human Resources', level: 5 },
+    { name: 'Veterinary Officer', code: 'DG005', department: 'Veterinary', level: 4 },
   ]) {
-    await DesignationModel.findOneAndUpdate({ code: dg.code }, dg, { upsert: true });
+    await DesignationModel.findOneAndUpdate({ name: dg.name }, dg, { upsert: true });
   }
   await TeamModel.findOneAndUpdate(
-    { code: 'PB-FIELD' },
+    { name: 'Punjab Field Sales' },
     {
       name: 'Punjab Field Sales',
-      code: 'PB-FIELD',
+      code: 'TM001',
       department: 'Sales',
       teamLeadId: userMap[ROLES.CRM_MANAGER],
       region: 'North',
@@ -945,10 +950,10 @@ export async function runSeed() {
     { upsert: true },
   );
   await WorkShiftModel.findOneAndUpdate(
-    { code: 'GEN-IST' },
+    { name: 'General Shift (09:30 - 18:30)' },
     {
       name: 'General Shift (09:30 - 18:30)',
-      code: 'GEN-IST',
+      code: 'SH001',
       startTime: '09:30',
       endTime: '18:30',
       graceMinutes: 15,
@@ -1392,6 +1397,8 @@ export async function runSeed() {
       },
     ]);
   }
+
+  await ensureCleanNomenclatureMigrated(true);
 }
 
 if (require.main === module) {

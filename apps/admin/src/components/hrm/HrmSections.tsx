@@ -291,7 +291,7 @@ export function EmployeesAndOrgTab() {
         <div className="space-y-4 rounded-2xl border border-[#E6DEC8] bg-white p-5 text-xs dark:border-[#242E38] dark:bg-[#141A20]">
           <div className="grid gap-2 sm:grid-cols-4">
             <input placeholder="Name *" value={orgForm.name} onChange={(e) => setOrgForm({ ...orgForm, name: e.target.value })} className="rounded-xl border border-[#E6DEC8] px-3 py-2" />
-            <input placeholder="Code * (e.g. MKTG)" value={orgForm.code} onChange={(e) => setOrgForm({ ...orgForm, code: e.target.value.toUpperCase() })} className="rounded-xl border border-[#E6DEC8] px-3 py-2" />
+            <input placeholder="ID * (e.g. D005)" value={orgForm.code} onChange={(e) => setOrgForm({ ...orgForm, code: e.target.value.replace(/[^A-Za-z0-9]/g, '').toUpperCase() })} className="rounded-xl border border-[#E6DEC8] px-3 py-2" />
             <input placeholder={sub === 'TEAMS' ? 'Region' : 'Department / Notes'} value={orgForm.extra} onChange={(e) => setOrgForm({ ...orgForm, extra: e.target.value })} className="rounded-xl border border-[#E6DEC8] px-3 py-2" />
             <button type="button" disabled={!orgForm.name || !orgForm.code} onClick={() => createOrgItem.mutate()} className="rounded-xl bg-[#1E5B32] px-4 py-2 font-bold text-white disabled:opacity-40">
               + Create
@@ -300,25 +300,25 @@ export function EmployeesAndOrgTab() {
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {sub === 'DEPARTMENTS' && departments.map((d: DepartmentDTO) => (
               <div key={d._id} className="rounded-xl border border-[#EFE9D8] p-3.5">
-                <div className="font-bold">{d.name} ({d.code})</div>
+                <div className="font-bold">{d.name} ({formatCodeLabel(d.code)})</div>
                 <div className="text-[11px] text-gray-500">{d.description || 'Department'}</div>
               </div>
             ))}
             {sub === 'DESIGNATIONS' && designations.map((d: DesignationDTO) => (
               <div key={d._id} className="rounded-xl border border-[#EFE9D8] p-3.5">
-                <div className="font-bold">{d.name} ({d.code})</div>
+                <div className="font-bold">{d.name} ({formatCodeLabel(d.code)})</div>
                 <div className="text-[11px] text-gray-500">{d.department || 'General'} • Level {d.level}</div>
               </div>
             ))}
             {sub === 'TEAMS' && teams.map((t: TeamDTO) => (
               <div key={t._id} className="rounded-xl border border-[#EFE9D8] p-3.5">
-                <div className="font-bold">{t.name} ({t.code})</div>
+                <div className="font-bold">{t.name} ({formatCodeLabel(t.code)})</div>
                 <div className="text-[11px] text-gray-500">{t.region || 'All Regions'} • {t.memberCount || 0} member(s)</div>
               </div>
             ))}
             {sub === 'SHIFTS' && shifts.map((s: WorkShiftDTO) => (
               <div key={s._id} className="rounded-xl border border-[#EFE9D8] p-3.5">
-                <div className="font-bold">{s.name} ({s.code})</div>
+                <div className="font-bold">{s.name} ({formatCodeLabel(s.code)})</div>
                 <div className="text-[11px] text-gray-500">{s.startTime} – {s.endTime} • Grace {s.graceMinutes}m • {s.timezone}</div>
               </div>
             ))}

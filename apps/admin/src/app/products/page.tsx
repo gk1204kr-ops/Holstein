@@ -12,7 +12,7 @@ import { DataTable } from '@/components/DataTable';
 import { ImageUploadField } from '@/components/ImageUploadField';
 import { RichTextEditor } from '@/components/RichTextEditor';
 import { downloadCsvExport } from '@/lib/exportCsv';
-import { formatLabel } from '@/lib/formatLabel';
+import { formatCodeLabel, formatLabel } from '@/lib/formatLabel';
 import {
   validateCategoryForm,
   validateProductForm,
@@ -298,7 +298,15 @@ export default function AdminProductsPage() {
   });
 
   const columns: ColumnDef<ProductDTO>[] = [
-    { accessorKey: 'sku', header: 'SKU' },
+    {
+      accessorKey: 'sku',
+      header: 'Product ID',
+      cell: ({ row }) => (
+        <span className="font-bold text-[#8F6828] dark:text-[#E5C17B]">
+          {formatCodeLabel(row.original.sku)}
+        </span>
+      ),
+    },
     {
       accessorKey: 'name',
       header: 'Product Name',
@@ -406,11 +414,11 @@ export default function AdminProductsPage() {
     },
     {
       accessorKey: 'productName',
-      header: 'Product / SKU',
+      header: 'Product / ID',
       cell: ({ row }) => (
         <div>
           <div className="font-semibold text-gray-900 dark:text-white">{row.original.productName || 'Product'}</div>
-          {row.original.sku && <div className="text-[10px] text-gray-500">{row.original.sku}</div>}
+          {row.original.sku && <div className="text-[10px] text-gray-500">{formatCodeLabel(row.original.sku)}</div>}
         </div>
       ),
     },
@@ -447,9 +455,9 @@ export default function AdminProductsPage() {
   const handleExportProducts = () => {
     const rows = productsRes?.data || [];
     downloadCsvExport(
-      `holstein-products-${new Date().toISOString().slice(0, 10)}.csv`,
+      `holsteinproducts-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}.csv`,
       [
-        { header: 'SKU', accessor: (r) => r.sku },
+        { header: 'Product ID', accessor: (r) => formatCodeLabel(r.sku) },
         { header: 'Product Name', accessor: (r) => r.name },
         { header: 'Category', accessor: (r) => r.categoryName || '' },
         { header: 'Pack Size', accessor: (r) => r.packSize },
@@ -549,8 +557,8 @@ export default function AdminProductsPage() {
                   </h2>
                   <p className="text-[11px] text-gray-500">
                     {editingProduct
-                      ? `Updating SKU ${editingProduct.sku}. Changes sync immediately to Website & Mobile.`
-                      : 'Fill in product pricing, packaging, GST/HSN, and image details.'}
+                      ? `Updating Product ID ${formatCodeLabel(editingProduct.sku)}. Changes sync immediately to Website & Mobile.`
+                      : 'Fill in product details. Leave Product ID blank to auto-assign (e.g. P018).'}
                   </p>
                 </div>
                 <button
@@ -565,12 +573,12 @@ export default function AdminProductsPage() {
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 <div>
                   <label className="mb-1 block font-semibold text-gray-600">
-                    SKU Code <span className="text-red-500">*</span>
+                    Product ID (Auto if blank)
                   </label>
                   <input
-                    placeholder="e.g. HN-PRIME-50"
+                    placeholder="e.g. P018"
                     value={form.sku}
-                    onChange={(e) => setForm({ ...form, sku: e.target.value })}
+                    onChange={(e) => setForm({ ...form, sku: e.target.value.replace(/[^A-Za-z0-9]/g, '').toUpperCase() })}
                     className="w-full rounded-xl border px-3 py-2"
                   />
                 </div>
@@ -813,7 +821,7 @@ export default function AdminProductsPage() {
           <DataTable
             columns={columns}
             data={productsRes?.data || []}
-            searchPlaceholder="Search SKU or product name..."
+            searchPlaceholder="Search Product ID or product name..."
             toolbar={
               <div className="flex flex-wrap items-center gap-2">
                 <select
@@ -943,12 +951,17 @@ export default function AdminProductsPage() {
               Active Product Categories ({categories.length})
             </h2>
             <div className="divide-y divide-[#EFE9D8]">
-              {categories.map((cat) => (
+              {categories.map((cat, idx) => (
                 <div key={cat._id} className="flex flex-wrap items-center justify-between gap-4 py-3 text-xs">
                   <div>
-                    <div className="font-bold text-gray-900">{cat.name}</div>
-                    <div className="text-gray-500">
-                      Slug: <code>{cat.slug}</code> • Order: {cat.sortOrder}
+                    <div className="flex items-center gap-2 font-bold text-gray-900">
+                      <span className="rounded-md bg-[#FDF3DB] px-2 py-0.5 text-[11px] font-bold text-[#8F6828]">
+                        {formatCodeLabel(cat.code, `C${String(idx + 1).padStart(3, '0')}`)}
+                      </span>
+                      <span>{cat.name}</span>
+                    </div>
+                    <div className="mt-0.5 text-gray-500">
+                      Order: {cat.sortOrder}
                     </div>
                     {cat.description && <p className="mt-1 text-gray-600">{cat.description}</p>}
                   </div>

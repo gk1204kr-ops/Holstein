@@ -564,7 +564,7 @@ crmRouter.post(
       if (existing) {
         return next(new AppError('A customer with this email or mobile number already exists', 409, 'DUPLICATE_CUSTOMER'));
       }
-      const customerCode = await generateNextSequenceCode('CUS', CustomerModel, 'customerCode');
+      const customerCode = await generateNextSequenceCode('CU', CustomerModel, 'customerCode');
       const created = await CustomerModel.create({
         ...req.body,
         customerCode,
@@ -984,7 +984,7 @@ crmRouter.post(
       }
 
       const actor = await UserModel.findById(req.auth!.userId).select('name roleCode managerId').lean();
-      const leadNumber = await generateNextSequenceCode('LD', LeadModel, 'leadNumber');
+      const leadNumber = await generateNextSequenceCode('L', LeadModel, 'leadNumber');
       const resolvedMedium = resolveLeadMedium(req.body.source, req.body.medium);
 
       let assignedToId: string | undefined = req.body.assignedToId || undefined;
@@ -1638,7 +1638,7 @@ crmRouter.post(
 
       let customer = await CustomerModel.findOne({ isDeleted: false, $or: matchOr });
       if (!customer) {
-        const customerCode = await generateNextSequenceCode('CUS', CustomerModel, 'customerCode');
+        const customerCode = await generateNextSequenceCode('CU', CustomerModel, 'customerCode');
         const fallbackEmail =
           lead.email || `crm.${lead.phone.replace(/\D/g, '')}.${Date.now()}@customer.holstein.in`;
         customer = await CustomerModel.create({
@@ -1781,7 +1781,7 @@ crmRouter.post(
           }
         }
 
-        const leadNumber = await generateNextSequenceCode('LD', LeadModel, 'leadNumber');
+        const leadNumber = await generateNextSequenceCode('L', LeadModel, 'leadNumber');
         const createdLead = await LeadModel.create({
           leadNumber,
           name,
@@ -2126,7 +2126,7 @@ crmRouter.post(
       }
 
       const actor = await UserModel.findById(req.auth!.userId).select('name').lean();
-      const leadNumber = await generateNextSequenceCode('LD', LeadModel, 'leadNumber');
+      const leadNumber = await generateNextSequenceCode('L', LeadModel, 'leadNumber');
       const assignedToId = req.body.assignedToId ? String(req.body.assignedToId) : undefined;
       let assignedToName: string | undefined;
       if (assignedToId) {
@@ -2393,7 +2393,7 @@ crmRouter.post(
       await userDoc.save();
 
       if (!empDoc) {
-        const employeeCode = await generateNextSequenceCode('EMP', EmployeeModel, 'employeeCode');
+        const employeeCode = await generateNextSequenceCode('E', EmployeeModel, 'employeeCode');
         empDoc = await EmployeeModel.create({
           userId: userDoc._id,
           employeeCode,
@@ -2718,7 +2718,7 @@ crmRouter.post(
         }
       }
 
-      const taskNumber = await generateNextSequenceCode('TASK', CrmTaskModel, 'taskNumber');
+      const taskNumber = await generateNextSequenceCode('T', CrmTaskModel, 'taskNumber');
 
       const created = await CrmTaskModel.create({
         ...req.body,
@@ -2832,7 +2832,7 @@ crmRouter.post(
   validateBody(salesPlanSchema),
   async (req, res, next) => {
     try {
-      const planNumber = await generateNextSequenceCode('PLAN', SalesPlanModel, 'planNumber');
+      const planNumber = await generateNextSequenceCode('S', SalesPlanModel, 'planNumber');
       const items = Array.isArray(req.body.items) ? req.body.items : [];
       const created = await SalesPlanModel.create({
         ...req.body,
@@ -3008,7 +3008,7 @@ crmRouter.post('/enquiries', validateBody(enquirySchema), async (req, res, next)
         preventByEmail: true,
       });
       if (!existingLead) {
-        const leadNumber = await generateNextSequenceCode('LD', LeadModel, 'leadNumber');
+        const leadNumber = await generateNextSequenceCode('L', LeadModel, 'leadNumber');
         await LeadModel.create({
           leadNumber,
           name: req.body.name,
@@ -3166,7 +3166,7 @@ crmRouter.post(
 
       const shippingFee = subtotal >= 5000 ? 0 : 150;
       const grandTotal = roundMoney(subtotal + taxAmount + shippingFee);
-      const orderNumber = `HN-${Date.now().toString().slice(-8)}-${Math.floor(100 + Math.random() * 900)}`;
+      const orderNumber = await generateNextSequenceCode('O', OrderModel, 'orderNumber');
 
       const order = await OrderModel.create({
         orderNumber,
@@ -3296,7 +3296,7 @@ crmRouter.post(
         const calc = calculateGstBreakdown(prod.sellingPrice, quantity, prod.gstPercent);
         const shippingFee = calc.lineSubtotal >= 5000 ? 0 : 150;
         const grandTotal = roundMoney(calc.lineTotal + shippingFee);
-        const orderNumber = `HN-${Date.now().toString().slice(-8)}-${Math.floor(100 + Math.random() * 900)}`;
+        const orderNumber = await generateNextSequenceCode('O', OrderModel, 'orderNumber');
 
         await ProductModel.updateOne({ _id: prod._id }, { $inc: { reservedQuantity: quantity } });
         const order = await OrderModel.create({

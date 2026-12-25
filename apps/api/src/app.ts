@@ -19,6 +19,7 @@ import { crmRouter } from './modules/crm/crm.routes';
 import { hrmRouter } from './modules/hrm/hrm.routes';
 import { enterpriseRouter } from './modules/enterprise/enterprise.routes';
 import { cmsRouter } from './modules/cms/cms.routes';
+import { ensureCleanNomenclatureMigrated } from './modules/crm/crm.service';
 import { sendSuccess } from './utils/apiResponse';
 
 export function createApp(): express.Express {
@@ -40,6 +41,13 @@ export function createApp(): express.Express {
   app.use(compression());
   app.use(express.json({ limit: '2mb' }));
   app.use(express.urlencoded({ extended: true }));
+
+  app.use('/api/v1', async (_req, _res, next) => {
+    if (mongoose.connection.readyState === 1) {
+      await ensureCleanNomenclatureMigrated();
+    }
+    next();
+  });
 
   if (env.nodeEnv === 'development') {
     app.use(morgan('dev'));

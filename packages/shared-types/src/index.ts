@@ -232,6 +232,7 @@ export interface DealerDTO {
 
 export interface CategoryDTO {
   _id: string;
+  code?: string;
   name: string;
   slug: string;
   description?: string;

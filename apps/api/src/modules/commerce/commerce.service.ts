@@ -17,6 +17,7 @@ import { AppError } from '../../utils/AppError';
 import { withTransaction } from '../../utils/transactions';
 import { getRazorpayClient } from '../../config/integrations';
 import { env } from '../../config/env';
+import { generateNextSequenceCode } from '../crm/crm.service';
 
 const FREE_SHIPPING_THRESHOLD = 5000;
 const STANDARD_SHIPPING_FEE = 150;
@@ -274,7 +275,7 @@ export const commerceService = {
       }
     }
 
-    const orderNumber = `HN-${Date.now().toString().slice(-8)}-${Math.floor(100 + Math.random() * 900)}`;
+    const orderNumber = await generateNextSequenceCode('O', OrderModel, 'orderNumber');
 
     const createdOrder = await withTransaction(async (session) => {
       // Reserve stock atomically inside transaction
@@ -616,10 +617,11 @@ export const commerceService = {
           session || null,
         );
         if (!existingInvoice) {
+          const invoiceNumber = await generateNextSequenceCode('I', InvoiceModel, 'invoiceNumber');
           await InvoiceModel.create(
             [
               {
-                invoiceNumber: `INV-${order.orderNumber.replace('HN-', '')}`,
+                invoiceNumber,
                 orderId: order._id,
                 customerId: order.customerId,
                 subtotal: order.subtotal,

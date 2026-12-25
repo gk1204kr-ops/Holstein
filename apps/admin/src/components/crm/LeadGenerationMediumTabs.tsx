@@ -18,7 +18,7 @@ import { formatDate } from '@holstein/shared-utils';
 import { adminApiClient } from '@/lib/api';
 import { DataTable } from '@/components/DataTable';
 import { downloadCsvExport } from '@/lib/exportCsv';
-import { formatLabel } from '@/lib/formatLabel';
+import { formatCodeLabel, formatLabel } from '@/lib/formatLabel';
 import { normalizeIndianPhone, validateLeadForm } from '@/lib/validation';
 
 function buildMediumLeadColumns(
@@ -36,7 +36,7 @@ function buildMediumLeadColumns(
           className="font-bold text-[#1D4ED8] hover:underline dark:text-blue-400"
           title="Open unique Lead Task & follow-up notes"
         >
-          {row.original.leadNumber || row.original._id.slice(-6).toUpperCase()}
+          {formatCodeLabel(row.original.leadNumber, `L${String(row.index + 1).padStart(3, '0')}`)}
         </button>
       ),
     },

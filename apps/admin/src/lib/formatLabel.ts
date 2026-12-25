@@ -163,24 +163,12 @@ export function formatLabel(value?: string | null, fallback = '—'): string {
 }
 
 /**
- * Formats identifier codes such as `EMP-CRM_MANAGER` or `EMP-SALES_OFFICER`
- * so no underscores appear in the admin UI.
+ * Formats identifier codes into clean zero-separator nomenclature
+ * (no hyphens, underscores, or slashes; e.g. E001, P001, C001, L001).
  */
 export function formatCodeLabel(code?: string | null, fallback = '—'): string {
   if (!code) return fallback;
   const trimmed = String(code).trim();
   if (!trimmed) return fallback;
-  if (!trimmed.includes('_')) return trimmed;
-
-  return trimmed
-    .split('-')
-    .map((segment) => {
-      const exact = EXACT_LABEL_MAP[segment.toUpperCase()];
-      if (exact) return exact;
-      return segment
-        .split('_')
-        .map(capitalizeToken)
-        .join(' ');
-    })
-    .join(' - ');
+  return trimmed.replace(/[-_/\s]+/g, '').toUpperCase() || fallback;
 }

@@ -2,12 +2,31 @@ import mongoose from 'mongoose';
 import { LEAD_STAGES, ROLES } from '@holstein/constants';
 import type { AuthenticatedContext } from '../../middleware/auth';
 import {
+  AnimalModel,
   AttendanceModel,
+  BranchModel,
+  CategoryModel,
   CrmTaskModel,
+  CustomerModel,
+  DepartmentModel,
+  DesignationModel,
   EmployeeModel,
+  FarmModel,
+  FarmerModel,
+  InvoiceModel,
   LeadModel,
+  LeaveRequestModel,
+  MedicineModel,
+  OrderModel,
+  OrganizationModel,
+  PaymentModel,
+  ProductModel,
+  RegionModel,
   RoundRobinRuleModel,
+  SalesPlanModel,
+  TeamModel,
   UserModel,
+  WorkShiftModel,
 } from '../../models';
 
 export const ADMIN_CRM_BROAD_ROLES = new Set<string>([
@@ -80,18 +99,103 @@ export async function generateNextSequenceCode(
   model: mongoose.Model<any>,
   field: string,
 ): Promise<string> {
-  const count = await model.countDocuments();
-  const suffix = String(count + 1001);
-  let candidate = `${prefix}-${suffix}`;
-  // Safeguard against collisions if items were deleted
-  let exists = await model.exists({ [field]: candidate });
-  let step = 1;
-  while (exists) {
-    candidate = `${prefix}-${count + 1001 + step}`;
-    exists = await model.exists({ [field]: candidate });
-    step += 1;
+  const cleanPrefix = prefix.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const docs = await model
+    .find({ [field]: { $regex: new RegExp(`^${cleanPrefix}\\d+$`, 'i') } })
+    .select(field)
+    .lean();
+
+  let maxNum = 0;
+  const rx = new RegExp(`^${cleanPrefix}(\\d+)$`, 'i');
+  for (const d of docs) {
+    const raw = String((d as Record<string, unknown>)[field] || '').trim();
+    const m = raw.match(rx);
+    if (m) {
+      const n = Number(m[1]);
+      if (Number.isFinite(n) && n > maxNum) maxNum = n;
+    }
+  }
+
+  let nextNum = maxNum + 1;
+  let candidate = `${cleanPrefix}${String(nextNum).padStart(3, '0')}`;
+  while (await model.exists({ [field]: candidate })) {
+    nextNum += 1;
+    candidate = `${cleanPrefix}${String(nextNum).padStart(3, '0')}`;
   }
   return candidate;
+}
+
+let nomenclatureMigrationPromise: Promise<void> | null = null;
+
+async function normalizeModelCodes(
+  model: mongoose.Model<any>,
+  field: string,
+  prefix: string,
+  extraSync?: (docId: unknown, oldVal: string, newVal: string) => Promise<void>,
+) {
+  const dirtyDocs = await model
+    .find({
+      $or: [
+        { [field]: { $exists: false } },
+        { [field]: null },
+        { [field]: '' },
+        { [field]: /[-_/]/ },
+        { [field]: { $not: new RegExp(`^${prefix}\\d+$`, 'i') } },
+      ],
+    })
+    .sort({ sortOrder: 1, createdAt: 1, _id: 1 })
+    .select(`_id ${field}`)
+    .lean();
+
+  if (dirtyDocs.length === 0) return;
+
+  for (const doc of dirtyDocs) {
+    const oldVal = String((doc as Record<string, unknown>)[field] || '');
+    const nextCode = await generateNextSequenceCode(prefix, model, field);
+    await model.updateOne({ _id: doc._id }, { $set: { [field]: nextCode } });
+    if (extraSync) {
+      await extraSync(doc._id, oldVal, nextCode);
+    }
+  }
+}
+
+/**
+ * Ensures all entity codes across the database use clean zero-separator
+ * nomenclature (e.g. E001, P001, C001, O001, L001, T001, A001, F001).
+ */
+export function ensureCleanNomenclatureMigrated(force = false): Promise<void> {
+  if (!force && nomenclatureMigrationPromise) return nomenclatureMigrationPromise;
+  nomenclatureMigrationPromise = (async () => {
+    try {
+      await normalizeModelCodes(OrganizationModel, 'code', 'H');
+      await normalizeModelCodes(RegionModel, 'code', 'R');
+      await normalizeModelCodes(BranchModel, 'code', 'B');
+      await normalizeModelCodes(CategoryModel, 'code', 'C');
+      await normalizeModelCodes(ProductModel, 'sku', 'P');
+      await normalizeModelCodes(EmployeeModel, 'employeeCode', 'E');
+      await normalizeModelCodes(CustomerModel, 'customerCode', 'CU');
+      await normalizeModelCodes(LeadModel, 'leadNumber', 'L');
+      await normalizeModelCodes(CrmTaskModel, 'taskNumber', 'T');
+      await normalizeModelCodes(SalesPlanModel, 'planNumber', 'S');
+      await normalizeModelCodes(FarmModel, 'code', 'F');
+      await normalizeModelCodes(FarmerModel, 'farmerCode', 'FR');
+      await normalizeModelCodes(AnimalModel, 'animalCode', 'A');
+      await normalizeModelCodes(MedicineModel, 'code', 'M');
+      await normalizeModelCodes(LeaveRequestModel, 'leaveNumber', 'LV');
+      await normalizeModelCodes(DepartmentModel, 'code', 'D');
+      await normalizeModelCodes(DesignationModel, 'code', 'DG');
+      await normalizeModelCodes(TeamModel, 'code', 'TM');
+      await normalizeModelCodes(WorkShiftModel, 'code', 'SH');
+      await normalizeModelCodes(OrderModel, 'orderNumber', 'O', async (orderId, _oldVal, nextOrderNo) => {
+        await PaymentModel.updateMany({ orderId }, { $set: { orderNumber: nextOrderNo } });
+      });
+      await normalizeModelCodes(InvoiceModel, 'invoiceNumber', 'I');
+    } catch {
+      // Reset lock on transient error so future requests can retry cleanly
+      nomenclatureMigrationPromise = null;
+    }
+  })();
+  return nomenclatureMigrationPromise;
 }
 
 export async function ensureDefaultRoundRobinRule() {
@@ -186,7 +290,7 @@ export async function ensureUniqueTaskForLead(params: {
     return existing;
   }
 
-  const taskNumber = await generateNextSequenceCode('TASK', CrmTaskModel, 'taskNumber');
+  const taskNumber = await generateNextSequenceCode('T', CrmTaskModel, 'taskNumber');
   const dueDate = lead.nextFollowUpDate
     ? new Date(lead.nextFollowUpDate)
     : new Date(Date.now() + 24 * 60 * 60 * 1000);

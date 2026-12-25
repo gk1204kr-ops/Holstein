@@ -49,7 +49,7 @@ import { formatDate } from '@holstein/shared-utils';
 import { adminApiClient } from '@/lib/api';
 import { DataTable } from '@/components/DataTable';
 import { downloadCsvExport } from '@/lib/exportCsv';
-import { formatLabel } from '@/lib/formatLabel';
+import { formatCodeLabel, formatLabel } from '@/lib/formatLabel';
 import { useAdminAuthStore } from '@/store/adminAuthStore';
 import { LeadAssignmentEngineTab } from '@/components/crm/LeadAssignmentEngineTab';
 import {
@@ -373,7 +373,7 @@ export default function AdvancedAdminCrmPage() {
           className="whitespace-nowrap font-bold text-[#1D4ED8] hover:underline dark:text-blue-400"
           title="Click to open this Lead's Unique Task & Follow-up Notes"
         >
-          {row.original.leadNumber || row.original._id.slice(-6).toUpperCase()}
+          {formatCodeLabel(row.original.leadNumber, `L${String(row.index + 1).padStart(3, '0')}`)}
         </button>
       ),
     },
@@ -551,15 +551,6 @@ export default function AdvancedAdminCrmPage() {
       accessorKey: 'state',
       header: 'State',
       cell: ({ row }) => <span className="whitespace-nowrap">{row.original.state || 'NA'}</span>,
-    },
-    {
-      accessorKey: '_id',
-      header: 'DB ID',
-      cell: ({ row }) => (
-        <span className="whitespace-nowrap font-mono text-[10px] text-gray-500">
-          {row.original._id.slice(-10)}
-        </span>
-      ),
     },
     {
       id: 'actions',
@@ -774,7 +765,7 @@ export default function AdvancedAdminCrmPage() {
                   downloadCsvExport(
                     'holstein-leads.csv',
                     [
-                      { header: 'Id', accessor: (l) => l.leadNumber || '' },
+                      { header: 'Lead ID', accessor: (l) => formatCodeLabel(l.leadNumber, '') },
                       { header: 'Name', accessor: (l) => l.name },
                       { header: 'Mobile', accessor: (l) => l.phone },
                       { header: 'Owner', accessor: (l) => l.ownerName || l.createdByName || 'CRM Manager' },
@@ -789,7 +780,6 @@ export default function AdvancedAdminCrmPage() {
                       { header: 'Lead Address', accessor: (l) => l.address || 'NA' },
                       { header: 'City', accessor: (l) => l.city || 'NA' },
                       { header: 'State', accessor: (l) => l.state || 'NA' },
-                      { header: 'DBID', accessor: (l) => l._id },
                     ],
                     leads,
                   )

@@ -17,6 +17,7 @@ import {
 } from '@holstein/constants';
 
 export interface ICategory extends Document {
+  code?: string;
   name: string;
   slug: string;
   description?: string;
@@ -29,6 +30,7 @@ export interface ICategory extends Document {
 
 const categorySchema = new Schema<ICategory>(
   {
+    code: { type: String, uppercase: true, trim: true, index: true },
     name: { type: String, required: true, trim: true },
     slug: { type: String, required: true, unique: true, lowercase: true, trim: true },
     description: { type: String, trim: true },

@@ -10,7 +10,7 @@ import { formatCurrency, formatDate } from '@holstein/shared-utils';
 import { adminApiClient } from '@/lib/api';
 import { DataTable } from '@/components/DataTable';
 import { downloadCsvExport } from '@/lib/exportCsv';
-import { formatLabel } from '@/lib/formatLabel';
+import { formatCodeLabel, formatLabel } from '@/lib/formatLabel';
 
 export default function AdminOrdersPage() {
   const queryClient = useQueryClient();
@@ -45,7 +45,15 @@ export default function AdminOrdersPage() {
   });
 
   const columns: ColumnDef<OrderDTO>[] = [
-    { accessorKey: 'orderNumber', header: 'Order #' },
+    {
+      accessorKey: 'orderNumber',
+      header: 'Order ID',
+      cell: ({ row }) => (
+        <span className="font-bold text-[#8F6828] dark:text-[#E5C17B]">
+          {formatCodeLabel(row.original.orderNumber)}
+        </span>
+      ),
+    },
     {
       accessorKey: 'customerName',
       header: 'Customer',
@@ -105,7 +113,15 @@ export default function AdminOrdersPage() {
   ];
 
   const paymentColumns: ColumnDef<PaymentDTO>[] = [
-    { accessorKey: 'orderNumber', header: 'Order #' },
+    {
+      accessorKey: 'orderNumber',
+      header: 'Order ID',
+      cell: ({ row }) => (
+        <span className="font-bold text-[#8F6828] dark:text-[#E5C17B]">
+          {formatCodeLabel(row.original.orderNumber)}
+        </span>
+      ),
+    },
     { accessorKey: 'provider', header: 'Provider' },
     {
       accessorKey: 'razorpayPaymentId',

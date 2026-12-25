@@ -10,7 +10,7 @@ import { formatDate } from '@holstein/shared-utils';
 import { adminApiClient } from '@/lib/api';
 import { DataTable } from '@/components/DataTable';
 import { validateAnimalForm } from '@/lib/validation';
-import { formatLabel } from '@/lib/formatLabel';
+import { formatCodeLabel, formatLabel } from '@/lib/formatLabel';
 
 export default function AnimalsRegistryPage() {
   const queryClient = useQueryClient();
@@ -108,7 +108,7 @@ export default function AnimalsRegistryPage() {
           onClick={() => setSelectedAnimal(row.original)}
           className="text-left"
         >
-          <div className="font-bold text-gray-900">{row.original.animalCode}</div>
+          <div className="font-bold text-gray-900">{formatCodeLabel(row.original.animalCode)}</div>
           <div className="text-[10px] text-gray-500">Ear Tag: {row.original.earTag}</div>
         </button>
       ),
@@ -231,12 +231,12 @@ export default function AnimalsRegistryPage() {
           </div>
           <div>
             <label className="mb-1 block font-semibold">
-              Animal Code <span className="text-red-500">*</span>
+              Animal ID <span className="text-red-500">*</span>
             </label>
             <input
-              placeholder="e.g. ANI-009"
+              placeholder="e.g. A008"
               value={newAnimal.animalCode}
-              onChange={(e) => setNewAnimal({ ...newAnimal, animalCode: e.target.value })}
+              onChange={(e) => setNewAnimal({ ...newAnimal, animalCode: e.target.value.replace(/[^A-Za-z0-9]/g, '').toUpperCase() })}
               className="w-full rounded-xl border border-[#E6DEC8] px-3 py-2"
             />
           </div>

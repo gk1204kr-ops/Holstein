@@ -6,6 +6,7 @@ import { ColumnDef } from '@tanstack/react-table';
 import type { FarmDTO } from '@holstein/shared-types';
 import { adminApiClient } from '@/lib/api';
 import { DataTable } from '@/components/DataTable';
+import { formatCodeLabel } from '@/lib/formatLabel';
 import { normalizeIndianPhone, validateFarmForm } from '@/lib/validation';
 
 export default function FarmsPage() {
@@ -64,7 +65,15 @@ export default function FarmsPage() {
   });
 
   const columns: ColumnDef<FarmDTO>[] = [
-    { accessorKey: 'code', header: 'Farm Code' },
+    {
+      accessorKey: 'code',
+      header: 'Farm ID',
+      cell: ({ row }) => (
+        <span className="font-bold text-[#8F6828] dark:text-[#E5C17B]">
+          {formatCodeLabel(row.original.code)}
+        </span>
+      ),
+    },
     { accessorKey: 'name', header: 'Farm Name' },
     { accessorKey: 'ownerName', header: 'Owner' },
     { accessorKey: 'district', header: 'District' },
@@ -110,9 +119,14 @@ export default function FarmsPage() {
         <div className="grid gap-3 rounded-2xl border border-[#E6DEC8] bg-white p-5 text-xs dark:border-[#242E38] dark:bg-[#141A20] sm:grid-cols-4">
           <div>
             <label className="mb-1 block font-semibold">
-              Farm Code <span className="text-red-500">*</span>
+              Farm ID <span className="text-red-500">*</span>
             </label>
-            <input placeholder="e.g. GV-03" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} className="w-full rounded-xl border px-3 py-2" />
+            <input
+              placeholder="e.g. F003"
+              value={form.code}
+              onChange={(e) => setForm({ ...form, code: e.target.value.replace(/[^A-Za-z0-9]/g, '').toUpperCase() })}
+              className="w-full rounded-xl border px-3 py-2"
+            />
           </div>
           <div>
             <label className="mb-1 block font-semibold">
@@ -130,7 +144,7 @@ export default function FarmsPage() {
             <label className="mb-1 block font-semibold">
               10-Digit Mobile <span className="text-red-500">*</span>
             </label>
-            <input placeholder="9876543210" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className="w-full rounded-xl border px-3 py-2" />
+            <input placeholder="9815012345" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className="w-full rounded-xl border px-3 py-2" />
           </div>
           <div>
             <label className="mb-1 block font-semibold">

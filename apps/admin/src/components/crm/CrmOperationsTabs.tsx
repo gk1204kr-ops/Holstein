@@ -815,7 +815,7 @@ export function FieldSalesModuleTab({
           onClick={() => onOpenTask(row.original._id)}
           className="font-bold text-[#1D4ED8] hover:underline dark:text-blue-400"
         >
-          {row.original.leadNumber || row.original._id.slice(-6).toUpperCase()}
+          {formatCodeLabel(row.original.leadNumber, `L${String(row.index + 1).padStart(3, '0')}`)}
         </button>
       ),
     },

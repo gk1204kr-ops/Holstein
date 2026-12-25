@@ -177,7 +177,7 @@ async function ensureHrmDefaults() {
 
     for (const u of users) {
       if (linkedUsers.has(String(u._id))) continue;
-      const empCode = await generateNextSequenceCode('EMP', EmployeeModel, 'employeeCode');
+      const empCode = await generateNextSequenceCode('E', EmployeeModel, 'employeeCode');
       const isSales = salesRoles.has(u.roleCode);
       await EmployeeModel.create({
         userId: u._id,
@@ -223,7 +223,7 @@ async function resolveMyEmployee(auth: AuthenticatedContext) {
     const user = await UserModel.findById(auth.userId).lean();
     const org = await OrganizationModel.findOne({ isDeleted: false }).lean();
     if (user && org) {
-      const code = await generateNextSequenceCode('EMP', EmployeeModel, 'employeeCode');
+      const code = await generateNextSequenceCode('E', EmployeeModel, 'employeeCode');
       emp = await EmployeeModel.create({
         userId: user._id,
         employeeCode: code,
@@ -563,7 +563,7 @@ hrmRouter.post(
         balances[lt.code] = { total: lt.annualQuota, used: 0 };
       }
 
-      const employeeCode = await generateNextSequenceCode('EMP', EmployeeModel, 'employeeCode');
+      const employeeCode = await generateNextSequenceCode('E', EmployeeModel, 'employeeCode');
       const actor = await UserModel.findById(req.auth!.userId).select('name').lean();
 
       const emp = await EmployeeModel.create({
@@ -1257,7 +1257,7 @@ hrmRouter.post(
         if (daysCount === 0) daysCount = 1;
       }
 
-      const leaveNumber = await generateNextSequenceCode('LVE', LeaveRequestModel, 'leaveNumber');
+      const leaveNumber = await generateNextSequenceCode('LV', LeaveRequestModel, 'leaveNumber');
       const created = await LeaveRequestModel.create({
         leaveNumber,
         employeeId: emp._id,

@@ -30,6 +30,7 @@ import { recordAuditLog } from '../../middleware/audit';
 import { AppError } from '../../utils/AppError';
 import { buildPaginationMeta, parsePagination } from '../../utils/pagination';
 import { sendSuccess } from '../../utils/apiResponse';
+import { generateNextSequenceCode } from '../crm/crm.service';
 
 export const dairyRouter: Router = Router();
 
@@ -243,16 +244,16 @@ async function ensureInitialFarmersSynced(orgId?: string) {
   const org = orgId ? { _id: orgId } : await OrganizationModel.findOne({ isDeleted: false }).lean();
   if (!org) return;
   const farms = await FarmModel.find({ isDeleted: false }).lean();
-  let seq = 1001;
   for (const farm of farms) {
     const existing = await FarmerModel.findOne({ phone: farm.phone, isDeleted: false }).lean();
     if (existing) {
       await FarmModel.updateOne({ _id: farm._id }, { $set: { farmerId: existing._id } });
       continue;
     }
+    const farmerCode = await generateNextSequenceCode('FR', FarmerModel, 'farmerCode');
     const created = await FarmerModel.create({
       organizationId: org._id,
-      farmerCode: `FRM-${seq++}`,
+      farmerCode,
       name: farm.ownerName,
       phone: farm.phone,
       village: farm.village,
@@ -409,8 +410,9 @@ dairyRouter.post(
       if (existing) {
         return next(new AppError('A farmer with this mobile number already exists', 409, 'DUPLICATE_FARMER'));
       }
-      const count = await FarmerModel.countDocuments();
-      const farmerCode = req.body.farmerCode || `FRM-${count + 1001}`;
+      const farmerCode = req.body.farmerCode?.trim()
+        ? req.body.farmerCode.trim().toUpperCase().replace(/[^A-Z0-9]/g, '')
+        : await generateNextSequenceCode('FR', FarmerModel, 'farmerCode');
       const created = await FarmerModel.create({
         ...req.body,
         farmerCode,
