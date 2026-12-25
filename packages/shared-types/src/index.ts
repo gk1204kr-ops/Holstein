@@ -606,6 +606,9 @@ export interface LeadDTO {
   area?: string;
   territory?: string;
   source: LeadSource | string;
+  medium?: 'WEBSITE_MANUAL' | 'BULK_IMPORT' | 'THIRD_PARTY' | string;
+  integrationProvider?: string;
+  externalRefId?: string;
   leadCategory?: string;
   productInterest?: string;
   businessRequirement?: string;
@@ -615,6 +618,21 @@ export interface LeadDTO {
   estimatedMonthlyOrderValue?: number;
   assignedToId?: string;
   assignedToName?: string;
+  ownerId?: string;
+  ownerName?: string;
+  telecallerId?: string;
+  telecallerName?: string;
+  fieldSalesId?: string;
+  fieldSalesName?: string;
+  salesManagerId?: string;
+  salesManagerName?: string;
+  transferredToSales?: boolean;
+  transferredToSalesAt?: string;
+  confirmedAt?: string;
+  successDate?: string;
+  failureDate?: string;
+  uniqueTaskId?: string;
+  uniqueTaskNumber?: string;
   assignedManagerId?: string;
   assignedManagerName?: string;
   createdById?: string;
@@ -822,6 +840,7 @@ export interface SalesmanDTO {
   pendingTasksCount: number;
   completedTasksCount: number;
   isPresentToday?: boolean;
+  teamCategory?: 'TELECALLER' | 'FIELD_SALES' | 'MANAGEMENT';
 }
 
 export interface CrmDashboardMetricsDTO {
@@ -846,6 +865,24 @@ export interface CrmDashboardMetricsDTO {
   };
   leadStatusBreakdown: Array<{ stage: string; label: string; count: number; value: number }>;
   leadSourceBreakdown: Array<{ source: string; count: number }>;
+  monthlyLeadStats?: Array<{
+    month: string;
+    label: string;
+    total: number;
+    confirmed: number;
+    unassigned: number;
+  }>;
+  stateBreakdown?: Array<{ state: string; count: number; confirmed: number }>;
+  telecallerTaskBreakdown?: Array<{
+    userId: string;
+    name: string;
+    stage: string;
+    pending: number;
+    overdue: number;
+    inProgress: number;
+    completed: number;
+    total: number;
+  }>;
   salesmanPerformance: Array<{
     userId: string;
     name: string;
@@ -895,6 +932,7 @@ export interface EmployeeDTO {
   address?: string;
   emergencyContact?: { name?: string; phone?: string; relation?: string };
   documents?: Array<{ name: string; category: string; url: string; uploadedAt: string }>;
+  history?: Array<{ action: string; detail: string; byName?: string; at: string }>;
   notes?: string;
   shiftId?: string;
   shiftName?: string;

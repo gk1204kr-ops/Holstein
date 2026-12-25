@@ -1,6 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Animated,
   FlatList,
   KeyboardAvoidingView,
   Modal,
@@ -130,6 +131,76 @@ export function ScreenContainer({
   );
 }
 
+export function AnimatedEntrance({
+  children,
+  delay = 0,
+  style,
+}: {
+  children: React.ReactNode;
+  delay?: number;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const opacity = useRef(new Animated.Value(0)).current;
+  const translateY = useRef(new Animated.Value(12)).current;
+
+  useEffect(() => {
+    Animated.parallel([
+      Animated.timing(opacity, {
+        toValue: 1,
+        duration: 280,
+        delay,
+        useNativeDriver: true,
+      }),
+      Animated.spring(translateY, {
+        toValue: 0,
+        tension: 75,
+        friction: 11,
+        delay,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, [delay, opacity, translateY]);
+
+  return (
+    <Animated.View style={[{ opacity, transform: [{ translateY }] }, style]}>
+      {children}
+    </Animated.View>
+  );
+}
+
+export function ProgressBar({
+  progress,
+  color = colors.primary,
+  trackColor = '#EFE9D8',
+  height = 8,
+}: {
+  progress: number;
+  color?: string;
+  trackColor?: string;
+  height?: number;
+}) {
+  const clamped = Math.max(0, Math.min(1, Number.isFinite(progress) ? progress : 0));
+  return (
+    <View
+      style={{
+        height,
+        borderRadius: height / 2,
+        backgroundColor: trackColor,
+        overflow: 'hidden',
+      }}
+    >
+      <View
+        style={{
+          width: `${Math.round(clamped * 100)}%`,
+          height: '100%',
+          backgroundColor: color,
+          borderRadius: height / 2,
+        }}
+      />
+    </View>
+  );
+}
+
 export function AppCard({
   children,
   onPress,
@@ -139,18 +210,34 @@ export function AppCard({
   onPress?: () => void;
   style?: StyleProp<ViewStyle>;
 }) {
+  const scale = useRef(new Animated.Value(1)).current;
+
   if (onPress) {
     return (
-      <Pressable
-        onPress={onPress}
-        style={({ pressed }) => [
-          styles.card,
-          pressed && { opacity: 0.92 },
-          style,
-        ]}
-      >
-        {children}
-      </Pressable>
+      <Animated.View style={{ transform: [{ scale }] }}>
+        <Pressable
+          onPress={onPress}
+          onPressIn={() => {
+            Animated.spring(scale, {
+              toValue: 0.975,
+              tension: 120,
+              friction: 10,
+              useNativeDriver: true,
+            }).start();
+          }}
+          onPressOut={() => {
+            Animated.spring(scale, {
+              toValue: 1,
+              tension: 120,
+              friction: 10,
+              useNativeDriver: true,
+            }).start();
+          }}
+          style={[styles.card, style]}
+        >
+          {children}
+        </Pressable>
+      </Animated.View>
     );
   }
   return <View style={[styles.card, style]}>{children}</View>;
@@ -189,7 +276,14 @@ export function KpiCard({
   };
 
   return (
-    <AppCard onPress={onPress} style={[styles.kpiCard, style]}>
+    <AppCard
+      onPress={onPress}
+      style={[
+        styles.kpiCard,
+        { borderTopWidth: 3, borderTopColor: fgMap[tone] },
+        style,
+      ]}
+    >
       <View style={styles.kpiTop}>
         <Text style={styles.kpiLabel} numberOfLines={1}>
           {label}
@@ -843,10 +937,15 @@ const styles = StyleSheet.create({
   },
   card: {
     backgroundColor: colors.surface,
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
     padding: spacing.md,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: '#EAE1CE',
+    shadowColor: '#0F291A',
+    shadowOpacity: 0.08,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 4,
   },
   kpiCard: {
     padding: 14,

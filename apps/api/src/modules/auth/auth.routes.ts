@@ -23,6 +23,16 @@ export const authRouter: Router = Router();
  *     tags: [Auth]
  *     summary: Register a new e-commerce customer
  */
+authRouter.get('/verify-email-domain', async (req, res, next) => {
+  try {
+    const email = typeof req.query.email === 'string' ? req.query.email : '';
+    const result = await authService.verifyEmailDomain(email);
+    return sendSuccess(res, result, 'Email domain verified');
+  } catch (err) {
+    return next(err);
+  }
+});
+
 authRouter.post('/customer/register', validateBody(customerRegisterSchema), async (req, res, next) => {
   try {
     const result = await authService.registerCustomer(req.body);

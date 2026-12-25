@@ -12,6 +12,7 @@ import {
   HOLIDAY_TYPES,
   IMAGE_DISPLAY_MODES,
   IMAGE_FOCAL_POSITIONS,
+  LEAD_MEDIUMS,
   LEAD_PRIORITIES,
   LEAD_SOURCES,
   LEAD_STAGES,
@@ -35,8 +36,219 @@ export const paginationQuerySchema = z.object({
 });
 
 // ============================================================================
-// Authentication
+// Authentication & Verified Email Domain Validation
 // ============================================================================
+
+export const BASIC_EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+const BLOCKED_FAKE_OR_DISPOSABLE_DOMAINS = new Set([
+  'a.com',
+  'b.com',
+  'c.com',
+  'x.com',
+  'y.com',
+  'z.com',
+  'aa.com',
+  'ab.com',
+  'abc.com',
+  'xyz.com',
+  'asdf.com',
+  'qwerty.com',
+  'test.com',
+  'testing.com',
+  'example.com',
+  'example.org',
+  'example.net',
+  'demo.com',
+  'sample.com',
+  'fake.com',
+  'dummy.com',
+  'invalid.com',
+  'none.com',
+  'noemail.com',
+  'localhost.com',
+  'mailinator.com',
+  'yopmail.com',
+  'tempmail.com',
+  'temp-mail.org',
+  '10minutemail.com',
+  'guerrillamail.com',
+  'trashmail.com',
+  'sharklasers.com',
+  'dispostable.com',
+  'throwawaymail.com',
+  'fakeinbox.com',
+  'getnada.com',
+  'maildrop.cc',
+  'tempmailo.com',
+  'emailondeck.com',
+  'burnermail.io',
+  'mohmal.com',
+  'yopmail.fr',
+  'yopmail.net',
+  'mintemail.com',
+  'mytemp.email',
+  'tempail.com',
+  'spamgourmet.com',
+  'mailcatch.com',
+  'nada.ltd',
+  'moakt.com',
+  'guerrillamail.org',
+  'guerrillamail.net',
+  'dropmail.me',
+  'test.in',
+  'fake.in',
+  'demo.in',
+  'sample.in',
+  'example.in',
+  'dummy.in',
+  'testmail.com',
+  'fakemail.com',
+  'notreal.com',
+  'asdfgh.com',
+  'qwertyuiop.com',
+  '123.com',
+  '1234.com',
+  'testing123.com',
+  'none.in',
+  'na.com',
+  // Common consumer domain typos
+  'gamil.com',
+  'gmial.com',
+  'gmal.com',
+  'gnail.com',
+  'gmail.co',
+  'gmail.cm',
+  'gmail.om',
+  'gmail.con',
+  'yaho.com',
+  'yahooo.com',
+  'yhoo.com',
+  'yahoo.co',
+  'outlok.com',
+  'outllok.com',
+  'hotmal.com',
+  'hotmial.com',
+  'icloud.co',
+]);
+
+const BLOCKED_PLACEHOLDER_DOMAINS_PREFIX = /^(test|fake|dummy|sample|demo|invalid|temp|asdf|qwerty)\d*\./i;
+
+export const EMAIL_DOMAIN_ERROR_MESSAGE =
+  'Enter a valid, authentic email address from a real domain (e.g. name@gmail.com or your company domain).';
+
+export const PHONE_VALIDATION_ERROR_MESSAGE =
+  'Enter a real 10-digit Indian mobile number starting with 6–9 (fake or sequential numbers are not allowed).';
+
+const BLOCKED_FAKE_PHONE_NUMBERS = new Set([
+  '9876543210',
+  '8765432109',
+  '7654321098',
+  '6543210987',
+  '6789012345',
+  '7890123456',
+  '8901234567',
+  '9012345678',
+  '9123456789',
+  '9999900000',
+  '9999988888',
+  '9876598765',
+  '9090909090',
+  '9898989898',
+  '9191919191',
+  '8080808080',
+  '7070707070',
+  '6060606060',
+]);
+
+export function normalizeIndianPhoneDigits(rawPhone: string): string {
+  return String(rawPhone || '')
+    .trim()
+    .replace(/[\s().-]/g, '')
+    .replace(/^\+?91(?=\d{10}$)/, '')
+    .replace(/^0(?=\d{10}$)/, '');
+}
+
+export function isValidAuthenticPhoneNumber(rawPhone: string): boolean {
+  const digits = normalizeIndianPhoneDigits(rawPhone);
+  if (!/^[6-9]\d{9}$/.test(digits)) return false;
+  if (BLOCKED_FAKE_PHONE_NUMBERS.has(digits)) return false;
+  // Reject all identical digits or 7+ consecutive identical digits (e.g. 9999999999, 9000000000)
+  if (/^(\d)\1{9}$/.test(digits)) return false;
+  if (/(\d)\1{6,}/.test(digits)) return false;
+  // Reject repetitive 2-digit spam patterns like 9090909090 or 9889988998
+  if (new Set(digits).size < 3) return false;
+  return true;
+}
+
+export const verifiedIndianPhoneSchema = z.preprocess(
+  (v) => (typeof v === 'string' ? normalizeIndianPhoneDigits(v) : v),
+  z
+    .string()
+    .regex(/^[6-9]\d{9}$/, PHONE_VALIDATION_ERROR_MESSAGE)
+    .refine(isValidAuthenticPhoneNumber, { message: PHONE_VALIDATION_ERROR_MESSAGE }),
+);
+
+export function isValidVerifiedDomainEmail(rawEmail: string): boolean {
+  const email = String(rawEmail || '').trim().toLowerCase();
+  if (!email || email.length > 254) return false;
+  if (!BASIC_EMAIL_REGEX.test(email) || email.includes('..')) return false;
+
+  const parts = email.split('@');
+  if (parts.length !== 2) return false;
+  const [localPart, domain] = parts;
+
+  if (!localPart || localPart.length > 64) return false;
+  if (localPart.startsWith('.') || localPart.endsWith('.')) return false;
+
+  // Always allow official Holstein domain
+  if (domain === 'holstein.in') return true;
+
+  if (BLOCKED_FAKE_OR_DISPOSABLE_DOMAINS.has(domain)) return false;
+  if (BLOCKED_PLACEHOLDER_DOMAINS_PREFIX.test(domain)) return false;
+
+  const labels = domain.split('.');
+  if (labels.length < 2) return false;
+
+  const tld = labels[labels.length - 1];
+  if (!/^[a-z]{2,12}$/.test(tld)) return false;
+  // Reject nonsensical repeated-character TLDs like .aa or .zz
+  if (/^(.)\1+$/.test(tld)) return false;
+
+  for (const label of labels) {
+    if (!/^[a-z0-9-]+$/.test(label)) return false;
+    if (label.startsWith('-') || label.endsWith('-')) return false;
+  }
+
+  // Registrable label (domain name before TLD, or before .co.in/.org.in/.com.au etc.)
+  const secondLevel = labels[labels.length - 2];
+  const isTwoPartPublicSuffix =
+    labels.length >= 3 &&
+    ['co', 'com', 'org', 'net', 'edu', 'gov', 'ac'].includes(secondLevel);
+  const mainDomainLabel = isTwoPartPublicSuffix ? labels[labels.length - 3] : secondLevel;
+
+  // Reject single-char domains (a@a.com, x@b.in), all-numeric domains (12345.com), or repetitive chars (aa.com, xxx.com)
+  if (!mainDomainLabel || mainDomainLabel.length < 2) return false;
+  if (/^\d+$/.test(mainDomainLabel)) return false;
+  if (/^(.)\1+$/.test(mainDomainLabel)) return false;
+
+  // Reject obvious dummy placeholder combinations where localPart equals domain stem (e.g. abc@abc.com)
+  if (localPart === mainDomainLabel && mainDomainLabel.length <= 4) return false;
+
+  // Require at least 2 characters in the username/local-part when combined with short domains
+  if (localPart.length < 2 && mainDomainLabel.length < 4) return false;
+
+  return true;
+}
+
+export const verifiedEmailSchema = z
+  .string()
+  .trim()
+  .email(EMAIL_DOMAIN_ERROR_MESSAGE)
+  .toLowerCase()
+  .refine(isValidVerifiedDomainEmail, {
+    message: EMAIL_DOMAIN_ERROR_MESSAGE,
+  });
 
 export const strongPasswordSchema = z
   .string()
@@ -60,8 +272,8 @@ export const customerRegisterSchema = z.object({
     .min(6, 'Full name / farm name must be at least 6 characters')
     .max(120, 'Full name / farm name must be under 120 characters'),
   username: usernameSchema.optional(),
-  email: z.string().trim().email('Valid email address required').toLowerCase(),
-  phone: z.string().trim().regex(/^[6-9]\d{9}$/, 'Valid 10-digit Indian mobile number required'),
+  email: verifiedEmailSchema,
+  phone: verifiedIndianPhoneSchema,
   password: strongPasswordSchema,
 });
 
@@ -70,7 +282,7 @@ export const websiteCustomerRegisterSchema = customerRegisterSchema.extend({
 });
 
 export const loginSchema = z.object({
-  email: z.string().trim().email('Valid email required').toLowerCase(),
+  email: verifiedEmailSchema,
   password: z.string().min(1, 'Password is required'),
   portal: z.enum(['CUSTOMER', 'EMPLOYEE', 'DEALER']).optional(),
   fcmToken: z.string().trim().optional(),
@@ -81,7 +293,7 @@ export const refreshTokenSchema = z.object({
 });
 
 export const forgotPasswordSchema = z.object({
-  email: z.string().trim().email('Valid email required').toLowerCase(),
+  email: verifiedEmailSchema,
 });
 
 export const resetPasswordSchema = z.object({
@@ -105,7 +317,7 @@ export const verifyEmailSchema = z.object({
 export const addressSchema = z.object({
   label: z.string().trim().min(1).max(40).default('Home'),
   recipientName: z.string().trim().min(2).max(100),
-  phone: z.string().trim().regex(/^[6-9]\d{9}$/, 'Valid 10-digit mobile number required'),
+  phone: verifiedIndianPhoneSchema,
   line1: z.string().trim().min(5, 'Address line 1 is required').max(200),
   line2: z.string().trim().max(200).optional(),
   city: z.string().trim().min(2).max(80),
@@ -286,8 +498,8 @@ export const milkQualitySchema = z.object({
 export const enquirySchema = z.object({
   type: z.enum(ENQUIRY_TYPES).default('GENERAL'),
   name: z.string().trim().min(2).max(120),
-  email: z.string().trim().email().toLowerCase(),
-  phone: z.string().trim().regex(/^[6-9]\d{9}$/, 'Valid 10-digit mobile number required'),
+  email: verifiedEmailSchema,
+  phone: verifiedIndianPhoneSchema,
   companyOrFarm: z.string().trim().max(160).optional(),
   city: z.string().trim().max(80).optional(),
   state: z.string().trim().max(80).optional(),
@@ -308,7 +520,10 @@ export const leadSchema = z.object({
   region: z.string().trim().max(80).optional(),
   area: z.string().trim().max(80).optional(),
   territory: z.string().trim().max(80).optional(),
-  source: z.enum(LEAD_SOURCES).default('FIELD_VISIT'),
+  source: z.enum(LEAD_SOURCES).default('MANUAL'),
+  medium: z.enum(LEAD_MEDIUMS).optional(),
+  integrationProvider: z.string().trim().max(80).optional(),
+  externalRefId: z.string().trim().max(120).optional(),
   leadCategory: z.string().trim().max(80).optional(),
   productInterest: z.string().trim().max(160).optional(),
   businessRequirement: z.string().trim().max(1000).optional(),
@@ -472,15 +687,8 @@ export const holidaySchema = z.object({
 
 export const createUserSchema = z.object({
   name: z.string().trim().min(2, 'Full name must be at least 2 characters').max(120),
-  email: z.string().trim().email('Valid email address required').toLowerCase(),
-  phone: z.preprocess(
-    (v) => {
-      if (typeof v !== 'string') return v;
-      const digits = v.replace(/[\s()-]/g, '').replace(/^\+?91(?=\d{10}$)/, '').replace(/^0(?=\d{10}$)/, '');
-      return digits;
-    },
-    z.string().regex(/^\d{10}$/, 'Valid 10-digit mobile number required'),
-  ),
+  email: verifiedEmailSchema,
+  phone: verifiedIndianPhoneSchema,
   password: z.string().min(8, 'Password must be at least 8 characters').max(128).default('Password@123'),
   roleCode: z.enum(Object.values(ROLES) as [string, ...string[]]),
   organizationId: objectIdSchema.optional(),

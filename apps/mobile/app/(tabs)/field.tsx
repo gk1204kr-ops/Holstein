@@ -16,10 +16,10 @@ import {
 } from 'lucide-react-native';
 import { colors } from '@holstein/design-tokens';
 import {
+  canAccessAnyModule,
   canAccessModule,
   getPersonaLabel,
   MODULE_CODES,
-  resolveMobilePersona,
 } from '../../src/lib/rbac';
 import { useMobileAuthStore } from '../../src/store/mobileAuthStore';
 import {
@@ -32,7 +32,6 @@ import {
 export default function OperationsHubTabScreen() {
   const router = useRouter();
   const user = useMobileAuthStore((s) => s.user);
-  const persona = resolveMobilePersona(user?.roleCode);
 
   const items: Array<{
     title: string;
@@ -81,13 +80,11 @@ export default function OperationsHubTabScreen() {
     },
     {
       title: 'Sales CRM & Leads',
-      subtitle: 'Leads pipeline, CSV import/export, notes & calls',
+      subtitle: 'Assigned leads, pipeline stages, notes & call logs',
       route: '/ops/crm',
       params: { section: 'LEADS' },
       icon: <Briefcase size={20} color={colors.primary} />,
-      visible:
-        (persona === 'SALES_OFFICER' || persona === 'SALES_MANAGER') &&
-        canAccessModule(user, MODULE_CODES.LEADS),
+      visible: canAccessAnyModule(user, [MODULE_CODES.LEADS, MODULE_CODES.SALES_CRM]),
     },
     {
       title: 'Field Visits & Follow-ups',
@@ -95,28 +92,22 @@ export default function OperationsHubTabScreen() {
       route: '/ops/crm',
       params: { section: 'VISITS' },
       icon: <MapPin size={20} color={colors.info} />,
-      visible:
-        (persona === 'SALES_OFFICER' || persona === 'SALES_MANAGER') &&
-        canAccessModule(user, MODULE_CODES.SALES_VISITS),
+      visible: canAccessModule(user, MODULE_CODES.SALES_VISITS),
     },
     {
-      title: 'CRM Tasks & Targets',
-      subtitle: 'Customer/lead tasks & revenue targets',
+      title: 'CRM Tasks & Follow-Ups',
+      subtitle: 'Unique lead tasks, customer tasks & follow-up notes',
       route: '/ops/crm',
       params: { section: 'TASKS' },
       icon: <CheckSquare size={20} color={colors.warning} />,
-      visible:
-        (persona === 'SALES_OFFICER' || persona === 'SALES_MANAGER') &&
-        canAccessModule(user, MODULE_CODES.CRM_TASKS),
+      visible: canAccessModule(user, MODULE_CODES.CRM_TASKS),
     },
     {
       title: 'Inventory & Stock Movements',
       subtitle: 'Live SKU stock availability & movement ledger',
       route: '/ops/inventory',
       icon: <Boxes size={20} color={colors.secondary} />,
-      visible:
-        (persona === 'SALES_OFFICER' || persona === 'SALES_MANAGER') &&
-        canAccessModule(user, MODULE_CODES.INVENTORY),
+      visible: canAccessModule(user, MODULE_CODES.INVENTORY),
     },
     {
       title: 'Analytics & Reports',
@@ -130,7 +121,7 @@ export default function OperationsHubTabScreen() {
       subtitle: 'Check-in/out, leave requests & holiday calendar',
       route: '/hrm',
       icon: <Clock size={20} color={colors.primary} />,
-      visible: true,
+      visible: canAccessAnyModule(user, [MODULE_CODES.ATTENDANCE, MODULE_CODES.HRMS]),
     },
   ];
 

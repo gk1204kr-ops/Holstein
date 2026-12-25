@@ -1,17 +1,22 @@
 'use client';
 
 import React, { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ColumnDef } from '@tanstack/react-table';
 import {
+  Briefcase,
   CheckCircle2,
   Download,
   Eye,
   Plus,
+  Route,
+  Send,
   Shield,
   Target,
   Trash2,
   UserPlus,
+  Users,
   X,
 } from 'lucide-react';
 import {
@@ -21,13 +26,13 @@ import {
   ROLES,
 } from '@holstein/constants';
 import type {
+  CrmPipelineStageDTO,
   CrmTaskDTO,
   CustomerDTO,
   DealerDTO,
   EmployeeDTO,
   EnquiryDTO,
   LeadDTO,
-  RoundRobinRuleDTO,
   SalesPlanDTO,
   SalesTargetDTO,
   SalesVisitDTO,
@@ -37,6 +42,8 @@ import { formatCurrency, formatDate } from '@holstein/shared-utils';
 import { adminApiClient } from '@/lib/api';
 import { DataTable } from '@/components/DataTable';
 import { downloadCsvExport } from '@/lib/exportCsv';
+import { formatCodeLabel, formatLabel } from '@/lib/formatLabel';
+import { LeadTaskFocusPanel } from '@/components/crm/LeadTaskFocusPanel';
 import {
   assertOrThrow,
   isValidEmail,
@@ -50,13 +57,12 @@ import {
 } from '@/lib/validation';
 
 export function CustomersTab({ salesTeam }: { salesTeam: SalesmanDTO[] }) {
+  const router = useRouter();
   const queryClient = useQueryClient();
   const [sub, setSub] = useState<'CUSTOMERS' | 'DEALERS' | 'ENQUIRIES'>('CUSTOMERS');
   const [customerStatus, setCustomerStatus] = useState('');
   const [dealerStatus, setDealerStatus] = useState('');
-  const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(null);
   const [showAddCustomer, setShowAddCustomer] = useState(false);
-  const [noteText, setNoteText] = useState('');
 
   const [form, setForm] = useState({
     name: '',
@@ -87,12 +93,6 @@ export function CustomersTab({ salesTeam }: { salesTeam: SalesmanDTO[] }) {
   const { data: enquiries = [] } = useQuery({
     queryKey: ['admin-enquiries'],
     queryFn: async () => (await adminApiClient.erp.getEnquiries({ limit: 200 })).data,
-  });
-
-  const { data: customerDetail } = useQuery({
-    queryKey: ['crm-customer-detail', selectedCustomerId],
-    queryFn: async () => (await adminApiClient.crm.getCustomerById(selectedCustomerId!)).data,
-    enabled: Boolean(selectedCustomerId),
   });
 
   const createCustomerMutation = useMutation({
@@ -131,18 +131,9 @@ export function CustomersTab({ salesTeam }: { salesTeam: SalesmanDTO[] }) {
     },
   });
 
-  const addNoteMutation = useMutation({
-    mutationFn: () => adminApiClient.crm.addCustomerNote(selectedCustomerId!, noteText),
-    onSuccess: () => {
-      setNoteText('');
-      queryClient.invalidateQueries({ queryKey: ['crm-customer-detail', selectedCustomerId] });
-    },
-  });
-
   const deleteCustomerMutation = useMutation({
     mutationFn: (id: string) => adminApiClient.crm.deleteCustomer(id),
     onSuccess: () => {
-      if (selectedCustomerId) setSelectedCustomerId(null);
       queryClient.invalidateQueries({ queryKey: ['admin-customers'] });
       queryClient.invalidateQueries({ queryKey: ['crm-dashboard'] });
       queryClient.invalidateQueries({ queryKey: ['admin-audit-logs'] });
@@ -168,7 +159,7 @@ export function CustomersTab({ salesTeam }: { salesTeam: SalesmanDTO[] }) {
             )}
           </div>
           <div className="text-[10px] text-gray-500">
-            {row.original.companyName || row.original.customerType || 'Customer'}
+            {formatLabel(row.original.companyName || row.original.customerType || 'Customer')}
           </div>
         </div>
       ),
@@ -202,10 +193,10 @@ export function CustomersTab({ salesTeam }: { salesTeam: SalesmanDTO[] }) {
         <div className="flex items-center gap-1.5">
           <button
             type="button"
-            onClick={() => setSelectedCustomerId(row.original._id)}
+            onClick={() => router.push(`/crm/customers/${row.original._id}`)}
             className="inline-flex items-center gap-1 rounded-lg bg-[#FDF3DB] px-2.5 py-1 text-[11px] font-bold text-[#8F6828] dark:bg-[#2A2213] dark:text-[#E5C17B]"
           >
-            <Eye className="h-3.5 w-3.5" /> 360° View
+            <Eye className="h-3.5 w-3.5" /> View Profile
           </button>
           <button
             type="button"
@@ -245,7 +236,7 @@ export function CustomersTab({ salesTeam }: { salesTeam: SalesmanDTO[] }) {
           className="rounded-lg border border-[#E6DEC8] bg-[#FAF8F3] px-2 py-1 text-[11px] font-semibold"
         >
           {['PENDING', 'APPROVED', 'SUSPENDED', 'REJECTED'].map((s) => (
-            <option key={s} value={s}>{s}</option>
+            <option key={s} value={s}>{formatLabel(s)}</option>
           ))}
         </select>
       ),
@@ -253,29 +244,49 @@ export function CustomersTab({ salesTeam }: { salesTeam: SalesmanDTO[] }) {
   ];
 
   const enquiryCols: ColumnDef<EnquiryDTO>[] = [
-    { accessorKey: 'type', header: 'Type' },
+    {
+      accessorKey: 'type',
+      header: 'Type',
+      cell: ({ row }) => <span>{formatLabel(row.original.type)}</span>,
+    },
     { accessorKey: 'name', header: 'Sender' },
     { accessorKey: 'phone', header: 'Phone' },
+    { accessorKey: 'email', header: 'Email' },
+    {
+      accessorKey: 'companyOrFarm',
+      header: 'Company / Farm',
+      cell: ({ row }) => row.original.companyOrFarm || row.original.city || '—',
+    },
     { accessorKey: 'message', header: 'Message' },
-    { accessorKey: 'status', header: 'Status' },
+    {
+      accessorKey: 'status',
+      header: 'Status',
+      cell: ({ row }) => (
+        <span className="rounded-full bg-[#FDF3DB] px-2.5 py-0.5 text-[10px] font-bold text-[#8F6828] dark:bg-[#2A2213] dark:text-[#E5C17B]">
+          {formatLabel(row.original.status)}
+        </span>
+      ),
+    },
     { accessorKey: 'createdAt', header: 'Date', cell: ({ row }) => formatDate(row.original.createdAt) },
   ];
 
   return (
-    <div className="space-y-4">
+    <div className="flex flex-1 flex-col space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-2">
           {[
             { id: 'CUSTOMERS', label: `CRM & Storefront Customers (${customers.length})` },
             { id: 'DEALERS', label: `Authorized Dealers (${dealers.length})` },
-            { id: 'ENQUIRIES', label: `Enquiries (${enquiries.length})` },
+            { id: 'ENQUIRIES', label: `Website & App Enquiries (${enquiries.length})` },
           ].map((b) => (
             <button
               key={b.id}
               type="button"
               onClick={() => setSub(b.id as typeof sub)}
-              className={`rounded-xl px-3.5 py-2 text-xs font-bold ${
-                sub === b.id ? 'bg-[#1E5B32] text-white' : 'border border-[#E6DEC8] bg-white text-gray-700'
+              className={`rounded-xl px-3.5 py-2 text-xs font-bold transition ${
+                sub === b.id
+                  ? 'bg-[#1E5B32] text-white shadow-xs'
+                  : 'border border-[#E6DEC8] bg-white text-gray-700 hover:bg-[#FAF8F3] dark:border-[#242E38] dark:bg-[#141A20] dark:text-slate-200'
               }`}
             >
               {b.label}
@@ -323,6 +334,7 @@ export function CustomersTab({ salesTeam }: { salesTeam: SalesmanDTO[] }) {
         <DataTable
           columns={customerCols}
           data={customers}
+          enableColumnFilters
           searchPlaceholder="Search customer name, code, mobile or region..."
           toolbar={
             <select
@@ -343,6 +355,7 @@ export function CustomersTab({ salesTeam }: { salesTeam: SalesmanDTO[] }) {
         <DataTable
           columns={dealerCols}
           data={dealers}
+          enableColumnFilters
           searchPlaceholder="Search dealers..."
           toolbar={
             <select
@@ -352,14 +365,21 @@ export function CustomersTab({ salesTeam }: { salesTeam: SalesmanDTO[] }) {
             >
               <option value="">All</option>
               {['PENDING', 'APPROVED', 'SUSPENDED', 'REJECTED'].map((s) => (
-                <option key={s} value={s}>{s}</option>
+                <option key={s} value={s}>{formatLabel(s)}</option>
               ))}
             </select>
           }
         />
       )}
 
-      {sub === 'ENQUIRIES' && <DataTable columns={enquiryCols} data={enquiries} searchPlaceholder="Search enquiries..." />}
+      {sub === 'ENQUIRIES' && (
+        <DataTable
+          columns={enquiryCols}
+          data={enquiries}
+          enableColumnFilters
+          searchPlaceholder="Search website/app enquiries..."
+        />
+      )}
 
       {/* Add Customer Modal */}
       {showAddCustomer && (
@@ -380,7 +400,7 @@ export function CustomersTab({ salesTeam }: { salesTeam: SalesmanDTO[] }) {
               <input placeholder="Territory / City *" value={form.territory} onChange={(e) => setForm({ ...form, territory: e.target.value, city: e.target.value })} className="rounded-xl border border-[#E6DEC8] px-3 py-2" />
               <select value={form.customerType} onChange={(e) => setForm({ ...form, customerType: e.target.value })} className="rounded-xl border border-[#E6DEC8] px-3 py-2">
                 {['DIRECT_FARM', 'DEALER', 'DISTRIBUTOR', 'RETAIL', 'INSTITUTIONAL'].map((t) => (
-                  <option key={t} value={t}>{t}</option>
+                  <option key={t} value={t}>{formatLabel(t)}</option>
                 ))}
               </select>
               <select value={form.assignedSalesmanId} onChange={(e) => setForm({ ...form, assignedSalesmanId: e.target.value })} className="rounded-xl border border-[#E6DEC8] px-3 py-2">
@@ -409,70 +429,19 @@ export function CustomersTab({ salesTeam }: { salesTeam: SalesmanDTO[] }) {
           </div>
         </div>
       )}
-
-      {/* Customer 360 Modal */}
-      {selectedCustomerId && customerDetail && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-3xl border border-[#E6DEC8] bg-white shadow-2xl dark:border-[#242E38] dark:bg-[#141A20]">
-            <div className="flex items-center justify-between border-b border-[#EFE9D8] px-5 py-4">
-              <div>
-                <h3 className="text-base font-bold">
-                  {customerDetail.customer.name} ({customerDetail.customer.customerCode || 'Customer'})
-                </h3>
-                <p className="text-xs text-gray-500">
-                  {customerDetail.customer.phone} • {customerDetail.customer.email}
-                  {customerDetail.sourceLead ? ` • Converted from ${customerDetail.sourceLead.leadNumber}` : ''}
-                </p>
-              </div>
-              <button type="button" onClick={() => setSelectedCustomerId(null)}><X className="h-4 w-4" /></button>
-            </div>
-            <div className="grid flex-1 gap-4 overflow-y-auto p-5 text-xs md:grid-cols-2">
-              <div className="space-y-3">
-                <h4 className="font-bold uppercase text-gray-500">Interaction Notes ({customerDetail.customer.notesList?.length || 0})</h4>
-                <div className="flex gap-2">
-                  <input value={noteText} onChange={(e) => setNoteText(e.target.value)} placeholder="Add customer interaction note..." className="flex-1 rounded-xl border border-[#E6DEC8] px-3 py-2" />
-                  <button type="button" disabled={!noteText.trim()} onClick={() => addNoteMutation.mutate()} className="rounded-xl bg-[#A57C36] px-3 py-2 font-bold text-white">Add</button>
-                </div>
-                {(customerDetail.customer.notesList || []).map((n, i) => (
-                  <div key={i} className="rounded-xl bg-[#FAF8F3] p-3">
-                    <div>{n.text}</div>
-                    <div className="mt-1 text-[10px] text-gray-400">{n.authorName} • {formatDate(n.createdAt, true)}</div>
-                  </div>
-                ))}
-                <h4 className="pt-2 font-bold uppercase text-gray-500">Visits ({customerDetail.visits.length}) &amp; Tasks ({customerDetail.tasks.length})</h4>
-                {customerDetail.visits.map((v) => (
-                  <div key={v._id} className="rounded-xl border border-[#EFE9D8] p-2.5">
-                    <div className="font-bold">{v.purpose} ({v.status})</div>
-                    <div className="text-[11px] text-gray-600">{v.outcome}</div>
-                  </div>
-                ))}
-              </div>
-              <div className="space-y-3">
-                <h4 className="font-bold uppercase text-gray-500">Orders History ({customerDetail.orders.length})</h4>
-                {customerDetail.orders.length === 0 ? (
-                  <p className="text-gray-400">No orders placed yet.</p>
-                ) : (
-                  customerDetail.orders.map((o) => (
-                    <div key={o._id} className="flex justify-between rounded-xl border border-[#EFE9D8] p-2.5">
-                      <div>
-                        <div className="font-bold">{o.orderNumber}</div>
-                        <div className="text-[10px] text-gray-500">{o.orderStatus} • {formatDate(o.createdAt)}</div>
-                      </div>
-                      <strong className="text-[#1E5B32]">{formatCurrency(o.grandTotal)}</strong>
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
 
-export function SalesTeamTab({ salesTeam }: { salesTeam: SalesmanDTO[] }) {
+export function SalesTeamTab({
+  salesTeam,
+  mode = 'FIELD_SALES',
+}: {
+  salesTeam: SalesmanDTO[];
+  mode?: 'TELECALLER' | 'FIELD_SALES' | 'ALL';
+}) {
   const queryClient = useQueryClient();
+  const isTelecallerMode = mode === 'TELECALLER';
   const [showAdd, setShowAdd] = useState(false);
   const [linkMode, setLinkMode] = useState<'NEW' | 'EXISTING'>('NEW');
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -482,15 +451,27 @@ export function SalesTeamTab({ salesTeam }: { salesTeam: SalesmanDTO[] }) {
     email: '',
     phone: '',
     password: 'Password@123',
-    roleCode: ROLES.SALESMAN as string,
+    roleCode: (isTelecallerMode ? ROLES.TELECALLER : ROLES.SALESMAN) as string,
     managerId: '',
-    teamName: 'North India Field Sales',
+    teamName: isTelecallerMode ? 'Telecalling Team' : 'North India Field Sales',
     region: 'Punjab',
     area: '',
     territory: '',
-    designation: 'Sales Officer',
+    designation: isTelecallerMode ? 'Telecaller' : 'Sales Officer',
     crmAssignmentEligible: true,
   });
+
+  const scopedList = React.useMemo(() => {
+    if (mode === 'ALL') return salesTeam;
+    if (isTelecallerMode) {
+      return salesTeam.filter(
+        (m) => m.roleCode === ROLES.TELECALLER || m.teamCategory === 'TELECALLER',
+      );
+    }
+    return salesTeam.filter(
+      (m) => m.roleCode !== ROLES.TELECALLER && m.teamCategory !== 'TELECALLER',
+    );
+  }, [salesTeam, mode, isTelecallerMode]);
 
   const { data: hrmEmployees = [] } = useQuery({
     queryKey: ['admin-hrm-employees'],
@@ -558,7 +539,7 @@ export function SalesTeamTab({ salesTeam }: { salesTeam: SalesmanDTO[] }) {
         <div>
           <div className="font-bold text-gray-900 dark:text-white">{row.original.name}</div>
           <div className="text-[10px] text-gray-500">
-            {row.original.employeeCode || 'UNLINKED'} • {row.original.email}
+            {formatCodeLabel(row.original.employeeCode, 'Unlinked')} • {row.original.email}
           </div>
         </div>
       ),
@@ -568,7 +549,7 @@ export function SalesTeamTab({ salesTeam }: { salesTeam: SalesmanDTO[] }) {
       header: 'Role & Team',
       cell: ({ row }) => (
         <div>
-          <div className="font-semibold">{row.original.roleCode.replace(/_/g, ' ')}</div>
+          <div className="font-semibold">{formatLabel(row.original.roleCode)}</div>
           <div className="text-[10px] text-gray-500">{row.original.teamName || 'Sales'}</div>
         </div>
       ),
@@ -592,7 +573,7 @@ export function SalesTeamTab({ salesTeam }: { salesTeam: SalesmanDTO[] }) {
     },
     {
       accessorKey: 'crmAssignmentEligible',
-      header: 'Round-Robin Eligible',
+      header: 'Auto-Assign Eligible',
       cell: ({ row }) => (
         <button
           type="button"
@@ -603,7 +584,9 @@ export function SalesTeamTab({ salesTeam }: { salesTeam: SalesmanDTO[] }) {
             })
           }
           className={`rounded-full px-3 py-1 text-[10px] font-bold ${
-            row.original.crmAssignmentEligible ? 'bg-emerald-100 text-emerald-800' : 'bg-gray-200 text-gray-700'
+            row.original.crmAssignmentEligible
+              ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300'
+              : 'bg-gray-200 text-gray-700 dark:bg-slate-700 dark:text-slate-200'
           }`}
         >
           {row.original.crmAssignmentEligible ? 'Eligible' : 'Disabled'}
@@ -623,7 +606,9 @@ export function SalesTeamTab({ salesTeam }: { salesTeam: SalesmanDTO[] }) {
             })
           }
           className={`rounded-full px-3 py-1 text-[10px] font-bold ${
-            row.original.isActive ? 'bg-blue-100 text-blue-800' : 'bg-red-100 text-red-700'
+            row.original.isActive
+              ? 'bg-blue-100 text-blue-800 dark:bg-blue-500/20 dark:text-blue-300'
+              : 'bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-300'
           }`}
         >
           {row.original.isActive ? 'Active' : 'Deactivated'}
@@ -633,12 +618,18 @@ export function SalesTeamTab({ salesTeam }: { salesTeam: SalesmanDTO[] }) {
   ];
 
   return (
-    <div className="space-y-4">
+    <div className="flex flex-1 flex-col space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-base font-bold">Sales Team &amp; HRM Linked Salesmen ({salesTeam.length})</h2>
-          <p className="text-xs text-gray-500">
-            Create salesman accounts or link existing HRM employees without duplicate profiles.
+          <h2 className="text-base font-bold text-gray-900 dark:text-white">
+            {isTelecallerMode
+              ? `Telecallers Team (${scopedList.length})`
+              : `On-Field Sales Team (${scopedList.length})`}
+          </h2>
+          <p className="text-xs text-gray-500 dark:text-slate-400">
+            {isTelecallerMode
+              ? 'Telecallers receive fresh New leads from CRM Manager, follow up on calls, and confirm qualified leads for Field Sales.'
+              : 'On-field Sales Managers and Salesmen receive confirmed leads from Telecallers and manage field visits & orders.'}
           </p>
         </div>
         <button
@@ -646,7 +637,8 @@ export function SalesTeamTab({ salesTeam }: { salesTeam: SalesmanDTO[] }) {
           onClick={() => setShowAdd(true)}
           className="inline-flex items-center gap-1.5 rounded-xl bg-[#1E5B32] px-4 py-2 text-xs font-bold text-white"
         >
-          <UserPlus className="h-4 w-4" /> Add / Link Salesman
+          <UserPlus className="h-4 w-4" />
+          {isTelecallerMode ? 'Add / Link Telecaller' : 'Add / Link Field Salesman'}
         </button>
       </div>
 
@@ -656,27 +648,34 @@ export function SalesTeamTab({ salesTeam }: { salesTeam: SalesmanDTO[] }) {
         </div>
       )}
 
-      <DataTable columns={cols} data={salesTeam} searchPlaceholder="Search salesmen by name, email, territory..." />
+      <DataTable
+        columns={cols}
+        data={scopedList}
+        enableColumnFilters
+        searchPlaceholder={isTelecallerMode ? 'Search telecallers...' : 'Search salesmen by name, email, territory...'}
+      />
 
       {showAdd && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <div className="w-full max-w-xl rounded-2xl border border-[#E6DEC8] bg-white p-5 text-xs shadow-xl dark:border-[#242E38] dark:bg-[#141A20]">
             <div className="mb-3 flex items-center justify-between border-b border-[#EFE9D8] pb-2">
-              <h3 className="text-base font-bold">Add or Link Salesman</h3>
+              <h3 className="text-base font-bold">
+                {isTelecallerMode ? 'Add or Link Telecaller' : 'Add or Link Field Salesman'}
+              </h3>
               <button type="button" onClick={() => setShowAdd(false)}><X className="h-4 w-4" /></button>
             </div>
             <div className="mb-4 flex gap-2">
               <button
                 type="button"
                 onClick={() => setLinkMode('NEW')}
-                className={`rounded-xl px-3 py-1.5 font-bold ${linkMode === 'NEW' ? 'bg-[#A57C36] text-white' : 'bg-[#FAF8F3]'}`}
+                className={`rounded-xl px-3 py-1.5 font-bold ${linkMode === 'NEW' ? 'bg-[#A57C36] text-white' : 'bg-[#FAF8F3] dark:bg-[#192028]'}`}
               >
-                Create New Salesman + Employee
+                Create New {isTelecallerMode ? 'Telecaller' : 'Salesman'} + Employee
               </button>
               <button
                 type="button"
                 onClick={() => setLinkMode('EXISTING')}
-                className={`rounded-xl px-3 py-1.5 font-bold ${linkMode === 'EXISTING' ? 'bg-[#A57C36] text-white' : 'bg-[#FAF8F3]'}`}
+                className={`rounded-xl px-3 py-1.5 font-bold ${linkMode === 'EXISTING' ? 'bg-[#A57C36] text-white' : 'bg-[#FAF8F3] dark:bg-[#192028]'}`}
               >
                 Link Existing HRM Employee
               </button>
@@ -692,7 +691,7 @@ export function SalesTeamTab({ salesTeam }: { salesTeam: SalesmanDTO[] }) {
                   <option value="">Select Existing HRM Employee...</option>
                   {hrmEmployees.map((emp: EmployeeDTO) => (
                     <option key={emp._id} value={emp._id}>
-                      {emp.employeeCode} — {emp.fullName} ({emp.department})
+                      {formatCodeLabel(emp.employeeCode)} — {emp.fullName} ({emp.department})
                     </option>
                   ))}
                 </select>
@@ -706,14 +705,17 @@ export function SalesTeamTab({ salesTeam }: { salesTeam: SalesmanDTO[] }) {
               )}
 
               <select value={form.roleCode} onChange={(e) => setForm({ ...form, roleCode: e.target.value })} className="rounded-xl border border-[#E6DEC8] px-3 py-2">
-                {[ROLES.SALESMAN, ROLES.SALES_OFFICER, ROLES.TERRITORY_MANAGER, ROLES.AREA_MANAGER, ROLES.SALES_MANAGER, ROLES.REGIONAL_MANAGER, ROLES.CRM_MANAGER, ROLES.NATIONAL_SALES_MANAGER].map((r) => (
-                  <option key={r} value={r}>{r.replace(/_/g, ' ')}</option>
+                {(isTelecallerMode
+                  ? [ROLES.TELECALLER]
+                  : [ROLES.SALESMAN, ROLES.SALES_OFFICER, ROLES.TERRITORY_MANAGER, ROLES.AREA_MANAGER, ROLES.SALES_MANAGER, ROLES.REGIONAL_MANAGER, ROLES.NATIONAL_SALES_MANAGER]
+                ).map((r) => (
+                  <option key={r} value={r}>{formatLabel(r)}</option>
                 ))}
               </select>
               <select value={form.managerId} onChange={(e) => setForm({ ...form, managerId: e.target.value })} className="rounded-xl border border-[#E6DEC8] px-3 py-2">
-                <option value="">Reporting Sales Manager...</option>
+                <option value="">Reporting Manager...</option>
                 {salesTeam.map((m) => (
-                  <option key={m.userId} value={m.userId}>{m.name} ({m.roleCode})</option>
+                  <option key={m.userId} value={m.userId}>{m.name} ({formatLabel(m.roleCode)})</option>
                 ))}
               </select>
               <input placeholder="Sales Team Name" value={form.teamName} onChange={(e) => setForm({ ...form, teamName: e.target.value })} className="rounded-xl border border-[#E6DEC8] px-3 py-2" />
@@ -744,7 +746,234 @@ export function SalesTeamTab({ salesTeam }: { salesTeam: SalesmanDTO[] }) {
   );
 }
 
-export function TasksTab({ leads, salesTeam }: { leads: LeadDTO[]; salesTeam: SalesmanDTO[] }) {
+export function FieldSalesModuleTab({
+  leads,
+  salesTeam,
+  onOpenTask,
+  onOpenLead,
+}: {
+  leads: LeadDTO[];
+  salesTeam: SalesmanDTO[];
+  onOpenTask: (leadId: string) => void;
+  onOpenLead: (lead: LeadDTO) => void;
+}) {
+  const queryClient = useQueryClient();
+  const [sub, setSub] = useState<'CONFIRMED_QUEUE' | 'FIELD_TEAM' | 'PLANS' | 'TARGETS'>('CONFIRMED_QUEUE');
+  const [feedback, setFeedback] = useState<string | null>(null);
+
+  const fieldSalesTeam = React.useMemo(
+    () => salesTeam.filter((s) => s.roleCode !== ROLES.TELECALLER && s.teamCategory !== 'TELECALLER'),
+    [salesTeam],
+  );
+
+  const fieldExecsOnly = React.useMemo(
+    () =>
+      fieldSalesTeam.filter((s) =>
+        [
+          ROLES.SALESMAN,
+          ROLES.SALES_OFFICER,
+          ROLES.TERRITORY_MANAGER,
+          ROLES.AREA_MANAGER,
+          ROLES.SALES_MANAGER,
+        ].includes(s.roleCode as any),
+      ),
+    [fieldSalesTeam],
+  );
+
+  const confirmedLeads = React.useMemo(
+    () =>
+      leads.filter(
+        (l) =>
+          l.transferredToSales ||
+          ['CONFIRMED', 'TRANSFERRED_TO_SALES', 'WON'].includes(String(l.stage)),
+      ),
+    [leads],
+  );
+
+  const assignFieldSalesman = useMutation({
+    mutationFn: ({ leadId, fieldSalesId }: { leadId: string; fieldSalesId: string }) =>
+      adminApiClient.crm.transferLeadToSales(leadId, { fieldSalesId }),
+    onSuccess: (res) => {
+      setFeedback(
+        `Lead ${res.data.leadNumber || res.data.name} assigned to on-field salesman ${res.data.fieldSalesName || ''}.`,
+      );
+      queryClient.invalidateQueries({ queryKey: ['admin-leads'] });
+      queryClient.invalidateQueries({ queryKey: ['crm-dashboard'] });
+      queryClient.invalidateQueries({ queryKey: ['crm-tasks'] });
+      queryClient.invalidateQueries({ queryKey: ['crm-sales-team'] });
+    },
+    onError: (err: Error) => setFeedback(err.message),
+  });
+
+  const confirmedCols: ColumnDef<LeadDTO>[] = [
+    {
+      accessorKey: 'leadNumber',
+      header: 'Lead ID',
+      cell: ({ row }) => (
+        <button
+          type="button"
+          onClick={() => onOpenTask(row.original._id)}
+          className="font-bold text-[#1D4ED8] hover:underline dark:text-blue-400"
+        >
+          {row.original.leadNumber || row.original._id.slice(-6).toUpperCase()}
+        </button>
+      ),
+    },
+    {
+      accessorKey: 'name',
+      header: 'Lead / Farm',
+      cell: ({ row }) => (
+        <button
+          type="button"
+          onClick={() => onOpenLead(row.original)}
+          className="text-left font-bold text-gray-900 hover:underline dark:text-white"
+        >
+          {row.original.name}
+          <div className="text-[10px] font-normal text-gray-500">
+            {row.original.companyName || row.original.productInterest || 'Dairy Prospect'}
+          </div>
+        </button>
+      ),
+    },
+    { accessorKey: 'phone', header: 'Mobile' },
+    {
+      accessorKey: 'telecallerName',
+      header: 'Confirmed By (Telecaller)',
+      cell: ({ row }) => (
+        <span className="font-semibold text-[#A57C36]">
+          {row.original.telecallerName || 'Telecaller'}
+        </span>
+      ),
+    },
+    {
+      accessorKey: 'confirmedAt',
+      header: 'Confirmed Date',
+      cell: ({ row }) =>
+        row.original.confirmedAt || row.original.successDate
+          ? formatDate(row.original.confirmedAt || row.original.successDate!)
+          : formatDate(row.original.updatedAt || row.original.createdAt),
+    },
+    {
+      accessorKey: 'city',
+      header: 'City / State',
+      cell: ({ row }) => [row.original.city, row.original.state].filter(Boolean).join(', ') || '—',
+    },
+    {
+      accessorKey: 'fieldSalesName',
+      header: 'Assign Field Salesman',
+      cell: ({ row }) => (
+        <select
+          aria-label={`Assign field salesman for ${row.original.name}`}
+          value={row.original.fieldSalesId || ''}
+          onChange={(e) => {
+            if (!e.target.value) return;
+            assignFieldSalesman.mutate({ leadId: row.original._id, fieldSalesId: e.target.value });
+          }}
+          className="rounded-lg border border-[#E6DEC8] bg-[#FAF8F3] px-2.5 py-1.5 text-[11px] font-bold text-gray-900 dark:border-[#2D3844] dark:bg-[#192028] dark:text-slate-100"
+        >
+          <option value="">Select Field Salesman...</option>
+          {(fieldExecsOnly.length > 0 ? fieldExecsOnly : fieldSalesTeam).map((s) => (
+            <option key={s.userId} value={s.userId}>
+              {s.name} ({s.territory || s.region || formatLabel(s.roleCode)})
+            </option>
+          ))}
+        </select>
+      ),
+    },
+    {
+      accessorKey: 'stage',
+      header: 'Sales Stage',
+      cell: ({ row }) => (
+        <span
+          className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+            row.original.fieldSalesId
+              ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-200'
+              : 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-200'
+          }`}
+        >
+          {formatLabel(row.original.stage)}
+        </span>
+      ),
+    },
+  ];
+
+  return (
+    <div className="space-y-4">
+      <div className="rounded-2xl border border-[#E6DEC8] bg-white p-4 text-xs shadow-sm dark:border-[#242E38] dark:bg-[#141A20]">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="flex items-center gap-2 text-base font-bold text-gray-900 dark:text-white">
+              <Briefcase className="h-4 w-4 text-[#1E5B32]" /> Field Sales Module (Confirmed Leads &amp; Salesmen)
+            </h2>
+            <p className="text-[11px] text-gray-500 dark:text-slate-400">
+              Separate on-field module: Sales Manager assigns Telecaller-confirmed leads to Field Salesmen. CRM Manager can also monitor every field assignment.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {[
+              { id: 'CONFIRMED_QUEUE', label: `Confirmed Leads (${confirmedLeads.length})`, icon: Send },
+              { id: 'FIELD_TEAM', label: `Field Sales Team (${fieldSalesTeam.length})`, icon: Users },
+              { id: 'PLANS', label: 'Beat Plans & Visits', icon: Route },
+              { id: 'TARGETS', label: 'Sales Targets', icon: Target },
+            ].map((b) => {
+              const Icon = b.icon;
+              return (
+                <button
+                  key={b.id}
+                  type="button"
+                  onClick={() => setSub(b.id as typeof sub)}
+                  className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition ${
+                    sub === b.id
+                      ? 'bg-[#1E5B32] text-white'
+                      : 'border border-[#E6DEC8] bg-[#FAF8F3] text-gray-700 dark:border-[#2D3844] dark:bg-[#192028] dark:text-slate-200'
+                  }`}
+                >
+                  <Icon className="h-3.5 w-3.5" /> {b.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      {feedback && (
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2 text-xs font-semibold text-emerald-800">
+          {feedback}
+        </div>
+      )}
+
+      {sub === 'CONFIRMED_QUEUE' && (
+        <DataTable
+          columns={confirmedCols}
+          data={confirmedLeads}
+          enableColumnFilters
+          searchPlaceholder="Filter confirmed leads, telecallers, field salesmen, cities..."
+        />
+      )}
+      {sub === 'FIELD_TEAM' && <SalesTeamTab salesTeam={salesTeam} mode="FIELD_SALES" />}
+      {sub === 'PLANS' && <PlansAndVisitsTab salesTeam={fieldSalesTeam} />}
+      {sub === 'TARGETS' && <TargetsAndSettingsTab leads={confirmedLeads} salesTeam={fieldSalesTeam} />}
+    </div>
+  );
+}
+
+export function TasksTab({
+  leads,
+  salesTeam,
+  stages = [],
+  focusedLeadId,
+  onClearFocus,
+  onSelectLeadTask,
+  onOpenLeadProfile,
+}: {
+  leads: LeadDTO[];
+  salesTeam: SalesmanDTO[];
+  stages?: CrmPipelineStageDTO[];
+  focusedLeadId?: string | null;
+  onClearFocus?: () => void;
+  onSelectLeadTask?: (leadId: string) => void;
+  onOpenLeadProfile?: (leadId: string) => void;
+}) {
   const queryClient = useQueryClient();
   const [scope, setScope] = useState<'ALL' | 'LEAD' | 'CUSTOMER' | 'MY' | 'TEAM'>('ALL');
   const [statusFilter, setStatusFilter] = useState('');
@@ -792,7 +1021,7 @@ export function TasksTab({ leads, salesTeam }: { leads: LeadDTO[]; salesTeam: Sa
   const cols: ColumnDef<CrmTaskDTO>[] = [
     {
       accessorKey: 'taskNumber',
-      header: 'Task ID',
+      header: 'Task ID & Title',
       cell: ({ row }) => (
         <div>
           <div className="font-bold text-[#A57C36]">{row.original.taskNumber}</div>
@@ -800,7 +1029,27 @@ export function TasksTab({ leads, salesTeam }: { leads: LeadDTO[]; salesTeam: Sa
         </div>
       ),
     },
-    { accessorKey: 'priority', header: 'Priority' },
+    {
+      accessorKey: 'leadNumber',
+      header: 'Lead ID',
+      cell: ({ row }) =>
+        row.original.leadId ? (
+          <button
+            type="button"
+            onClick={() => onSelectLeadTask?.(row.original.leadId!)}
+            className="font-bold text-[#1D4ED8] hover:underline dark:text-blue-400"
+          >
+            {row.original.leadNumber || 'View Lead Task'}
+          </button>
+        ) : (
+          <span className="text-gray-400">—</span>
+        ),
+    },
+    {
+      accessorKey: 'priority',
+      header: 'Priority',
+      cell: ({ row }) => <span>{formatLabel(row.original.priority)}</span>,
+    },
     {
       accessorKey: 'status',
       header: 'Status',
@@ -817,12 +1066,16 @@ export function TasksTab({ leads, salesTeam }: { leads: LeadDTO[]; salesTeam: Sa
           }`}
         >
           {CRM_TASK_STATUSES.map((s) => (
-            <option key={s} value={s}>{s}</option>
+            <option key={s} value={s}>{formatLabel(s)}</option>
           ))}
         </select>
       ),
     },
-    { accessorKey: 'taskType', header: 'Type' },
+    {
+      accessorKey: 'taskType',
+      header: 'Type',
+      cell: ({ row }) => <span>{formatLabel(row.original.taskType)}</span>,
+    },
     {
       accessorKey: 'leadName',
       header: 'Related Lead / Customer',
@@ -837,15 +1090,30 @@ export function TasksTab({ leads, salesTeam }: { leads: LeadDTO[]; salesTeam: Sa
       header: 'Due Date',
       cell: ({ row }) => `${formatDate(row.original.dueDate)} ${row.original.dueTime || ''}`,
     },
+    {
+      accessorKey: 'remarks',
+      header: 'Follow-Up Notes',
+      cell: ({ row }) => row.original.remarks || '—',
+    },
   ];
 
   return (
-    <div className="space-y-4">
+    <div className="flex flex-1 flex-col space-y-4">
+      {focusedLeadId && (
+        <LeadTaskFocusPanel
+          leadId={focusedLeadId}
+          stages={stages}
+          salesTeam={salesTeam}
+          onClose={() => onClearFocus?.()}
+          onOpenLeadProfile={onOpenLeadProfile}
+        />
+      )}
+
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-1.5">
           {[
             { id: 'ALL', label: 'All Tasks' },
-            { id: 'LEAD', label: 'Lead Tasks' },
+            { id: 'LEAD', label: 'Unique Lead Tasks' },
             { id: 'CUSTOMER', label: 'Customer Tasks' },
             { id: 'MY', label: 'My Tasks' },
             { id: 'TEAM', label: 'Team Tasks' },
@@ -855,7 +1123,9 @@ export function TasksTab({ leads, salesTeam }: { leads: LeadDTO[]; salesTeam: Sa
               type="button"
               onClick={() => setScope(s.id as typeof scope)}
               className={`rounded-xl px-3 py-1.5 text-xs font-bold ${
-                scope === s.id ? 'bg-[#A57C36] text-white' : 'border border-[#E6DEC8] bg-white text-gray-700'
+                scope === s.id
+                  ? 'bg-[#A57C36] text-white'
+                  : 'border border-[#E6DEC8] bg-white text-gray-700 dark:border-[#242E38] dark:bg-[#141A20] dark:text-slate-200'
               }`}
             >
               {s.label}
@@ -868,14 +1138,15 @@ export function TasksTab({ leads, salesTeam }: { leads: LeadDTO[]; salesTeam: Sa
           onClick={() => setShowCreate(true)}
           className="inline-flex items-center gap-1.5 rounded-xl bg-[#1E5B32] px-4 py-2 text-xs font-bold text-white"
         >
-          <Plus className="h-3.5 w-3.5" /> Create Task
+          <Plus className="h-3.5 w-3.5" /> Create / Update Task
         </button>
       </div>
 
       <DataTable
         columns={cols}
         data={tasks}
-        searchPlaceholder="Search task ID, title or remarks..."
+        enableColumnFilters
+        searchPlaceholder="Search task ID, lead ID, title or follow-up remarks..."
         toolbar={
           <div className="flex flex-wrap gap-2">
             {['', 'PENDING', 'IN_PROGRESS', 'OVERDUE', 'COMPLETED'].map((st) => (
@@ -887,7 +1158,7 @@ export function TasksTab({ leads, salesTeam }: { leads: LeadDTO[]; salesTeam: Sa
                   statusFilter === st ? 'bg-[#1E5B32] text-white' : 'bg-[#FAF8F3] text-gray-600'
                 }`}
               >
-                {st || 'All Statuses'}
+                {st ? formatLabel(st) : 'All Statuses'}
               </button>
             ))}
           </div>
@@ -905,10 +1176,10 @@ export function TasksTab({ leads, salesTeam }: { leads: LeadDTO[]; salesTeam: Sa
               <input placeholder="Task Title *" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} className="rounded-xl border border-[#E6DEC8] px-3 py-2" />
               <div className="grid grid-cols-2 gap-3">
                 <select value={form.taskType} onChange={(e) => setForm({ ...form, taskType: e.target.value })} className="rounded-xl border border-[#E6DEC8] px-3 py-2">
-                  {CRM_TASK_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+                  {CRM_TASK_TYPES.map((t) => <option key={t} value={t}>{formatLabel(t)}</option>)}
                 </select>
                 <select value={form.priority} onChange={(e) => setForm({ ...form, priority: e.target.value })} className="rounded-xl border border-[#E6DEC8] px-3 py-2">
-                  {LEAD_PRIORITIES.map((p) => <option key={p} value={p}>{p}</option>)}
+                  {LEAD_PRIORITIES.map((p) => <option key={p} value={p}>{formatLabel(p)}</option>)}
                 </select>
               </div>
               <select value={form.leadId} onChange={(e) => setForm({ ...form, leadId: e.target.value })} className="rounded-xl border border-[#E6DEC8] px-3 py-2">
@@ -1247,7 +1518,7 @@ export function TargetsAndSettingsTab({
             {salesTeam.map((s) => <option key={s.userId} value={s.userId}>{s.name}</option>)}
           </select>
           <select value={targetForm.hierarchyLevel} onChange={(e) => setTargetForm({ ...targetForm, hierarchyLevel: e.target.value })} className="rounded-lg border border-[#E6DEC8] bg-white px-2.5 py-2">
-            {['NATIONAL', 'REGIONAL', 'AREA', 'TERRITORY', 'SALESMAN'].map((lvl) => <option key={lvl} value={lvl}>{lvl}</option>)}
+            {['NATIONAL', 'REGIONAL', 'AREA', 'TERRITORY', 'SALESMAN'].map((lvl) => <option key={lvl} value={lvl}>{formatLabel(lvl)}</option>)}
           </select>
           <input value={targetForm.region} onChange={(e) => setTargetForm({ ...targetForm, region: e.target.value })} placeholder="Region *" className="rounded-lg border border-[#E6DEC8] bg-white px-2.5 py-2" />
           <input type="number" value={targetForm.targetRevenue} onChange={(e) => setTargetForm({ ...targetForm, targetRevenue: e.target.value })} placeholder="Target ₹ *" className="rounded-lg border border-[#E6DEC8] bg-white px-2.5 py-2" />
@@ -1268,7 +1539,7 @@ export function TargetsAndSettingsTab({
               <div key={t._id} className="rounded-xl border border-[#EFE9D8] p-3.5 dark:border-[#242E38]">
                 <div className="flex justify-between font-bold">
                   <span>{t.salesOfficerName || 'Sales Executive'}</span>
-                  <span className="text-[#A57C36]">{t.hierarchyLevel}</span>
+                  <span className="text-[#A57C36]">{formatLabel(t.hierarchyLevel)}</span>
                 </div>
                 <div className="text-[11px] text-gray-500">{t.periodLabel} • {t.region || 'All Regions'}</div>
                 <div className="mt-2 flex justify-between text-[11px]">
@@ -1298,8 +1569,7 @@ export function TargetsAndSettingsTab({
             {(settings.pipelineStages || []).map((st, idx) => (
               <div key={st.key} className="inline-flex items-center gap-2 rounded-xl border border-[#E6DEC8] bg-[#FAF8F3] px-3 py-1.5 dark:border-[#2D3844] dark:bg-[#192028]">
                 <CheckCircle2 className="h-3.5 w-3.5 text-[#1E5B32]" />
-                <span className="font-bold">{idx + 1}. {st.label}</span>
-                <span className="text-[10px] text-gray-400">({st.key})</span>
+                <span className="font-bold">{idx + 1}. {formatLabel(st.label || st.key)}</span>
               </div>
             ))}
           </div>

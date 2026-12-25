@@ -14,17 +14,20 @@ import {
 import type { CrmPipelineStageDTO, LeadDTO, SalesmanDTO } from '@holstein/shared-types';
 import { formatCurrency, formatDate } from '@holstein/shared-utils';
 import { adminApiClient } from '@/lib/api';
+import { formatLabel } from '@/lib/formatLabel';
 
 export function LeadDetailModal({
   lead,
   stages,
   salesTeam,
   onClose,
+  onOpenUniqueTask,
 }: {
   lead: LeadDTO;
   stages: CrmPipelineStageDTO[];
   salesTeam: SalesmanDTO[];
   onClose: () => void;
+  onOpenUniqueTask?: (leadId: string) => void;
 }) {
   const queryClient = useQueryClient();
   const [innerTab, setInnerTab] = useState<'TASKS' | 'NOTES' | 'CALLS' | 'STAGE_AUDIT' | 'ASSIGN_AUDIT'>('TASKS');
@@ -147,7 +150,7 @@ export function LeadDetailModal({
                 </span>
                 {(freshLead.priority === 'HOT' || freshLead.priority === 'HIGH') && (
                   <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
-                    <Flame className="h-3 w-3" /> {freshLead.priority}
+                    <Flame className="h-3 w-3" /> {formatLabel(freshLead.priority)}
                   </span>
                 )}
               </div>
@@ -159,6 +162,27 @@ export function LeadDetailModal({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {onOpenUniqueTask && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenUniqueTask(freshLead._id);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#C89F4E] bg-[#FDF3DB] px-3 py-2 text-xs font-bold text-[#8F6828] dark:bg-[#2A2213] dark:text-[#E5C17B]"
+              >
+                Open Unique Task {freshLead.uniqueTaskNumber ? `(${freshLead.uniqueTaskNumber})` : ''}
+              </button>
+            )}
+            {!['CONFIRMED', 'TRANSFERRED_TO_SALES', 'WON'].includes(String(freshLead.stage)) && (
+              <button
+                type="button"
+                onClick={() => stageMutation.mutate('CONFIRMED')}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#1D4ED8] px-3 py-2 text-xs font-bold text-white hover:bg-blue-700"
+              >
+                Confirm for Field Sales
+              </button>
+            )}
             {!freshLead.convertedCustomerId ? (
               <button
                 type="button"
@@ -242,7 +266,7 @@ export function LeadDetailModal({
               <div>
                 <dt className="text-[10px] text-gray-400">Source &amp; Product Interest</dt>
                 <dd className="font-semibold">
-                  {freshLead.source} {freshLead.productInterest ? `• ${freshLead.productInterest}` : ''}
+                  {formatLabel(freshLead.source)} {freshLead.productInterest ? `• ${freshLead.productInterest}` : ''}
                 </dd>
               </div>
               <div>
@@ -323,7 +347,7 @@ export function LeadDetailModal({
                           </div>
                         </div>
                         <span className="rounded-full bg-[#FDF3DB] px-2.5 py-0.5 text-[10px] font-bold text-[#8F6828]">
-                          {t.status}
+                          {formatLabel(t.status)}
                         </span>
                       </div>
                     ))
@@ -409,7 +433,7 @@ export function LeadDetailModal({
                     <History className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#A57C36]" />
                     <div>
                       <div className="font-bold">
-                        {h.fromStage ? `${h.fromStage} → ` : ''}{h.toStage}
+                        {h.fromStage ? `${formatLabel(h.fromStage)} → ` : ''}{formatLabel(h.toStage)}
                       </div>
                       {h.note && <div className="text-[11px] text-gray-600 dark:text-slate-300">{h.note}</div>}
                       <div className="text-[10px] text-gray-400">
@@ -426,7 +450,7 @@ export function LeadDetailModal({
                 {(freshLead.assignmentHistory || []).slice().reverse().map((a, i) => (
                   <div key={i} className="rounded-xl border border-[#EFE9D8] p-3 dark:border-[#242E38]">
                     <div className="font-bold">
-                      Assigned to {a.toUserName} ({a.method})
+                      Assigned to {a.toUserName} ({formatLabel(a.method)})
                     </div>
                     {a.reason && <div className="text-[11px] text-gray-600 dark:text-slate-300">{a.reason}</div>}
                     <div className="text-[10px] text-gray-400">
@@ -444,7 +468,7 @@ export function LeadDetailModal({
             <div className="grid grid-cols-2 gap-2">
               <div className="rounded-xl bg-[#FAF8F3] p-2.5 dark:bg-[#192028]">
                 <div className="text-[10px] text-gray-400">Current Stage</div>
-                <div className="mt-0.5 font-bold text-[#A57C36]">{freshLead.stage}</div>
+                <div className="mt-0.5 font-bold text-[#A57C36]">{formatLabel(freshLead.stage)}</div>
               </div>
               <div className="rounded-xl bg-[#FAF8F3] p-2.5 dark:bg-[#192028]">
                 <div className="text-[10px] text-gray-400">Pending Tasks</div>
@@ -455,18 +479,30 @@ export function LeadDetailModal({
             </div>
 
             <div className="space-y-2 border-t border-[#EFE9D8] pt-3 dark:border-[#242E38]">
+              <div className="rounded-xl bg-[#FAF8F3] p-2.5 text-[11px] dark:bg-[#192028]">
+                <div>
+                  <span className="text-gray-400">Telecaller:</span>{' '}
+                  <strong>{freshLead.telecallerName || freshLead.assignedToName || 'Unassigned'}</strong>
+                </div>
+                <div className="mt-1">
+                  <span className="text-gray-400">Field Salesman:</span>{' '}
+                  <strong className="text-[#1E5B32] dark:text-emerald-300">
+                    {freshLead.fieldSalesName || (freshLead.transferredToSales ? 'Pending Field Assign' : 'Awaiting Confirmation')}
+                  </strong>
+                </div>
+              </div>
               <label className="block font-bold text-gray-700 dark:text-slate-300">
-                Assign / Reassign Salesman
+                Assign / Reassign Owner
               </label>
               <select
                 value={targetSalesman}
                 onChange={(e) => setTargetSalesman(e.target.value)}
                 className="w-full rounded-xl border border-[#E6DEC8] bg-[#FAF8F3] px-3 py-2 dark:border-[#2D3844] dark:bg-[#192028]"
               >
-                <option value="">Select Salesman...</option>
+                <option value="">Select Team Member...</option>
                 {salesTeam.map((s) => (
                   <option key={s.userId} value={s.userId}>
-                    {s.name} ({s.assignedLeadsCount} leads)
+                    {s.name} ({formatLabel(s.roleCode)} • {s.assignedLeadsCount} leads)
                   </option>
                 ))}
               </select>

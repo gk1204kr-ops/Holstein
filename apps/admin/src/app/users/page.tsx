@@ -15,6 +15,7 @@ import {
 import type { RoleDTO } from '@holstein/shared-types';
 import { adminApiClient } from '@/lib/api';
 import { useAdminAuthStore } from '@/store/adminAuthStore';
+import { formatLabel } from '@/lib/formatLabel';
 
 const ALL_MODULES = Object.values(MODULES) as ModuleCode[];
 const ALL_ACTIONS = Object.values(PERMISSION_ACTIONS) as PermissionAction[];
@@ -332,9 +333,9 @@ export default function UsersAndRolesPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Role-Based Access Control &amp; Users</h1>
-          <p className="text-xs text-gray-600">
-            Super Admin can assign specific module permissions to every persona and manage enterprise user accounts &amp; branches.
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Users &amp; Access Permissions</h1>
+          <p className="text-xs text-gray-600 dark:text-slate-400">
+            Manage team accounts, branch locations, and control which sections each staff role can view or update.
           </p>
         </div>
 
@@ -348,7 +349,7 @@ export default function UsersAndRolesPage() {
                 : 'border border-[#E6DEC8] bg-white text-gray-700'
             }`}
           >
-            <ShieldCheck className="h-4 w-4" /> Role Module Permissions ({roles.length})
+            <ShieldCheck className="h-4 w-4" /> Role Permissions ({roles.length})
           </button>
           <button
             type="button"
@@ -359,14 +360,14 @@ export default function UsersAndRolesPage() {
                 : 'border border-[#E6DEC8] bg-white text-gray-700'
             }`}
           >
-            <Users className="h-4 w-4" /> Users &amp; Branches ({usersRes?.data?.length ?? 0})
+            <Users className="h-4 w-4" /> Team Accounts &amp; Branches ({usersRes?.data?.length ?? 0})
           </button>
         </div>
       </div>
 
       {queryError && (
         <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700">
-          Unable to load users or RBAC roles from the backend API. Confirm the Express API server is running and authenticated.
+          Unable to load users or role permissions. Please refresh or check that the server is running.
         </div>
       )}
 
@@ -566,7 +567,7 @@ export default function UsersAndRolesPage() {
                                       isEnabled ? 'text-gray-900' : 'text-gray-500'
                                     }`}
                                   >
-                                    {mod.replace(/_/g, ' ')}
+                                    {formatLabel(mod)}
                                   </span>
                                 </button>
 
@@ -608,61 +609,84 @@ export default function UsersAndRolesPage() {
       {activeTab === 'USERS' && (
         <div className="space-y-6">
           <form
+            noValidate
             onSubmit={(e) => {
               e.preventDefault();
               setFeedback(null);
               createUser.mutate();
             }}
-            className="grid gap-3 rounded-2xl border border-[#E6DEC8] bg-white p-5 text-xs shadow-sm sm:grid-cols-2 lg:grid-cols-6 dark:border-[#242E38] dark:bg-[#141A20]"
+            className="grid items-end gap-3 rounded-2xl border border-[#E6DEC8] bg-white p-5 text-xs shadow-sm sm:grid-cols-2 lg:grid-cols-6 dark:border-[#242E38] dark:bg-[#141A20]"
           >
-            <input
-              required
-              placeholder="Employee Name *"
-              value={form.name}
-              onChange={(e) => setForm({ ...form, name: e.target.value })}
-              className="rounded-xl border border-[#E6DEC8] bg-white px-3 py-2 text-gray-900 dark:border-[#242E38] dark:bg-[#0D1117] dark:text-white"
-            />
-            <input
-              required
-              type="email"
-              placeholder="Email *"
-              value={form.email}
-              onChange={(e) => setForm({ ...form, email: e.target.value })}
-              className="rounded-xl border border-[#E6DEC8] bg-white px-3 py-2 text-gray-900 dark:border-[#242E38] dark:bg-[#0D1117] dark:text-white"
-            />
-            <input
-              required
-              placeholder="10-digit Phone *"
-              value={form.phone}
-              onChange={(e) => setForm({ ...form, phone: e.target.value })}
-              className="rounded-xl border border-[#E6DEC8] bg-white px-3 py-2 text-gray-900 dark:border-[#242E38] dark:bg-[#0D1117] dark:text-white"
-            />
-            <input
-              type="text"
-              placeholder="Password (min 8 chars)"
-              value={form.password}
-              onChange={(e) => setForm({ ...form, password: e.target.value })}
-              className="rounded-xl border border-[#E6DEC8] bg-white px-3 py-2 text-gray-900 dark:border-[#242E38] dark:bg-[#0D1117] dark:text-white"
-            />
-            <select
-              value={form.roleCode}
-              onChange={(e) => setForm({ ...form, roleCode: e.target.value })}
-              className="rounded-xl border border-[#E6DEC8] bg-white px-3 py-2 text-gray-900 dark:border-[#242E38] dark:bg-[#0D1117] dark:text-white"
-            >
-              {Object.values(ROLES)
-                .filter((r) => r !== 'CUSTOMER')
-                .map((r) => (
-                  <option key={r} value={r}>
-                    {r}
-                  </option>
-                ))}
-            </select>
+            <div>
+              <label className="mb-1 block font-semibold text-gray-700 dark:text-slate-300">
+                Full Name <span className="text-red-500">*</span>
+              </label>
+              <input
+                placeholder="e.g. Neha Sharma"
+                value={form.name}
+                onChange={(e) => setForm({ ...form, name: e.target.value })}
+                className="w-full rounded-xl border border-[#E6DEC8] bg-white px-3 py-2 text-gray-900 dark:border-[#242E38] dark:bg-[#0D1117] dark:text-white"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block font-semibold text-gray-700 dark:text-slate-300">
+                Email Address <span className="text-red-500">*</span>
+              </label>
+              <input
+                type="email"
+                placeholder="name@holstein.in"
+                value={form.email}
+                onChange={(e) => setForm({ ...form, email: e.target.value })}
+                className="w-full rounded-xl border border-[#E6DEC8] bg-white px-3 py-2 text-gray-900 dark:border-[#242E38] dark:bg-[#0D1117] dark:text-white"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block font-semibold text-gray-700 dark:text-slate-300">
+                Mobile Number <span className="text-red-500">*</span>
+              </label>
+              <input
+                placeholder="10-digit mobile"
+                value={form.phone}
+                onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                className="w-full rounded-xl border border-[#E6DEC8] bg-white px-3 py-2 text-gray-900 dark:border-[#242E38] dark:bg-[#0D1117] dark:text-white"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block font-semibold text-gray-700 dark:text-slate-300">
+                Password <span className="text-red-500">*</span>
+              </label>
+              <input
+                type="text"
+                placeholder="Min 8 characters"
+                value={form.password}
+                onChange={(e) => setForm({ ...form, password: e.target.value })}
+                className="w-full rounded-xl border border-[#E6DEC8] bg-white px-3 py-2 text-gray-900 dark:border-[#242E38] dark:bg-[#0D1117] dark:text-white"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block font-semibold text-gray-700 dark:text-slate-300">
+                Staff Role
+              </label>
+              <select
+                value={form.roleCode}
+                onChange={(e) => setForm({ ...form, roleCode: e.target.value })}
+                className="w-full rounded-xl border border-[#E6DEC8] bg-white px-3 py-2 text-gray-900 dark:border-[#242E38] dark:bg-[#0D1117] dark:text-white"
+              >
+                {Object.values(ROLES)
+                  .filter((r) => r !== 'CUSTOMER')
+                  .map((r) => (
+                    <option key={r} value={r}>
+                      {formatLabel(r)}
+                    </option>
+                  ))}
+              </select>
+            </div>
             <button
               type="submit"
               disabled={createUser.isPending}
-              className="rounded-xl bg-gradient-to-r from-[#C89F4E] to-[#A67C36] px-4 py-2 font-bold text-white shadow-xs disabled:opacity-50"
+              className="rounded-xl bg-gradient-to-r from-[#C89F4E] to-[#A67C36] px-4 py-2.5 font-bold text-white shadow-xs disabled:opacity-50"
             >
-              {createUser.isPending ? 'Creating...' : '+ Create User'}
+              {createUser.isPending ? 'Creating...' : '+ Create Account'}
             </button>
           </form>
 
@@ -702,13 +726,13 @@ export default function UsersAndRolesPage() {
                               .filter((r) => r !== 'CUSTOMER')
                               .map((r) => (
                                 <option key={r} value={r}>
-                                  {r}
+                                  {formatLabel(r)}
                                 </option>
                               ))}
                           </select>
                         ) : (
                           <span className="rounded-full bg-[#FDF3DB] px-2.5 py-0.5 font-semibold text-[#8F6828] dark:bg-[#2A2213] dark:text-[#E5C17B]">
-                            {u.roleCode}
+                            {formatLabel(u.roleCode)}
                           </span>
                         )}
                         {u._id !== currentUser?._id && u.roleCode !== ROLES.SUPER_ADMIN && (

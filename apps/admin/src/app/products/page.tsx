@@ -12,6 +12,7 @@ import { DataTable } from '@/components/DataTable';
 import { ImageUploadField } from '@/components/ImageUploadField';
 import { RichTextEditor } from '@/components/RichTextEditor';
 import { downloadCsvExport } from '@/lib/exportCsv';
+import { formatLabel } from '@/lib/formatLabel';
 import {
   validateCategoryForm,
   validateProductForm,
@@ -418,7 +419,7 @@ export default function AdminProductsPage() {
       header: 'Movement Type',
       cell: ({ row }) => (
         <span className="rounded-full bg-[#FDF3DB] px-2.5 py-0.5 text-[10px] font-bold text-[#8F6828]">
-          {row.original.movementType.replace(/_/g, ' ')}
+          {formatLabel(row.original.movementType)}
         </span>
       ),
     },
@@ -469,7 +470,7 @@ export default function AdminProductsPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-1 flex-col space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Products, Categories &amp; Inventory</h1>
@@ -1001,7 +1002,7 @@ export default function AdminProductsPage() {
                 <option value="">All Movement Types</option>
                 {STOCK_MOVEMENT_TYPES.map((mt) => (
                   <option key={mt} value={mt}>
-                    {mt.replace(/_/g, ' ')}
+                    {formatLabel(mt)}
                   </option>
                 ))}
               </select>

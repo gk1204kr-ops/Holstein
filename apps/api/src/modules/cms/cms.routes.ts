@@ -25,6 +25,7 @@ import { DEFAULT_CMS_SECTIONS, DEFAULT_HERO_SLIDES } from './cms.defaults';
 
 export const cmsRouter: Router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 } });
+const docUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 
 function hydrateHeroSlidesOnSection(
   heroSection: Record<string, unknown> | undefined,
@@ -421,6 +422,76 @@ cmsRouter.post('/uploads/image', authenticate, upload.single('file'), async (req
       res,
       { secure_url, public_id: safeName, provider: 'LOCAL_STORAGE' },
       'Image uploaded to server storage',
+      201,
+    );
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// Employee & ERP Document Upload Endpoint (PDF, Word, Images up to 10 MB)
+cmsRouter.post('/uploads/document', authenticate, docUpload.single('file'), async (req, res, next) => {
+  try {
+    if (!req.file) {
+      return next(new AppError('Document file is required', 400, 'FILE_REQUIRED'));
+    }
+    const allowedMime =
+      req.file.mimetype.startsWith('image/') ||
+      req.file.mimetype === 'application/pdf' ||
+      req.file.mimetype === 'text/plain' ||
+      req.file.mimetype === 'application/msword' ||
+      req.file.mimetype === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+    if (!allowedMime) {
+      return next(
+        new AppError('Unsupported file format. Please upload PDF, Word (.doc/.docx), TXT, PNG, JPG, or WebP.', 400, 'INVALID_FILE_TYPE'),
+      );
+    }
+
+    const cloudinary = getCloudinaryClient();
+    const folder = typeof req.body.folder === 'string' ? req.body.folder : 'holstein-documents';
+
+    if (cloudinary) {
+      const result = await new Promise<{ secure_url: string; public_id: string }>((resolve, reject) => {
+        const stream = cloudinary.uploader.upload_stream(
+          { folder, resource_type: 'auto' },
+          (err, resUpload) => {
+            if (err || !resUpload) return reject(err || new Error('Upload failed'));
+            resolve({ secure_url: resUpload.secure_url, public_id: resUpload.public_id });
+          },
+        );
+        stream.end(req.file!.buffer);
+      });
+      return sendSuccess(
+        res,
+        {
+          ...result,
+          originalName: req.file.originalname,
+          mimeType: req.file.mimetype,
+          provider: 'CLOUDINARY',
+        },
+        'Document uploaded to Cloudinary',
+        201,
+      );
+    }
+
+    const uploadsDir = path.resolve(process.cwd(), 'uploads');
+    fs.mkdirSync(uploadsDir, { recursive: true });
+    const ext = path.extname(req.file.originalname || '.pdf').toLowerCase() || '.pdf';
+    const safeName = `doc-${Date.now()}-${Math.random().toString(36).slice(2, 8)}${ext}`;
+    fs.writeFileSync(path.join(uploadsDir, safeName), req.file.buffer);
+    const origin = `${req.protocol}://${req.get('host')}`;
+    const secure_url = `${origin}/uploads/${safeName}`;
+
+    return sendSuccess(
+      res,
+      {
+        secure_url,
+        public_id: safeName,
+        originalName: req.file.originalname,
+        mimeType: req.file.mimetype,
+        provider: 'LOCAL_STORAGE',
+      },
+      'Document uploaded cleanly',
       201,
     );
   } catch (err) {

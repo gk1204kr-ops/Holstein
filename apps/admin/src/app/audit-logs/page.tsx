@@ -24,6 +24,7 @@ import { adminApiClient } from '@/lib/api';
 import { DataTable } from '@/components/DataTable';
 import { downloadCsvExport } from '@/lib/exportCsv';
 import { useAdminAuthStore } from '@/store/adminAuthStore';
+import { formatLabel } from '@/lib/formatLabel';
 
 type AuditTabId = 'DELETIONS' | 'ALL' | 'REVERTED';
 
@@ -207,7 +208,7 @@ export default function AuditLogsPage() {
             {row.original.actorName || 'System'}
           </div>
           <div className="text-[10px] text-gray-500 dark:text-slate-400">
-            {row.original.actorRole || 'SYSTEM'}
+            {formatLabel(row.original.actorRole || 'SYSTEM')}
           </div>
         </div>
       ),
@@ -222,10 +223,10 @@ export default function AuditLogsPage() {
               row.original.action,
             )}`}
           >
-            {row.original.action}
+            {formatLabel(row.original.action)}
           </span>
           <div className="text-[10px] font-medium text-gray-500 dark:text-slate-400">
-            {row.original.module}
+            {formatLabel(row.original.module)}
           </div>
         </div>
       ),
@@ -344,14 +345,14 @@ export default function AuditLogsPage() {
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-1 flex-col space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <div className="inline-flex items-center gap-1.5 rounded-full bg-[#FDF3DB] px-3 py-1 text-[11px] font-bold text-[#8F6828] dark:bg-[#2A2213] dark:text-[#E5C17B]">
             <History className="h-3.5 w-3.5" /> 30-Day Transaction & Deletion Recovery
           </div>
           <h1 className="mt-2 text-2xl font-bold text-gray-900 dark:text-white">
-            Audit Logs & Recovery Center
+            Deleted Items &amp; Activity Recovery
           </h1>
           <p className="mt-1 text-xs text-gray-600 dark:text-slate-400">
             Track deletions and critical updates across the platform. Deleted products, customers,

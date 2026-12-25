@@ -1,5 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Animated,
   Image,
   KeyboardAvoidingView,
   Platform,
@@ -14,40 +15,40 @@ import { Link, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   ArrowRight,
-  CheckCircle2,
   Eye,
   EyeOff,
   Lock,
   Mail,
   ShieldCheck,
   ShoppingBag,
-  Sparkles,
   UserPlus,
 } from 'lucide-react-native';
 import { colors, radius, spacing } from '@holstein/design-tokens';
+import {
+  EMAIL_DOMAIN_ERROR_MESSAGE,
+  isValidVerifiedDomainEmail,
+} from '@holstein/shared-validation';
 import { mobileApiClient } from '../src/lib/api';
 import { toFriendlyError } from '../src/lib/errors';
 import { useMobileAuthStore } from '../src/store/mobileAuthStore';
 import {
-  brandTheme,
   ErrorBanner,
   PrimaryButton,
 } from '../src/components/AppUI';
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-const STAFF_PERSONA_TAGS = [
-  'Farm Manager',
-  'Milk Collector',
-  'Sales Officer',
-  'Sales Manager',
-  'Veterinary Officer',
-  'HR / Admin',
-];
-
 export default function MobileLoginScreen() {
   const router = useRouter();
   const setSession = useMobileAuthStore((s) => s.setSession);
+
+  const fadeAnim = useRef(new Animated.Value(0)).current;
+  const slideAnim = useRef(new Animated.Value(18)).current;
+
+  useEffect(() => {
+    Animated.parallel([
+      Animated.timing(fadeAnim, { toValue: 1, duration: 360, useNativeDriver: true }),
+      Animated.spring(slideAnim, { toValue: 0, tension: 70, friction: 10, useNativeDriver: true }),
+    ]).start();
+  }, [fadeAnim, slideAnim]);
 
   const [portal, setPortal] = useState<'CUSTOMER' | 'EMPLOYEE'>('CUSTOMER');
   const [email, setEmail] = useState('');
@@ -61,7 +62,7 @@ export default function MobileLoginScreen() {
   const emailError = useMemo(() => {
     if (!touched && !trimmedEmail) return '';
     if (!trimmedEmail) return 'Email address is required.';
-    if (!EMAIL_RE.test(trimmedEmail)) return 'Enter a valid email address.';
+    if (!isValidVerifiedDomainEmail(trimmedEmail)) return EMAIL_DOMAIN_ERROR_MESSAGE;
     return '';
   }, [trimmedEmail, touched]);
 
@@ -74,7 +75,7 @@ export default function MobileLoginScreen() {
 
   const canSubmit =
     Boolean(trimmedEmail) &&
-    EMAIL_RE.test(trimmedEmail) &&
+    isValidVerifiedDomainEmail(trimmedEmail) &&
     password.length >= 6 &&
     !loading;
 
@@ -91,14 +92,13 @@ export default function MobileLoginScreen() {
         portal,
       });
       await setSession(response.data);
-      // Verify live profile & role permissions from backend
       await useMobileAuthStore.getState().refreshUser().catch(() => null);
       router.replace('/(tabs)');
     } catch (err) {
       setError(
         toFriendlyError(
           err,
-          'Invalid email or password. Please verify your credentials and try again.',
+          'Invalid email or password. Please verify your details and try again.',
         ),
       );
     } finally {
@@ -117,41 +117,33 @@ export default function MobileLoginScreen() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          {/* Enterprise Brand Hero Banner */}
-          <View style={styles.heroCard}>
-            <View style={styles.heroTopRow}>
-              <View style={styles.logoFrame}>
-                <Image
-                  source={require('../assets/logo.png')}
-                  style={styles.logo}
-                  resizeMode="contain"
-                />
-              </View>
-              <View style={styles.heroTextCol}>
-                <View style={styles.heroBadge}>
-                  <Sparkles size={11} color="#F6D58E" />
-                  <Text style={styles.heroBadgeText}>HOLSTEIN NUTRITION</Text>
-                </View>
-                <Text style={styles.heroTitle}>Dairy & Feed Platform</Text>
-                <Text style={styles.heroSub}>
-                  Science-backed nutrition, herd operations, milk & field sales in one app.
-                </Text>
-              </View>
+          {/* Minimal, Eye-Catching Brand Header */}
+          <Animated.View
+            style={[
+              styles.brandHeader,
+              { opacity: fadeAnim, transform: [{ translateY: slideAnim }] },
+            ]}
+          >
+            <View style={styles.logoFrame}>
+              <Image
+                source={require('../assets/logo.png')}
+                style={styles.logo}
+                resizeMode="contain"
+              />
             </View>
+            <Text style={styles.brandTitle}>Holstein Nutrition</Text>
+            <Text style={styles.brandTagline}>
+              Feed The Future • Trusted Dairy Nutrition &amp; Operations
+            </Text>
+          </Animated.View>
 
-            <View style={styles.heroPills}>
-              {['Verified Feeds', 'Live Herd & Vet', 'Milk & Field Ops'].map((item) => (
-                <View key={item} style={styles.heroPill}>
-                  <CheckCircle2 size={11} color="#A7F3D0" />
-                  <Text style={styles.heroPillText}>{item}</Text>
-                </View>
-              ))}
-            </View>
-          </View>
-
-          {/* Portal Selector */}
-          <View style={styles.portalWrap}>
-            <Text style={styles.sectionKicker}>SELECT ACCESS PORTAL</Text>
+          {/* Clean Portal Toggle Pill */}
+          <Animated.View
+            style={[
+              styles.card,
+              { opacity: fadeAnim, transform: [{ translateY: slideAnim }] },
+            ]}
+          >
             <View style={styles.portalSwitch}>
               <Pressable
                 onPress={() => {
@@ -167,24 +159,14 @@ export default function MobileLoginScreen() {
                   size={16}
                   color={portal === 'CUSTOMER' ? '#FFFFFF' : colors.primary}
                 />
-                <View>
-                  <Text
-                    style={[
-                      styles.portalTabText,
-                      portal === 'CUSTOMER' && styles.portalTabTextActive,
-                    ]}
-                  >
-                    Customer & Shop
-                  </Text>
-                  <Text
-                    style={[
-                      styles.portalTabHint,
-                      portal === 'CUSTOMER' && styles.portalTabHintActive,
-                    ]}
-                  >
-                    Buy feeds & orders
-                  </Text>
-                </View>
+                <Text
+                  style={[
+                    styles.portalTabText,
+                    portal === 'CUSTOMER' && styles.portalTabTextActive,
+                  ]}
+                >
+                  Customer
+                </Text>
               </Pressable>
 
               <Pressable
@@ -201,54 +183,28 @@ export default function MobileLoginScreen() {
                   size={16}
                   color={portal === 'EMPLOYEE' ? '#FFFFFF' : colors.primary}
                 />
-                <View>
-                  <Text
-                    style={[
-                      styles.portalTabText,
-                      portal === 'EMPLOYEE' && styles.portalTabTextActive,
-                    ]}
-                  >
-                    Staff & Operations
-                  </Text>
-                  <Text
-                    style={[
-                      styles.portalTabHint,
-                      portal === 'EMPLOYEE' && styles.portalTabHintActive,
-                    ]}
-                  >
-                    Field, vet & milk roles
-                  </Text>
-                </View>
+                <Text
+                  style={[
+                    styles.portalTabText,
+                    portal === 'EMPLOYEE' && styles.portalTabTextActive,
+                  ]}
+                >
+                  Staff &amp; Team
+                </Text>
               </Pressable>
             </View>
-          </View>
 
-          {/* Sign In Card */}
-          <View style={styles.card}>
-            <View style={styles.cardHeaderRow}>
-              <View style={styles.cardHeaderIcon}>
-                {portal === 'CUSTOMER' ? (
-                  <ShoppingBag size={18} color={colors.primary} />
-                ) : (
-                  <ShieldCheck size={18} color={colors.primary} />
-                )}
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.cardTitle}>
-                  {portal === 'CUSTOMER'
-                    ? 'Customer Store Sign In'
-                    : 'Staff & Field Operations Sign In'}
-                </Text>
-                <Text style={styles.cardDesc}>
-                  {portal === 'CUSTOMER'
-                    ? 'Use the same account from the Holstein Nutrition website.'
-                    : 'Access your role-based operational workspace.'}
-                </Text>
-              </View>
-            </View>
+            <Text style={styles.formHeading}>
+              {portal === 'CUSTOMER' ? 'Welcome back!' : 'Team Member Sign In'}
+            </Text>
+            <Text style={styles.formSub}>
+              {portal === 'CUSTOMER'
+                ? 'Sign in with your verified email to shop feeds & track orders.'
+                : 'Sign in with your assigned work email and password.'}
+            </Text>
 
             {error ? (
-              <View style={{ marginBottom: 14 }}>
+              <View style={{ marginBottom: 12 }}>
                 <ErrorBanner message={error} />
               </View>
             ) : null}
@@ -256,9 +212,9 @@ export default function MobileLoginScreen() {
             {/* Email Input */}
             <View style={styles.fieldGroup}>
               <Text style={styles.fieldLabel}>
-                Email Address <Text style={styles.requiredMark}>*</Text>
+                Email Address <Text style={styles.req}>*</Text>
               </Text>
-              <View style={[styles.inputBox, emailError ? styles.inputBoxError : null]}>
+              <View style={[styles.inputBox, emailError ? styles.inputError : null]}>
                 <Mail size={17} color={colors.textMuted} />
                 <TextInput
                   style={styles.textInput}
@@ -269,7 +225,7 @@ export default function MobileLoginScreen() {
                   }}
                   placeholder={
                     portal === 'CUSTOMER'
-                      ? 'customer@example.com'
+                      ? 'name@gmail.com'
                       : 'name@holstein.in'
                   }
                   placeholderTextColor={colors.textMuted}
@@ -285,7 +241,7 @@ export default function MobileLoginScreen() {
             <View style={styles.fieldGroup}>
               <View style={styles.labelRow}>
                 <Text style={styles.fieldLabel}>
-                  Password <Text style={styles.requiredMark}>*</Text>
+                  Password <Text style={styles.req}>*</Text>
                 </Text>
                 <Link href="/forgot-password" asChild>
                   <Pressable hitSlop={8}>
@@ -293,7 +249,7 @@ export default function MobileLoginScreen() {
                   </Pressable>
                 </Link>
               </View>
-              <View style={[styles.inputBox, passwordError ? styles.inputBoxError : null]}>
+              <View style={[styles.inputBox, passwordError ? styles.inputError : null]}>
                 <Lock size={17} color={colors.textMuted} />
                 <TextInput
                   style={styles.textInput}
@@ -308,10 +264,7 @@ export default function MobileLoginScreen() {
                   autoCapitalize="none"
                   autoCorrect={false}
                 />
-                <Pressable
-                  onPress={() => setShowPassword((prev) => !prev)}
-                  hitSlop={10}
-                >
+                <Pressable onPress={() => setShowPassword((p) => !p)} hitSlop={10}>
                   {showPassword ? (
                     <EyeOff size={18} color={colors.textMuted} />
                   ) : (
@@ -325,57 +278,35 @@ export default function MobileLoginScreen() {
             </View>
 
             <PrimaryButton
-              label={portal === 'CUSTOMER' ? 'Sign In & Shop' : 'Sign In to Workspace'}
+              label={portal === 'CUSTOMER' ? 'Sign In & Explore Store' : 'Sign In to Dashboard'}
               onPress={handleLogin}
               disabled={!canSubmit}
               loading={loading}
-              style={{ marginTop: 6 }}
+              style={styles.submitBtn}
             />
-          </View>
+          </Animated.View>
 
-          {/* Bottom Contextual Card */}
+          {/* Clean Single Bottom Action */}
           {portal === 'CUSTOMER' ? (
             <Link href="/register" asChild>
               <Pressable style={styles.registerBanner}>
-                <View style={styles.registerIconWrap}>
-                  <UserPlus size={18} color={colors.secondaryHover} />
+                <View style={styles.registerIcon}>
+                  <UserPlus size={18} color="#9E742B" />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.registerBannerTitle}>
-                    New to Holstein Nutrition?
-                  </Text>
-                  <Text style={styles.registerBannerSub}>
-                    Create a customer account for fast reorders & GST invoices
+                  <Text style={styles.registerTitle}>New to Holstein Nutrition?</Text>
+                  <Text style={styles.registerSub}>
+                    Create your customer account in 30 seconds
                   </Text>
                 </View>
                 <ArrowRight size={17} color={colors.primary} />
               </Pressable>
             </Link>
           ) : (
-            <View style={styles.rolesInfoCard}>
-              <Text style={styles.rolesInfoTitle}>
-                Supported Operations Personas
-              </Text>
-              <View style={styles.rolesChipWrap}>
-                {STAFF_PERSONA_TAGS.map((role) => (
-                  <View key={role} style={styles.roleChip}>
-                    <Text style={styles.roleChipText}>{role}</Text>
-                  </View>
-                ))}
-              </View>
-              <Text style={styles.staffNote}>
-                Module visibility and permissions are managed centrally from the Holstein Admin Panel.
-              </Text>
-            </View>
-          )}
-
-          {/* Footer Security Line */}
-          <View style={styles.footerBar}>
-            <Lock size={12} color={colors.textMuted} />
-            <Text style={styles.footerText}>
-              Encrypted Session • Unified Web & Mobile RBAC
+            <Text style={styles.staffHelper}>
+              Permissions &amp; workspace modules sync automatically from your Admin account.
             </Text>
-          </View>
+          )}
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -385,297 +316,196 @@ export default function MobileLoginScreen() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: colors.background,
+    backgroundColor: '#F7F2E5',
   },
   scroll: {
     flexGrow: 1,
     paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.xl,
-    justifyContent: 'space-between',
-    gap: 14,
+    paddingVertical: spacing.lg,
+    justifyContent: 'center',
+    gap: 18,
   },
-  heroCard: {
-    backgroundColor: '#123922',
-    borderRadius: 22,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: '#2B5B3E',
-    gap: 12,
-  },
-  heroTopRow: {
-    flexDirection: 'row',
+  brandHeader: {
     alignItems: 'center',
-    gap: 14,
+    gap: 6,
   },
   logoFrame: {
-    width: 68,
-    height: 68,
-    borderRadius: 16,
-    backgroundColor: '#0F291A',
-    borderWidth: 1.5,
+    width: 82,
+    height: 82,
+    borderRadius: 24,
+    backgroundColor: '#123922',
+    borderWidth: 2,
     borderColor: '#C89F4E',
     alignItems: 'center',
     justifyContent: 'center',
-    overflow: 'hidden',
+    shadowColor: '#0F291A',
+    shadowOpacity: 0.18,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 6,
   },
   logo: {
-    width: 62,
-    height: 62,
+    width: 68,
+    height: 68,
   },
-  heroTextCol: {
-    flex: 1,
-    gap: 3,
+  brandTitle: {
+    fontSize: 24,
+    fontWeight: '900',
+    color: '#0F291A',
+    marginTop: 4,
   },
-  heroBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
+  brandTagline: {
+    fontSize: 12.5,
+    color: '#6B7280',
+    textAlign: 'center',
   },
-  heroBadgeText: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: '#F6D58E',
-    letterSpacing: 1.1,
-  },
-  heroTitle: {
-    fontSize: 20,
-    fontWeight: '800',
-    color: '#FFFFFF',
-  },
-  heroSub: {
-    fontSize: 12,
-    color: '#D1E4D7',
-    lineHeight: 16,
-  },
-  heroPills: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  heroPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: 'rgba(255,255,255,0.1)',
-    paddingHorizontal: 9,
-    paddingVertical: 5,
-    borderRadius: 999,
-  },
-  heroPillText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: '#ECFDF5',
-  },
-  portalWrap: {
-    gap: 6,
-  },
-  sectionKicker: {
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.9,
-    color: colors.textMuted,
-    marginLeft: 4,
+  card: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 24,
+    padding: 20,
+    borderWidth: 1,
+    borderColor: '#EAE1CE',
+    shadowColor: '#0F291A',
+    shadowOpacity: 0.09,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 6,
   },
   portalSwitch: {
     flexDirection: 'row',
-    backgroundColor: brandTheme.goldSoft,
-    borderRadius: 16,
-    padding: 5,
-    borderWidth: 1,
-    borderColor: colors.border,
-    gap: 6,
+    backgroundColor: '#F5EFE0',
+    borderRadius: 14,
+    padding: 4,
+    gap: 4,
+    marginBottom: 16,
   },
   portalTab: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
+    gap: 7,
     paddingVertical: 10,
-    paddingHorizontal: 8,
-    borderRadius: 12,
+    borderRadius: 11,
   },
   portalTabActive: {
     backgroundColor: colors.primary,
+    shadowColor: '#0F291A',
+    shadowOpacity: 0.15,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 3,
   },
   portalTabText: {
-    fontSize: 12.5,
+    fontSize: 13.5,
     fontWeight: '800',
     color: colors.primary,
   },
   portalTabTextActive: {
     color: '#FFFFFF',
   },
-  portalTabHint: {
-    fontSize: 10,
-    color: colors.textMuted,
-    marginTop: 1,
-  },
-  portalTabHintActive: {
-    color: '#D1FAE5',
-  },
-  card: {
-    backgroundColor: colors.surface,
-    borderRadius: 20,
-    padding: 18,
-    borderWidth: 1,
-    borderColor: colors.border,
-    shadowColor: '#000',
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 2,
-  },
-  cardHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 10,
-    marginBottom: 16,
-  },
-  cardHeaderIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    backgroundColor: brandTheme.greenSoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  cardTitle: {
-    fontSize: 17,
+  formHeading: {
+    fontSize: 19,
     fontWeight: '800',
-    color: colors.text,
+    color: '#111827',
   },
-  cardDesc: {
-    fontSize: 12,
-    color: colors.textMuted,
-    marginTop: 2,
-    lineHeight: 16,
+  formSub: {
+    fontSize: 12.5,
+    color: '#6B7280',
+    marginTop: 3,
+    marginBottom: 16,
   },
   fieldGroup: {
     marginBottom: 14,
   },
   labelRow: {
     flexDirection: 'row',
-    alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 6,
+    alignItems: 'center',
   },
   fieldLabel: {
-    fontSize: 12.5,
+    fontSize: 13,
     fontWeight: '700',
-    color: colors.text,
+    color: '#1F2937',
     marginBottom: 6,
   },
-  requiredMark: {
-    color: colors.error,
+  req: {
+    color: '#DC2626',
   },
   forgotLink: {
-    color: colors.primary,
-    fontWeight: '700',
     fontSize: 12,
+    fontWeight: '700',
+    color: colors.primary,
     marginBottom: 6,
   },
   inputBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    backgroundColor: '#FCFBF8',
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.md,
-    paddingHorizontal: 12,
+    backgroundColor: '#FAF8F3',
+    borderWidth: 1.2,
+    borderColor: '#E6DEC8',
+    borderRadius: 14,
+    paddingHorizontal: 13,
     height: 48,
+    gap: 10,
   },
-  inputBoxError: {
-    borderColor: colors.error,
+  inputError: {
+    borderColor: '#DC2626',
+    backgroundColor: '#FEF2F2',
   },
   textInput: {
     flex: 1,
-    fontSize: 14,
-    color: colors.text,
-    paddingVertical: 8,
+    fontSize: 14.5,
+    color: '#111827',
   },
   fieldError: {
-    marginTop: 4,
     fontSize: 11.5,
+    color: '#DC2626',
     fontWeight: '600',
-    color: colors.error,
+    marginTop: 5,
+  },
+  submitBtn: {
+    borderRadius: 14,
+    paddingVertical: 14,
+    marginTop: 4,
   },
   registerBanner: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    backgroundColor: brandTheme.goldSoft,
-    borderRadius: 16,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 18,
     padding: 14,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: '#EAE1CE',
+    shadowColor: '#0F291A',
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 3,
   },
-  registerIconWrap: {
+  registerIcon: {
     width: 38,
     height: 38,
-    borderRadius: 11,
-    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    backgroundColor: '#FBF5E6',
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: colors.border,
   },
-  registerBannerTitle: {
+  registerTitle: {
     fontSize: 13.5,
     fontWeight: '800',
-    color: colors.text,
+    color: '#111827',
   },
-  registerBannerSub: {
+  registerSub: {
     fontSize: 11.5,
-    color: colors.textSecondary,
-    marginTop: 2,
+    color: '#6B7280',
+    marginTop: 1,
   },
-  rolesInfoCard: {
-    backgroundColor: colors.surface,
-    borderRadius: 16,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: colors.border,
-    gap: 8,
-  },
-  rolesInfoTitle: {
-    fontSize: 12.5,
-    fontWeight: '800',
-    color: colors.text,
-  },
-  rolesChipWrap: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
-  },
-  roleChip: {
-    backgroundColor: brandTheme.greenSoft,
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-  },
-  roleChipText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: colors.primary,
-  },
-  staffNote: {
-    fontSize: 11,
-    color: colors.textMuted,
-    lineHeight: 15,
-  },
-  footerBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingTop: 2,
-  },
-  footerText: {
-    fontSize: 11,
-    color: colors.textMuted,
-    fontWeight: '600',
+  staffHelper: {
+    fontSize: 12,
+    color: '#6B7280',
+    textAlign: 'center',
+    paddingHorizontal: 16,
   },
 });

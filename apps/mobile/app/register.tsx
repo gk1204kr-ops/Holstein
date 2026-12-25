@@ -1,5 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Animated,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -10,8 +11,14 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Eye, EyeOff } from 'lucide-react-native';
+import { CheckCircle2, Eye, EyeOff, ShieldCheck } from 'lucide-react-native';
 import { colors, radius, spacing } from '@holstein/design-tokens';
+import {
+  EMAIL_DOMAIN_ERROR_MESSAGE,
+  isValidAuthenticPhoneNumber,
+  isValidVerifiedDomainEmail,
+  PHONE_VALIDATION_ERROR_MESSAGE,
+} from '@holstein/shared-validation';
 import { mobileApiClient } from '../src/lib/api';
 import { toFriendlyError } from '../src/lib/errors';
 import { useMobileAuthStore } from '../src/store/mobileAuthStore';
@@ -22,7 +29,6 @@ import {
   ScreenHeader,
 } from '../src/components/AppUI';
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const USERNAME_RE = /^[a-zA-Z0-9._-]+$/;
 const STRONG_PW_LETTER = /[a-zA-Z]/;
 const STRONG_PW_DIGIT = /[0-9]/;
@@ -31,6 +37,11 @@ const STRONG_PW_SPECIAL = /[^a-zA-Z0-9]/;
 export default function MobileRegisterScreen() {
   const router = useRouter();
   const setSession = useMobileAuthStore((s) => s.setSession);
+
+  const fadeAnim = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.timing(fadeAnim, { toValue: 1, duration: 300, useNativeDriver: true }).start();
+  }, [fadeAnim]);
 
   const [name, setName] = useState('');
   const [username, setUsername] = useState('');
@@ -44,6 +55,13 @@ export default function MobileRegisterScreen() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
+  const pwChecks = {
+    length: password.length >= 8,
+    letter: STRONG_PW_LETTER.test(password),
+    digit: STRONG_PW_DIGIT.test(password),
+    special: STRONG_PW_SPECIAL.test(password),
+  };
+
   const errors = useMemo(() => {
     const out: Record<string, string> = {};
     if (!name.trim() || name.trim().length < 6) {
@@ -54,26 +72,21 @@ export default function MobileRegisterScreen() {
     } else if (!USERNAME_RE.test(username.trim())) {
       out.username = 'Use only letters, numbers, dots, underscores, or hyphens.';
     }
-    if (!EMAIL_RE.test(email.trim())) {
-      out.email = 'Enter a valid email address.';
+    if (!isValidVerifiedDomainEmail(email.trim())) {
+      out.email = EMAIL_DOMAIN_ERROR_MESSAGE;
     }
-    if (!/^[6-9]\d{9}$/.test(phone.trim())) {
-      out.phone = 'Enter a valid 10-digit Indian mobile number.';
+    if (!isValidAuthenticPhoneNumber(phone.trim())) {
+      out.phone = PHONE_VALIDATION_ERROR_MESSAGE;
     }
-    if (
-      password.length < 8 ||
-      !STRONG_PW_LETTER.test(password) ||
-      !STRONG_PW_DIGIT.test(password) ||
-      !STRONG_PW_SPECIAL.test(password)
-    ) {
+    if (!pwChecks.length || !pwChecks.letter || !pwChecks.digit || !pwChecks.special) {
       out.password =
-        'Password needs 8+ characters with a letter, a number, and a special character.';
+        'Password needs 8+ chars with a letter, a number, and a special character.';
     }
     if (confirmPassword !== password) {
       out.confirmPassword = 'Passwords do not match.';
     }
     return out;
-  }, [name, username, email, phone, password, confirmPassword]);
+  }, [name, username, email, phone, password, confirmPassword, pwChecks.length, pwChecks.letter, pwChecks.digit, pwChecks.special]);
 
   const isValid = Object.keys(errors).length === 0;
 
@@ -84,9 +97,10 @@ export default function MobileRegisterScreen() {
 
     setLoading(true);
     try {
+      await mobileApiClient.auth.verifyEmailDomain(email.trim().toLowerCase());
       const response = await mobileApiClient.auth.registerCustomer({
         name: name.trim(),
-        username: username.trim() || undefined,
+        username: username.trim().toLowerCase(),
         email: email.trim().toLowerCase(),
         phone: phone.trim(),
         password,
@@ -109,7 +123,7 @@ export default function MobileRegisterScreen() {
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
       <ScreenHeader
         title="Create Customer Account"
-        subtitle="Use the same account across web & Android"
+        subtitle="Verified account for Website & Mobile App"
         onBack={() => router.back()}
       />
       <KeyboardAvoidingView
@@ -119,8 +133,16 @@ export default function MobileRegisterScreen() {
         <ScrollView
           contentContainerStyle={styles.scroll}
           keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
         >
-          <View style={styles.card}>
+          <Animated.View style={[styles.card, { opacity: fadeAnim }]}>
+            <View style={styles.verifiedBadge}>
+              <ShieldCheck size={15} color={colors.primary} />
+              <Text style={styles.verifiedText}>
+                Real email domain &amp; 10-digit mobile verification enabled
+              </Text>
+            </View>
+
             {error ? (
               <View style={{ marginBottom: 12 }}>
                 <ErrorBanner message={error} />
@@ -133,7 +155,7 @@ export default function MobileRegisterScreen() {
               value={name}
               onChangeText={setName}
               placeholder="e.g. Sukhdev Dairy Farm"
-              error={touched ? errors.name : undefined}
+              error={touched || name.length > 0 ? errors.name : undefined}
             />
 
             <LabeledInput
@@ -142,27 +164,27 @@ export default function MobileRegisterScreen() {
               value={username}
               onChangeText={setUsername}
               placeholder="e.g. sukhdev_dairy"
-              error={touched ? errors.username : undefined}
+              error={touched || username.length > 0 ? errors.username : undefined}
             />
 
             <LabeledInput
-              label="Email Address"
+              label="Verified Email Address"
               required
               value={email}
               onChangeText={setEmail}
-              placeholder="farmer@example.com"
+              placeholder="name@gmail.com"
               keyboardType="email-address"
-              error={touched ? errors.email : undefined}
+              error={touched || email.length > 3 ? errors.email : undefined}
             />
 
             <LabeledInput
-              label="Mobile Number"
+              label="Mobile Number (10 digits)"
               required
               value={phone}
-              onChangeText={setPhone}
-              placeholder="10-digit mobile number"
+              onChangeText={(v) => setPhone(v.replace(/\D/g, '').slice(0, 10))}
+              placeholder="e.g. 9815012345"
               keyboardType="phone-pad"
-              error={touched ? errors.phone : undefined}
+              error={touched || phone.length > 0 ? errors.phone : undefined}
             />
 
             <LabeledInput
@@ -170,7 +192,7 @@ export default function MobileRegisterScreen() {
               required
               value={password}
               onChangeText={setPassword}
-              placeholder="Letters, numbers & special character"
+              placeholder="Create a strong password"
               secureTextEntry={!showPassword}
               error={touched ? errors.password : undefined}
               rightAccessory={
@@ -184,6 +206,23 @@ export default function MobileRegisterScreen() {
               }
             />
 
+            {/* Password Checklist */}
+            <View style={styles.pwRulesRow}>
+              {[
+                { ok: pwChecks.length, label: '8+ chars' },
+                { ok: pwChecks.letter, label: 'Letter' },
+                { ok: pwChecks.digit, label: 'Number' },
+                { ok: pwChecks.special, label: 'Symbol' },
+              ].map((r) => (
+                <View key={r.label} style={[styles.pwPill, r.ok && styles.pwPillOk]}>
+                  <CheckCircle2 size={11} color={r.ok ? '#15803D' : '#9CA3AF'} />
+                  <Text style={[styles.pwPillText, r.ok && styles.pwPillTextOk]}>
+                    {r.label}
+                  </Text>
+                </View>
+              ))}
+            </View>
+
             <LabeledInput
               label="Confirm Password"
               required
@@ -191,7 +230,7 @@ export default function MobileRegisterScreen() {
               onChangeText={setConfirmPassword}
               placeholder="Re-enter password"
               secureTextEntry={!showConfirm}
-              error={touched ? errors.confirmPassword : undefined}
+              error={touched || confirmPassword.length > 0 ? errors.confirmPassword : undefined}
               rightAccessory={
                 <Pressable onPress={() => setShowConfirm((p) => !p)} hitSlop={10}>
                   {showConfirm ? (
@@ -204,10 +243,10 @@ export default function MobileRegisterScreen() {
             />
 
             <PrimaryButton
-              label="Register & Continue"
+              label="Register & Start Shopping"
               onPress={handleRegister}
               loading={loading}
-              style={{ marginTop: 6 }}
+              style={{ marginTop: 8, paddingVertical: 14, borderRadius: 14 }}
             />
 
             <Pressable onPress={() => router.back()} style={styles.backLink}>
@@ -215,7 +254,7 @@ export default function MobileRegisterScreen() {
                 Already registered? Sign In
               </Text>
             </Pressable>
-          </View>
+          </Animated.View>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -225,18 +264,66 @@ export default function MobileRegisterScreen() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: colors.background,
+    backgroundColor: '#F7F2E5',
   },
   scroll: {
     padding: spacing.md,
-    paddingBottom: 32,
+    paddingBottom: 36,
   },
   card: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 22,
     padding: spacing.lg,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: '#EAE1CE',
+    shadowColor: '#0F291A',
+    shadowOpacity: 0.08,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 5 },
+    elevation: 5,
+  },
+  verifiedBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#EAF4ED',
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderRadius: 12,
+    marginBottom: 14,
+  },
+  verifiedText: {
+    flex: 1,
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: colors.primary,
+  },
+  pwRulesRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginBottom: 12,
+    marginTop: -4,
+  },
+  pwPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#F3F4F6',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: radius.full,
+  },
+  pwPillOk: {
+    backgroundColor: '#DCFCE7',
+  },
+  pwPillText: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: '#6B7280',
+  },
+  pwPillTextOk: {
+    color: '#15803D',
   },
   backLink: {
     alignItems: 'center',
@@ -244,7 +331,7 @@ const styles = StyleSheet.create({
   },
   backLinkText: {
     color: colors.primary,
-    fontWeight: '700',
-    fontSize: 13,
+    fontWeight: '800',
+    fontSize: 13.5,
   },
 });

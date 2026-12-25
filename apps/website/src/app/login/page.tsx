@@ -5,7 +5,11 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useMutation } from '@tanstack/react-query';
 import { Eye, EyeOff } from 'lucide-react';
-import { loginSchema } from '@holstein/shared-validation';
+import {
+  EMAIL_DOMAIN_ERROR_MESSAGE,
+  isValidVerifiedDomainEmail,
+  loginSchema,
+} from '@holstein/shared-validation';
 import { webApiClient } from '@/lib/api';
 import { useAuthStore } from '@/store/authStore';
 
@@ -110,6 +114,11 @@ function LoginFormContent() {
             onChange={(e) => {
               setEmail(e.target.value);
               if (fieldErrors.email) setFieldErrors((p) => ({ ...p, email: undefined }));
+            }}
+            onBlur={() => {
+              if (email.trim() && !isValidVerifiedDomainEmail(email)) {
+                setFieldErrors((p) => ({ ...p, email: EMAIL_DOMAIN_ERROR_MESSAGE }));
+              }
             }}
             placeholder="customer@holstein.in"
             className="mt-1 w-full rounded-xl border border-[#E6DEC8] px-3.5 py-2.5 text-sm outline-none focus:border-[#1E5B32]"

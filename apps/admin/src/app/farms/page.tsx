@@ -74,7 +74,7 @@ export default function FarmsPage() {
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-1 flex-col space-y-5">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Farm Management</h1>

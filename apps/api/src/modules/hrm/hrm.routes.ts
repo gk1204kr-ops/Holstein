@@ -484,7 +484,23 @@ hrmRouter.get(
         .populate('shiftId', 'name')
         .lean();
       if (!emp) return next(new AppError('Employee not found', 404, 'EMPLOYEE_NOT_FOUND'));
-      return sendSuccess(res, emp);
+      const mgr = emp.reportingManagerId as unknown as { _id?: unknown; name?: string } | null;
+      const shift = emp.shiftId as unknown as { _id?: unknown; name?: string } | null;
+      const balances: Record<string, { total: number; used: number; available: number }> = {};
+      for (const [k, v] of Object.entries(emp.leaveBalances || {})) {
+        const total = Number(v?.total || 0);
+        const used = Number(v?.used || 0);
+        balances[k] = { total, used, available: Math.max(0, total - used) };
+      }
+      return sendSuccess(res, {
+        ...emp,
+        userId: String(emp.userId),
+        reportingManagerId: mgr && '_id' in mgr ? String(mgr._id) : emp.reportingManagerId ? String(emp.reportingManagerId) : undefined,
+        reportingManagerName: mgr?.name,
+        shiftId: shift && '_id' in shift ? String(shift._id) : emp.shiftId ? String(emp.shiftId) : undefined,
+        shiftName: shift?.name,
+        leaveBalances: balances,
+      });
     } catch (err) {
       return next(err);
     }
@@ -607,7 +623,28 @@ hrmRouter.patch(
       if (!emp) return next(new AppError('Employee not found', 404, 'EMPLOYEE_NOT_FOUND'));
 
       const actor = await UserModel.findById(req.auth!.userId).select('name').lean();
-      Object.assign(emp, req.body);
+      const body = { ...(req.body || {}) } as Record<string, unknown>;
+      // Prevent ObjectId / Date cast errors when optional fields are cleared to empty string
+      if (body.reportingManagerId === '') {
+        body.reportingManagerId = undefined;
+        emp.reportingManagerId = undefined;
+      }
+      if (body.shiftId === '') {
+        body.shiftId = undefined;
+        emp.shiftId = undefined;
+      }
+      if (body.dateOfBirth === '') {
+        body.dateOfBirth = undefined;
+        emp.dateOfBirth = undefined;
+      }
+      if (body.gender === '') {
+        body.gender = undefined;
+        emp.gender = undefined;
+      }
+      if (typeof body.email === 'string') {
+        body.email = body.email.trim().toLowerCase();
+      }
+      Object.assign(emp, body);
 
       if (emp.employmentStatus !== 'ACTIVE' || !emp.isActive) {
         emp.crmAssignmentEligible = false;
@@ -615,7 +652,7 @@ hrmRouter.patch(
 
       emp.history.push({
         action: 'UPDATED',
-        detail: `Profile updated (${emp.employmentStatus}, Salesman: ${emp.isSalesman}, CRM Eligible: ${emp.crmAssignmentEligible})`,
+        detail: `Profile updated (${emp.employmentStatus}, Role: ${emp.assignedRoleCode || 'STAFF'}, Salesman: ${emp.isSalesman})`,
         byName: actor?.name || 'HR',
         at: new Date(),
       });
@@ -624,6 +661,7 @@ hrmRouter.patch(
       // Sync unified UserModel automatically
       await UserModel.findByIdAndUpdate(emp.userId, {
         ...(emp.fullName ? { name: emp.fullName } : {}),
+        ...(emp.email ? { email: emp.email } : {}),
         ...(emp.mobile ? { phone: emp.mobile } : {}),
         ...(emp.assignedRoleCode ? { roleCode: emp.assignedRoleCode } : {}),
         managerId: emp.reportingManagerId || undefined,
@@ -634,7 +672,27 @@ hrmRouter.patch(
         isActive: emp.isActive && emp.employmentStatus === 'ACTIVE',
       });
 
-      return sendSuccess(res, emp, 'Employee updated & synced');
+      const refreshed = await EmployeeModel.findById(emp._id)
+        .populate('reportingManagerId', 'name')
+        .populate('shiftId', 'name')
+        .lean();
+      const mgr = refreshed?.reportingManagerId as unknown as { _id?: unknown; name?: string } | null;
+      const shift = refreshed?.shiftId as unknown as { _id?: unknown; name?: string } | null;
+
+      return sendSuccess(
+        res,
+        refreshed
+          ? {
+              ...refreshed,
+              userId: String(refreshed.userId),
+              reportingManagerId: mgr && '_id' in mgr ? String(mgr._id) : undefined,
+              reportingManagerName: mgr?.name,
+              shiftId: shift && '_id' in shift ? String(shift._id) : undefined,
+              shiftName: shift?.name,
+            }
+          : emp,
+        'Employee profile updated & synced',
+      );
     } catch (err) {
       return next(err);
     }
@@ -653,7 +711,7 @@ hrmRouter.post(
           $push: {
             documents: {
               name: String(req.body.name || 'Document'),
-              category: String(req.body.category || 'KYC'),
+              category: String(req.body.category || 'HR Document'),
               url: String(req.body.url || ''),
               uploadedAt: new Date(),
             },
@@ -663,6 +721,27 @@ hrmRouter.post(
       );
       if (!emp) return next(new AppError('Employee not found', 404, 'EMPLOYEE_NOT_FOUND'));
       return sendSuccess(res, emp, 'Document uploaded');
+    } catch (err) {
+      return next(err);
+    }
+  },
+);
+
+hrmRouter.delete(
+  '/hrm/employees/:id/documents/:docIndex',
+  authenticate,
+  requirePermission(MODULES.EMPLOYEES, PERMISSION_ACTIONS.UPDATE),
+  async (req, res, next) => {
+    try {
+      const emp = await EmployeeModel.findById(req.params.id);
+      if (!emp) return next(new AppError('Employee not found', 404, 'EMPLOYEE_NOT_FOUND'));
+      const idx = Number(req.params.docIndex);
+      if (!Number.isInteger(idx) || idx < 0 || idx >= (emp.documents?.length || 0)) {
+        return next(new AppError('Document not found', 404, 'DOCUMENT_NOT_FOUND'));
+      }
+      emp.documents.splice(idx, 1);
+      await emp.save();
+      return sendSuccess(res, emp, 'Document removed');
     } catch (err) {
       return next(err);
     }

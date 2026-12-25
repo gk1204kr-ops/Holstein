@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ColumnDef } from '@tanstack/react-table';
 import {
@@ -8,14 +9,12 @@ import {
   Check,
   Download,
   Eye,
-  FilePlus,
   Plus,
   Trash2,
   X,
 } from 'lucide-react';
 import {
   EMPLOYMENT_STATUSES,
-  EMPLOYMENT_TYPES,
   HOLIDAY_TYPES,
   ROLES,
 } from '@holstein/constants';
@@ -33,48 +32,20 @@ import { formatDate } from '@holstein/shared-utils';
 import { adminApiClient } from '@/lib/api';
 import { DataTable } from '@/components/DataTable';
 import { downloadCsvExport } from '@/lib/exportCsv';
+import { formatCodeLabel, formatLabel } from '@/lib/formatLabel';
 import {
   assertOrThrow,
-  normalizeIndianPhone,
   validateHolidayForm,
-  validateHrmEmployeeForm,
   validateLeaveForm,
 } from '@/lib/validation';
 
 export function EmployeesAndOrgTab() {
+  const router = useRouter();
   const queryClient = useQueryClient();
   const [sub, setSub] = useState<'DIRECTORY' | 'DEPARTMENTS' | 'DESIGNATIONS' | 'TEAMS' | 'SHIFTS'>('DIRECTORY');
   const [deptFilter, setDeptFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
-  const [showAddEmp, setShowAddEmp] = useState(false);
-  const [viewEmp, setViewEmp] = useState<EmployeeDTO | null>(null);
-  const [docName, setDocName] = useState('');
-  const [docUrl, setDocUrl] = useState('');
   const [feedback, setFeedback] = useState<string | null>(null);
-
-  const [empForm, setEmpForm] = useState({
-    fullName: '',
-    email: '',
-    mobile: '',
-    alternateContact: '',
-    password: 'Password@123',
-    dateOfBirth: '',
-    gender: 'MALE',
-    department: 'Sales & Distribution',
-    designation: 'Sales Officer',
-    reportingManagerId: '',
-    teamName: '',
-    region: 'Punjab',
-    area: '',
-    territory: '',
-    workLocation: 'New Chandigarh HQ',
-    employmentStatus: 'ACTIVE',
-    employmentType: 'FULL_TIME',
-    assignedRoleCode: ROLES.EMPLOYEE as string,
-    address: '',
-    isSalesman: false,
-    crmAssignmentEligible: false,
-  });
 
   const [orgForm, setOrgForm] = useState({ name: '', code: '', extra: '' });
 
@@ -109,30 +80,6 @@ export function EmployeesAndOrgTab() {
     queryFn: async () => (await adminApiClient.hrm.getShifts()).data,
   });
 
-  const createEmp = useMutation({
-    mutationFn: () => {
-      validateHrmEmployeeForm(empForm);
-      return adminApiClient.hrm.createEmployee({
-        ...empForm,
-        fullName: empForm.fullName.trim(),
-        email: empForm.email.trim().toLowerCase(),
-        mobile: normalizeIndianPhone(empForm.mobile),
-        department: empForm.department.trim(),
-        designation: empForm.designation.trim(),
-        dateOfBirth: empForm.dateOfBirth || undefined,
-        reportingManagerId: empForm.reportingManagerId || undefined,
-      });
-    },
-    onSuccess: () => {
-      setShowAddEmp(false);
-      setFeedback('Employee created & synced cleanly with authentication & CRM.');
-      queryClient.invalidateQueries({ queryKey: ['admin-hrm-employees'] });
-      queryClient.invalidateQueries({ queryKey: ['admin-hrm-dashboard'] });
-      queryClient.invalidateQueries({ queryKey: ['crm-sales-team'] });
-    },
-    onError: (e: Error) => setFeedback(e.message),
-  });
-
   const updateEmp = useMutation({
     mutationFn: ({ id, payload }: { id: string; payload: Record<string, unknown> }) =>
       adminApiClient.hrm.updateEmployee(id, payload),
@@ -140,21 +87,7 @@ export function EmployeesAndOrgTab() {
       queryClient.invalidateQueries({ queryKey: ['admin-hrm-employees'] });
       queryClient.invalidateQueries({ queryKey: ['admin-hrm-dashboard'] });
       queryClient.invalidateQueries({ queryKey: ['crm-sales-team'] });
-    },
-  });
-
-  const addDoc = useMutation({
-    mutationFn: () =>
-      adminApiClient.hrm.addEmployeeDocument(viewEmp!._id, {
-        name: docName,
-        category: 'HR Document',
-        url: docUrl,
-      }),
-    onSuccess: (res) => {
-      setDocName('');
-      setDocUrl('');
-      setViewEmp(res.data);
-      queryClient.invalidateQueries({ queryKey: ['admin-hrm-employees'] });
+      setFeedback('Employee status updated.');
     },
   });
 
@@ -181,15 +114,19 @@ export function EmployeesAndOrgTab() {
       accessorKey: 'employeeCode',
       header: 'Employee ID & Name',
       cell: ({ row }) => (
-        <div>
-          <div className="font-bold text-gray-900 dark:text-white">
+        <button
+          type="button"
+          onClick={() => router.push(`/hrm/employees/${row.original._id}`)}
+          className="text-left"
+        >
+          <div className="font-bold text-[#1D4ED8] hover:underline dark:text-blue-400">
             {row.original.fullName}{' '}
-            <span className="text-[10px] text-[#A57C36]">({row.original.employeeCode})</span>
+            <span className="text-[10px] text-[#A57C36]">({formatCodeLabel(row.original.employeeCode)})</span>
           </div>
           <div className="text-[10px] text-gray-500">
             {row.original.email} • {row.original.mobile}
           </div>
-        </div>
+        </button>
       ),
     },
     {
@@ -199,7 +136,7 @@ export function EmployeesAndOrgTab() {
         <div>
           <div className="font-semibold">{row.original.department}</div>
           <div className="text-[10px] text-gray-500">
-            {row.original.designation} • {row.original.assignedRoleCode}
+            {row.original.designation} • {formatLabel(row.original.assignedRoleCode)}
           </div>
         </div>
       ),
@@ -245,7 +182,7 @@ export function EmployeesAndOrgTab() {
           }
           className="rounded-lg border border-[#E6DEC8] bg-[#FAF8F3] px-2 py-1 text-[11px] font-bold"
         >
-          {EMPLOYMENT_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
+          {EMPLOYMENT_STATUSES.map((s) => <option key={s} value={s}>{formatLabel(s)}</option>)}
         </select>
       ),
     },
@@ -255,17 +192,17 @@ export function EmployeesAndOrgTab() {
       cell: ({ row }) => (
         <button
           type="button"
-          onClick={() => setViewEmp(row.original)}
-          className="inline-flex items-center gap-1 rounded-lg bg-[#FDF3DB] px-2.5 py-1 text-[11px] font-bold text-[#8F6828]"
+          onClick={() => router.push(`/hrm/employees/${row.original._id}`)}
+          className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg bg-[#FDF3DB] px-3 py-1.5 text-xs font-bold text-[#8F6828] hover:bg-[#F7E5B7] dark:bg-[#2A2213] dark:text-[#E5C17B]"
         >
-          <Eye className="h-3.5 w-3.5" /> View
+          <Eye className="h-3.5 w-3.5" /> View &amp; Edit
         </button>
       ),
     },
   ];
 
   return (
-    <div className="space-y-4">
+    <div className="flex flex-1 flex-col space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-1.5">
           {[
@@ -315,7 +252,7 @@ export function EmployeesAndOrgTab() {
             </button>
             <button
               type="button"
-              onClick={() => setShowAddEmp(true)}
+              onClick={() => router.push('/hrm/employees/new')}
               className="inline-flex items-center gap-1.5 rounded-xl bg-[#A57C36] px-4 py-2 text-xs font-bold text-white"
             >
               <Plus className="h-4 w-4" /> Add Employee
@@ -343,7 +280,7 @@ export function EmployeesAndOrgTab() {
               </select>
               <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="rounded-xl border border-[#E6DEC8] bg-[#FAF8F3] px-2.5 py-2 text-xs">
                 <option value="">All Status</option>
-                {EMPLOYMENT_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
+                {EMPLOYMENT_STATUSES.map((s) => <option key={s} value={s}>{formatLabel(s)}</option>)}
               </select>
             </div>
           }
@@ -385,99 +322,6 @@ export function EmployeesAndOrgTab() {
                 <div className="text-[11px] text-gray-500">{s.startTime} – {s.endTime} • Grace {s.graceMinutes}m • {s.timezone}</div>
               </div>
             ))}
-          </div>
-        </div>
-      )}
-
-      {/* Add Employee Modal */}
-      {showAddEmp && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4">
-          <div className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-[#E6DEC8] bg-white shadow-2xl dark:border-[#242E38] dark:bg-[#141A20]">
-            <div className="flex items-center justify-between border-b border-[#EFE9D8] px-5 py-3.5">
-              <h3 className="text-base font-bold">Onboard Employee</h3>
-              <button type="button" onClick={() => setShowAddEmp(false)}><X className="h-4 w-4" /></button>
-            </div>
-            <div className="grid gap-3 overflow-y-auto p-5 text-xs sm:grid-cols-3">
-              <input placeholder="Full Name *" value={empForm.fullName} onChange={(e) => setEmpForm({ ...empForm, fullName: e.target.value })} className="rounded-xl border border-[#E6DEC8] px-3 py-2" />
-              <input placeholder="Email *" value={empForm.email} onChange={(e) => setEmpForm({ ...empForm, email: e.target.value })} className="rounded-xl border border-[#E6DEC8] px-3 py-2" />
-              <input placeholder="Mobile Number *" value={empForm.mobile} onChange={(e) => setEmpForm({ ...empForm, mobile: e.target.value })} className="rounded-xl border border-[#E6DEC8] px-3 py-2" />
-              <input type="password" placeholder="Initial Password *" value={empForm.password} onChange={(e) => setEmpForm({ ...empForm, password: e.target.value })} className="rounded-xl border border-[#E6DEC8] px-3 py-2" />
-              <input type="date" placeholder="DOB" value={empForm.dateOfBirth} onChange={(e) => setEmpForm({ ...empForm, dateOfBirth: e.target.value })} className="rounded-xl border border-[#E6DEC8] px-3 py-2" />
-              <select value={empForm.gender} onChange={(e) => setEmpForm({ ...empForm, gender: e.target.value })} className="rounded-xl border border-[#E6DEC8] px-3 py-2">
-                {['MALE', 'FEMALE', 'OTHER'].map((g) => <option key={g} value={g}>{g}</option>)}
-              </select>
-              <select value={empForm.department} onChange={(e) => setEmpForm({ ...empForm, department: e.target.value })} className="rounded-xl border border-[#E6DEC8] px-3 py-2">
-                {departments.map((d: DepartmentDTO) => <option key={d._id} value={d.name}>{d.name}</option>)}
-              </select>
-              <input placeholder="Designation *" value={empForm.designation} onChange={(e) => setEmpForm({ ...empForm, designation: e.target.value })} className="rounded-xl border border-[#E6DEC8] px-3 py-2" />
-              <select value={empForm.assignedRoleCode} onChange={(e) => setEmpForm({ ...empForm, assignedRoleCode: e.target.value })} className="rounded-xl border border-[#E6DEC8] px-3 py-2">
-                {Object.values(ROLES).filter((r) => r !== 'CUSTOMER' && r !== 'DEALER').map((r) => (
-                  <option key={r} value={r}>{r.replace(/_/g, ' ')}</option>
-                ))}
-              </select>
-              <select value={empForm.employmentType} onChange={(e) => setEmpForm({ ...empForm, employmentType: e.target.value })} className="rounded-xl border border-[#E6DEC8] px-3 py-2">
-                {EMPLOYMENT_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
-              </select>
-              <input placeholder="Region" value={empForm.region} onChange={(e) => setEmpForm({ ...empForm, region: e.target.value })} className="rounded-xl border border-[#E6DEC8] px-3 py-2" />
-              <input placeholder="Territory / Work Location" value={empForm.territory} onChange={(e) => setEmpForm({ ...empForm, territory: e.target.value })} className="rounded-xl border border-[#E6DEC8] px-3 py-2" />
-              <label className="inline-flex items-center gap-2 font-semibold sm:col-span-3">
-                <input
-                  type="checkbox"
-                  checked={empForm.isSalesman}
-                  onChange={(e) => setEmpForm({ ...empForm, isSalesman: e.target.checked, crmAssignmentEligible: e.target.checked })}
-                />
-                Enable Salesman Profile in CRM &amp; Round-Robin Lead Assignment
-              </label>
-            </div>
-            <div className="flex justify-end gap-2 border-t border-[#EFE9D8] px-5 py-3.5 text-xs">
-              <button type="button" onClick={() => setShowAddEmp(false)} className="rounded-xl border border-[#E6DEC8] px-4 py-2 font-semibold">Cancel</button>
-              <button
-                type="button"
-                disabled={!empForm.fullName || !empForm.email || !empForm.mobile}
-                onClick={() => createEmp.mutate()}
-                className="rounded-xl bg-[#1E5B32] px-4 py-2 font-bold text-white disabled:opacity-40"
-              >
-                Create Employee
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Employee Profile & Documents Drawer */}
-      {viewEmp && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4">
-          <div className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-[#E6DEC8] bg-white shadow-2xl dark:border-[#242E38] dark:bg-[#141A20]">
-            <div className="flex items-center justify-between border-b border-[#EFE9D8] px-5 py-3.5">
-              <div>
-                <h3 className="text-base font-bold">{viewEmp.fullName} ({viewEmp.employeeCode})</h3>
-                <p className="text-xs text-gray-500">{viewEmp.designation} • {viewEmp.department} • Joined {formatDate(viewEmp.joiningDate)}</p>
-              </div>
-              <button type="button" onClick={() => setViewEmp(null)}><X className="h-4 w-4" /></button>
-            </div>
-            <div className="grid gap-4 overflow-y-auto p-5 text-xs sm:grid-cols-2">
-              <div className="space-y-2">
-                <h4 className="font-bold uppercase text-gray-500">Workforce Details</h4>
-                <div><strong>Email:</strong> {viewEmp.email}</div>
-                <div><strong>Mobile:</strong> {viewEmp.mobile}</div>
-                <div><strong>Role:</strong> {viewEmp.assignedRoleCode}</div>
-                <div><strong>Region / Territory:</strong> {[viewEmp.region, viewEmp.area, viewEmp.territory].filter(Boolean).join(' • ') || '—'}</div>
-                <div><strong>Status:</strong> {viewEmp.employmentStatus}</div>
-              </div>
-              <div className="space-y-2">
-                <h4 className="font-bold uppercase text-gray-500">Employee Documents ({viewEmp.documents?.length || 0})</h4>
-                <div className="flex gap-2">
-                  <input placeholder="Doc Name (e.g. Aadhaar)" value={docName} onChange={(e) => setDocName(e.target.value)} className="flex-1 rounded-lg border border-[#E6DEC8] px-2.5 py-1.5" />
-                  <input placeholder="URL (https://...)" value={docUrl} onChange={(e) => setDocUrl(e.target.value)} className="flex-1 rounded-lg border border-[#E6DEC8] px-2.5 py-1.5" />
-                  <button type="button" disabled={!docName || !docUrl} onClick={() => addDoc.mutate()} className="rounded-lg bg-[#A57C36] px-2.5 py-1.5 font-bold text-white"><FilePlus className="h-3.5 w-3.5" /></button>
-                </div>
-                {(viewEmp.documents || []).map((d, i) => (
-                  <a key={i} href={d.url} target="_blank" rel="noreferrer" className="block rounded-lg border border-[#EFE9D8] px-3 py-2 font-semibold text-[#1D4ED8] hover:underline">
-                    {d.name} ({d.category})
-                  </a>
-                ))}
-              </div>
-            </div>
           </div>
         </div>
       )}
@@ -576,7 +420,7 @@ export function LeaveAndHolidayTab({ employees: _employees }: { employees: Emplo
       cell: ({ row }) => (
         <div>
           <div className="font-bold text-[#A57C36]">{row.original.leaveNumber}</div>
-          <div className="text-[10px] text-gray-500">{row.original.employeeName} ({row.original.employeeCode})</div>
+          <div className="text-[10px] text-gray-500">{row.original.employeeName} ({formatCodeLabel(row.original.employeeCode)})</div>
         </div>
       ),
     },
@@ -600,7 +444,7 @@ export function LeaveAndHolidayTab({ employees: _employees }: { employees: Emplo
                 : 'bg-amber-100 text-amber-800'
           }`}
         >
-          {row.original.status}
+          {formatLabel(row.original.status)}
         </span>
       ),
     },
@@ -640,14 +484,22 @@ export function LeaveAndHolidayTab({ employees: _employees }: { employees: Emplo
           <button
             type="button"
             onClick={() => setSub('LEAVES')}
-            className={`rounded-xl px-4 py-2 text-xs font-bold ${sub === 'LEAVES' ? 'bg-[#A57C36] text-white' : 'border border-[#E6DEC8] bg-white'}`}
+            className={`rounded-xl px-4 py-2 text-xs font-bold ${
+              sub === 'LEAVES'
+                ? 'bg-[#A57C36] text-white'
+                : 'border border-[#E6DEC8] bg-white text-gray-700 dark:border-[#242E38] dark:bg-[#141A20] dark:text-slate-200'
+            }`}
           >
             Leave Overview &amp; Approvals ({leaves.length})
           </button>
           <button
             type="button"
             onClick={() => setSub('HOLIDAYS')}
-            className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold ${sub === 'HOLIDAYS' ? 'bg-[#A57C36] text-white' : 'border border-[#E6DEC8] bg-white'}`}
+            className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold ${
+              sub === 'HOLIDAYS'
+                ? 'bg-[#A57C36] text-white'
+                : 'border border-[#E6DEC8] bg-white text-gray-700 dark:border-[#242E38] dark:bg-[#141A20] dark:text-slate-200'
+            }`}
           >
             <CalendarDays className="h-3.5 w-3.5" /> Holiday Calendar ({holidays.length})
           </button>
@@ -691,7 +543,7 @@ export function LeaveAndHolidayTab({ employees: _employees }: { employees: Emplo
                     onClick={() => setStatusFilter(st)}
                     className={`rounded-lg px-2.5 py-1 text-[11px] font-bold ${statusFilter === st ? 'bg-[#1E5B32] text-white' : 'bg-[#FAF8F3] text-gray-600'}`}
                   >
-                    {st || 'All'}
+                    {st ? formatLabel(st) : 'All'}
                   </button>
                 ))}
               </div>
@@ -707,7 +559,7 @@ export function LeaveAndHolidayTab({ employees: _employees }: { employees: Emplo
             <input placeholder="Holiday Name *" value={holidayForm.name} onChange={(e) => setHolidayForm({ ...holidayForm, name: e.target.value })} className="w-full rounded-xl border border-[#E6DEC8] px-3 py-2" />
             <input type="date" value={holidayForm.date} onChange={(e) => setHolidayForm({ ...holidayForm, date: e.target.value })} className="w-full rounded-xl border border-[#E6DEC8] px-3 py-2" />
             <select value={holidayForm.holidayType} onChange={(e) => setHolidayForm({ ...holidayForm, holidayType: e.target.value })} className="w-full rounded-xl border border-[#E6DEC8] px-3 py-2">
-              {HOLIDAY_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+              {HOLIDAY_TYPES.map((t) => <option key={t} value={t}>{formatLabel(t)}</option>)}
             </select>
             {addHoliday.isError && (
               <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-[11px] font-medium text-red-700">

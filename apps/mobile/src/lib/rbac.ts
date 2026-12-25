@@ -13,6 +13,7 @@ export type MobilePersona =
   | 'CUSTOMER'
   | 'FARM_MANAGER'
   | 'MILK_COLLECTOR'
+  | 'TELECALLER'
   | 'SALES_OFFICER'
   | 'SALES_MANAGER'
   | 'VETERINARY_OFFICER'
@@ -30,6 +31,8 @@ export function resolveMobilePersona(
       return 'FARM_MANAGER';
     case ROLES.MILK_COLLECTOR:
       return 'MILK_COLLECTOR';
+    case ROLES.TELECALLER:
+      return 'TELECALLER';
     case ROLES.SALES_OFFICER:
     case ROLES.SALESMAN:
       return 'SALES_OFFICER';
@@ -65,6 +68,8 @@ export function getPersonaLabel(user: AuthUserDTO | null | undefined): string {
       return 'Farm Manager';
     case 'MILK_COLLECTOR':
       return 'Milk Collector';
+    case 'TELECALLER':
+      return 'Telecaller';
     case 'SALES_OFFICER':
       return 'Sales Officer';
     case 'SALES_MANAGER':

@@ -226,6 +226,14 @@ export class HolsteinApiClient {
         method: 'POST',
         body: JSON.stringify(body),
       }),
+    verifyEmailDomain: (email: string) =>
+      this.request<{ valid: boolean; domain: string }>(
+        `/auth/verify-email-domain?email=${encodeURIComponent(email)}`,
+        {
+          method: 'GET',
+          skipAuth: true,
+        },
+      ),
     verifyEmail: (token: string) =>
       this.request<null>('/auth/verify-email', {
         method: 'POST',
@@ -303,6 +311,18 @@ export class HolsteinApiClient {
         '/uploads/image',
         { method: 'POST', body: formData },
       );
+    },
+    uploadDocument: (file: File | Blob, folder = 'holstein-documents') => {
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('folder', folder);
+      return this.request<{
+        secure_url: string;
+        public_id: string;
+        originalName?: string;
+        mimeType?: string;
+        provider?: string;
+      }>('/uploads/document', { method: 'POST', body: formData });
     },
   };
 
@@ -576,22 +596,56 @@ export class HolsteinApiClient {
       this.request<LeadDTO>(`/leads/${id}/call-logs`, { method: 'POST', body: JSON.stringify(body) }),
     assignLead: (id: string, body: { assignedToId: string; reason?: string }) =>
       this.request<LeadDTO>(`/leads/${id}/assign`, { method: 'POST', body: JSON.stringify(body) }),
-    bulkImportLeads: (leads: Array<Record<string, unknown>>, useAutoAssign = true) =>
+    bulkImportLeads: (
+      leads: Array<Record<string, unknown>>,
+      useAutoAssign = true,
+      assignedToId?: string,
+    ) =>
       this.request<{ createdCount: number; skippedCount: number; assignedCount: number }>(
         '/crm/leads/bulk-import',
-        { method: 'POST', body: JSON.stringify({ leads, useAutoAssign }) },
+        { method: 'POST', body: JSON.stringify({ leads, useAutoAssign, assignedToId }) },
       ),
     bulkAssignLeads: (body: {
       leadIds: string[];
       mode: 'ROUND_ROBIN' | 'MANUAL';
       assignedToId?: string;
+      assignedToIds?: string[];
+      stage?: string;
       ruleId?: string;
       reason?: string;
+      teamScope?: 'TELECALLER' | 'FIELD_SALES';
     }) =>
       this.request<{ assignedCount: number; log: RoundRobinDistributionLogDTO }>(
         '/crm/leads/bulk-assign',
         { method: 'POST', body: JSON.stringify(body) },
       ),
+    getLeadTask: (leadId: string) =>
+      this.request<{ lead: LeadDTO; task: CrmTaskDTO }>(`/crm/leads/${leadId}/task`),
+    transferLeadToSales: (
+      leadId: string,
+      body: { fieldSalesId: string; stage?: string; note?: string },
+    ) =>
+      this.request<LeadDTO>(`/crm/leads/${leadId}/transfer-sales`, {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
+    getThirdPartyIntegrations: () =>
+      this.request<{
+        providers: Array<{
+          key: string;
+          name: string;
+          category: string;
+          status: string;
+          webhookPath: string;
+          leadCount: number;
+          description: string;
+        }>;
+      }>('/crm/integrations'),
+    ingestThirdPartyLead: (body: Record<string, unknown>) =>
+      this.request<LeadDTO>('/crm/integrations/ingest', {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
     bulkUpdateLeadStatus: (leadIds: string[], stage: string, note?: string) =>
       this.request<{ updatedCount: number }>('/crm/leads/bulk-status', {
         method: 'POST',
@@ -706,6 +760,10 @@ export class HolsteinApiClient {
       this.request<EmployeeDTO>(`/hrm/employees/${id}/documents`, {
         method: 'POST',
         body: JSON.stringify(body),
+      }),
+    deleteEmployeeDocument: (id: string, docIndex: number) =>
+      this.request<EmployeeDTO>(`/hrm/employees/${id}/documents/${docIndex}`, {
+        method: 'DELETE',
       }),
 
     getDepartments: () => this.request<DepartmentDTO[]>('/hrm/departments'),

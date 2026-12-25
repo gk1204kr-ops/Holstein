@@ -13,6 +13,10 @@ import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Eye, EyeOff } from 'lucide-react-native';
 import { colors, radius, spacing } from '@holstein/design-tokens';
+import {
+  EMAIL_DOMAIN_ERROR_MESSAGE,
+  isValidVerifiedDomainEmail,
+} from '@holstein/shared-validation';
 import { mobileApiClient } from '../src/lib/api';
 import { toFriendlyError } from '../src/lib/errors';
 import {
@@ -23,8 +27,6 @@ import {
   PrimaryButton,
   ScreenHeader,
 } from '../src/components/AppUI';
-
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function ForgotPasswordScreen() {
   const router = useRouter();
@@ -41,8 +43,8 @@ export default function ForgotPasswordScreen() {
   const handleRequest = async () => {
     setError('');
     setInfoMessage('');
-    if (!EMAIL_RE.test(email.trim())) {
-      setError('Enter a valid email address.');
+    if (!isValidVerifiedDomainEmail(email.trim())) {
+      setError(EMAIL_DOMAIN_ERROR_MESSAGE);
       return;
     }
     setLoading(true);

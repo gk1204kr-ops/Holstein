@@ -43,11 +43,14 @@ import { sendSuccess } from '../../utils/apiResponse';
 import {
   checkDuplicateLead,
   ensureDefaultRoundRobinRule,
+  ensureUniqueTaskForLead,
   findEligibleSalesmen,
   generateNextSequenceCode,
   getCrmHierarchyUserIds,
   getTodayDateIso,
+  MANAGER_CRM_ROLES,
   pickNextRoundRobinSalesman,
+  resolveLeadMedium,
 } from './crm.service';
 
 export const crmRouter: Router = Router();
@@ -157,6 +160,7 @@ crmRouter.get(
           isActive: true,
           roleCode: {
             $in: [
+              ROLES.TELECALLER,
               ROLES.SALESMAN,
               ROLES.SALES_OFFICER,
               ROLES.SALES_MANAGER,
@@ -167,7 +171,7 @@ crmRouter.get(
             ],
           },
         })
-          .select('name email region')
+          .select('name email region roleCode')
           .lean(),
       ]);
 
@@ -215,13 +219,13 @@ crmRouter.get(
       const salesTarget = targets.reduce((sum, t) => sum + (t.targetRevenue || 0), 0);
       const salesAchievement = targets.reduce((sum, t) => sum + (t.achievedRevenue || 0), 0);
 
-      const stageOrder = rule.pipelineStages?.length
+      const stageOrder: Array<{ key: string; label: string; isActive?: boolean }> = rule.pipelineStages?.length
         ? rule.pipelineStages
         : [{ key: 'NEW', label: 'NEW' }, { key: 'WON', label: 'WON' }, { key: 'LOST', label: 'LOST' }];
 
       const leadStatusBreakdown = stageOrder
-        .filter((s: { isActive?: boolean }) => s.isActive !== false)
-        .map((st: { key: string; label: string }) => {
+        .filter((s) => s.isActive !== false)
+        .map((st) => {
           const matched = leads.filter((l) => l.stage === st.key);
           const value = matched.reduce(
             (sum, l) => sum + (l.estimatedBusinessValue || l.estimatedMonthlyOrderValue || 0),
@@ -333,6 +337,69 @@ crmRouter.get(
         .sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime())
         .slice(0, 8);
 
+      // Monthly lead generation stats (trailing 12 months)
+      const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      const monthBuckets = new Map<string, { month: string; label: string; total: number; confirmed: number; unassigned: number }>();
+      const refNow = new Date();
+      for (let i = 11; i >= 0; i -= 1) {
+        const dt = new Date(refNow.getFullYear(), refNow.getMonth() - i, 1);
+        const ym = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`;
+        monthBuckets.set(ym, {
+          month: ym,
+          label: `${monthNames[dt.getMonth()]} ${String(dt.getFullYear()).slice(-2)}`,
+          total: 0,
+          confirmed: 0,
+          unassigned: 0,
+        });
+      }
+      const stateBuckets = new Map<string, { state: string; count: number; confirmed: number }>();
+      const telecallerTaskMap = new Map<
+        string,
+        { userId: string; name: string; stage: string; pending: number; overdue: number; inProgress: number; completed: number; total: number }
+      >();
+
+      const leadStageById = new Map(leads.map((l) => [String(l._id), String(l.stage || 'NEW')]));
+
+      for (const l of leads) {
+        const cd = new Date((l as { createdAt?: string | Date }).createdAt || Date.now());
+        const ym = `${cd.getFullYear()}-${String(cd.getMonth() + 1).padStart(2, '0')}`;
+        const mb = monthBuckets.get(ym);
+        if (mb) {
+          mb.total += 1;
+          if (['CONFIRMED', 'TRANSFERRED_TO_SALES', 'WON'].includes(String(l.stage))) mb.confirmed += 1;
+          if (!l.assignedToId) mb.unassigned += 1;
+        }
+        const stName = (l.state || l.region || 'Unspecified').trim();
+        const sb = stateBuckets.get(stName) || { state: stName, count: 0, confirmed: 0 };
+        sb.count += 1;
+        if (['CONFIRMED', 'TRANSFERRED_TO_SALES', 'WON'].includes(String(l.stage))) sb.confirmed += 1;
+        stateBuckets.set(stName, sb);
+      }
+
+      for (const t of tasks) {
+        const assigneeObj = t.assignedToId as unknown as { _id?: unknown; name?: string } | null;
+        const uid = assigneeObj && '_id' in assigneeObj ? String(assigneeObj._id) : String(t.assignedToId || 'unassigned');
+        const uname = assigneeObj?.name || 'Unassigned';
+        const lStage = t.leadId ? leadStageById.get(String(t.leadId)) || t.stageAtCreation || 'ASSIGNED' : t.stageAtCreation || 'GENERAL';
+        const key = `${uid}__${lStage}`;
+        const row = telecallerTaskMap.get(key) || {
+          userId: uid,
+          name: uname,
+          stage: lStage,
+          pending: 0,
+          overdue: 0,
+          inProgress: 0,
+          completed: 0,
+          total: 0,
+        };
+        if (t.status === 'OVERDUE') row.overdue += 1;
+        else if (t.status === 'IN_PROGRESS') row.inProgress += 1;
+        else if (t.status === 'COMPLETED') row.completed += 1;
+        else row.pending += 1;
+        row.total += 1;
+        telecallerTaskMap.set(key, row);
+      }
+
       return sendSuccess(res, {
         summary: {
           totalLeads,
@@ -355,6 +422,9 @@ crmRouter.get(
         },
         leadStatusBreakdown,
         leadSourceBreakdown,
+        monthlyLeadStats: Array.from(monthBuckets.values()),
+        stateBreakdown: Array.from(stateBuckets.values()).sort((a, b) => b.count - a.count),
+        telecallerTaskBreakdown: Array.from(telecallerTaskMap.values()).sort((a, b) => b.total - a.total),
         salesmanPerformance,
         regionPerformance,
         recentAssignments,
@@ -702,18 +772,68 @@ crmRouter.get(
 
       const scopedUserIds = await getCrmHierarchyUserIds(req.auth!);
       if (scopedUserIds) {
-        filter.$or = [{ assignedToId: { $in: scopedUserIds } }, { createdById: { $in: scopedUserIds } }];
+        if (req.auth!.roleCode === ROLES.TELECALLER) {
+          filter.$or = [
+            { assignedToId: { $in: scopedUserIds } },
+            { telecallerId: { $in: scopedUserIds } },
+            { ownerId: { $in: scopedUserIds } },
+            { createdById: { $in: scopedUserIds } },
+            { assignedToId: { $exists: false } },
+            { assignedToId: null },
+          ];
+        } else if (MANAGER_CRM_ROLES.has(req.auth!.roleCode)) {
+          filter.$or = [
+            { assignedToId: { $in: scopedUserIds } },
+            { createdById: { $in: scopedUserIds } },
+            { fieldSalesId: { $in: scopedUserIds } },
+            { transferredToSales: true },
+            { stage: { $in: ['CONFIRMED', 'WON', 'TRANSFERRED_TO_SALES'] } },
+          ];
+        } else {
+          filter.$or = [
+            { assignedToId: { $in: scopedUserIds } },
+            { fieldSalesId: { $in: scopedUserIds } },
+            { createdById: { $in: scopedUserIds } },
+          ];
+        }
       }
 
       if (req.query.stage) filter.stage = req.query.stage;
       if (req.query.priority) filter.priority = req.query.priority;
       if (req.query.source) filter.source = req.query.source;
+      if (req.query.medium) filter.medium = req.query.medium;
+      if (req.query.telecallerId) filter.telecallerId = req.query.telecallerId;
+      if (req.query.fieldSalesId) filter.fieldSalesId = req.query.fieldSalesId;
       if (req.query.region) filter.region = new RegExp(String(req.query.region), 'i');
+      if (req.query.city) filter.city = new RegExp(String(req.query.city), 'i');
+      if (req.query.state) filter.state = new RegExp(String(req.query.state), 'i');
       if (req.query.territory) filter.territory = new RegExp(String(req.query.territory), 'i');
+      if (req.query.productInterest) filter.productInterest = new RegExp(String(req.query.productInterest), 'i');
+      if (req.query.salesQueue === 'true') {
+        filter.$and = [
+          ...(Array.isArray(filter.$and) ? (filter.$and as Record<string, unknown>[]) : []),
+          {
+            $or: [
+              { transferredToSales: true },
+              { stage: { $in: ['CONFIRMED', 'WON', 'TRANSFERRED_TO_SALES'] } },
+            ],
+          },
+        ];
+      }
+      if (req.query.startDate || req.query.endDate) {
+        const range: Record<string, Date> = {};
+        if (req.query.startDate) range.$gte = new Date(String(req.query.startDate));
+        if (req.query.endDate) {
+          const end = new Date(String(req.query.endDate));
+          end.setHours(23, 59, 59, 999);
+          range.$lte = end;
+        }
+        filter.createdAt = range;
+      }
       if (req.query.unassigned === 'true') {
         filter.$and = [
           ...(Array.isArray(filter.$and) ? (filter.$and as Record<string, unknown>[]) : []),
-          { $or: [{ assignedToId: { $exists: false } }, { assignedToId: null }, { stage: 'UNASSIGNED' }] },
+          { $or: [{ assignedToId: { $exists: false } }, { assignedToId: null }, { stage: { $in: ['NEW', 'UNASSIGNED'] } }] },
         ];
       } else if (req.query.assignedToId) {
         filter.assignedToId = req.query.assignedToId;
@@ -731,7 +851,9 @@ crmRouter.get(
               { phone: rx },
               { email: rx },
               { city: rx },
+              { state: rx },
               { territory: rx },
+              { productInterest: rx },
             ],
           },
         ];
@@ -739,7 +861,11 @@ crmRouter.get(
 
       const [leads, total] = await Promise.all([
         LeadModel.find(filter)
-          .populate('assignedToId', 'name email')
+          .populate('assignedToId', 'name email roleCode')
+          .populate('ownerId', 'name email')
+          .populate('telecallerId', 'name email')
+          .populate('fieldSalesId', 'name email')
+          .populate('salesManagerId', 'name')
           .populate('assignedManagerId', 'name')
           .populate('createdById', 'name')
           .sort({ createdAt: -1 })
@@ -749,17 +875,39 @@ crmRouter.get(
         LeadModel.countDocuments(filter),
       ]);
 
+      const leadIds = leads.map((l) => l._id);
+      const uniqueTasks = await CrmTaskModel.find({ leadId: { $in: leadIds }, isDeleted: false })
+        .select('_id taskNumber leadId')
+        .lean();
+      const taskByLeadId = new Map(uniqueTasks.map((t) => [String(t.leadId), t]));
+
       const mapped = leads.map((l) => {
         const assignee = l.assignedToId as unknown as { _id?: unknown; name?: string } | null;
+        const owner = l.ownerId as unknown as { _id?: unknown; name?: string } | null;
+        const tele = l.telecallerId as unknown as { _id?: unknown; name?: string } | null;
+        const fsales = l.fieldSalesId as unknown as { _id?: unknown; name?: string } | null;
+        const smgr = l.salesManagerId as unknown as { _id?: unknown; name?: string } | null;
         const mgr = l.assignedManagerId as unknown as { _id?: unknown; name?: string } | null;
         const creator = l.createdById as unknown as { _id?: unknown; name?: string } | null;
+        const tDoc = taskByLeadId.get(String(l._id));
         return {
           ...l,
+          medium: l.medium || resolveLeadMedium(l.source),
           assignedToId: assignee && '_id' in assignee ? String(assignee._id) : l.assignedToId,
           assignedToName: assignee && 'name' in assignee ? assignee.name : undefined,
+          ownerId: owner && '_id' in owner ? String(owner._id) : l.ownerId || l.createdById,
+          ownerName: owner?.name || creator?.name || 'CRM Manager',
+          telecallerId: tele && '_id' in tele ? String(tele._id) : l.telecallerId,
+          telecallerName: tele && 'name' in tele ? tele.name : undefined,
+          fieldSalesId: fsales && '_id' in fsales ? String(fsales._id) : l.fieldSalesId,
+          fieldSalesName: fsales && 'name' in fsales ? fsales.name : undefined,
+          salesManagerId: smgr && '_id' in smgr ? String(smgr._id) : l.salesManagerId,
+          salesManagerName: smgr && 'name' in smgr ? smgr.name : undefined,
           assignedManagerId: mgr && '_id' in mgr ? String(mgr._id) : l.assignedManagerId,
           assignedManagerName: mgr && 'name' in mgr ? mgr.name : undefined,
           createdByName: creator && 'name' in creator ? creator.name : undefined,
+          uniqueTaskId: tDoc ? String(tDoc._id) : undefined,
+          uniqueTaskNumber: tDoc?.taskNumber,
         };
       });
       return sendSuccess(res, mapped, 'Leads fetched', 200, buildPaginationMeta(page, limit, total));
@@ -777,15 +925,33 @@ crmRouter.get(
     try {
       const lead = await LeadModel.findOne({ _id: req.params.id, isDeleted: false })
         .populate('assignedToId', 'name email phone')
+        .populate('telecallerId', 'name email')
+        .populate('fieldSalesId', 'name email')
+        .populate('salesManagerId', 'name')
         .populate('assignedManagerId', 'name')
         .populate('createdById', 'name')
         .lean();
       if (!lead) return next(new AppError('Lead not found', 404, 'LEAD_NOT_FOUND'));
+      const uniqueTask = await CrmTaskModel.findOne({ leadId: lead._id, isDeleted: false })
+        .select('_id taskNumber status')
+        .lean();
       const assignee = lead.assignedToId as unknown as { _id?: unknown; name?: string } | null;
+      const tele = lead.telecallerId as unknown as { _id?: unknown; name?: string } | null;
+      const fsales = lead.fieldSalesId as unknown as { _id?: unknown; name?: string } | null;
+      const smgr = lead.salesManagerId as unknown as { _id?: unknown; name?: string } | null;
       return sendSuccess(res, {
         ...lead,
+        medium: lead.medium || resolveLeadMedium(lead.source),
         assignedToId: assignee && '_id' in assignee ? String(assignee._id) : lead.assignedToId,
         assignedToName: assignee && 'name' in assignee ? assignee.name : undefined,
+        telecallerId: tele && '_id' in tele ? String(tele._id) : lead.telecallerId,
+        telecallerName: tele && 'name' in tele ? tele.name : undefined,
+        fieldSalesId: fsales && '_id' in fsales ? String(fsales._id) : lead.fieldSalesId,
+        fieldSalesName: fsales && 'name' in fsales ? fsales.name : undefined,
+        salesManagerId: smgr && '_id' in smgr ? String(smgr._id) : lead.salesManagerId,
+        salesManagerName: smgr && 'name' in smgr ? smgr.name : undefined,
+        uniqueTaskId: uniqueTask ? String(uniqueTask._id) : undefined,
+        uniqueTaskNumber: uniqueTask?.taskNumber,
       });
     } catch (err) {
       return next(err);
@@ -819,15 +985,15 @@ crmRouter.post(
 
       const actor = await UserModel.findById(req.auth!.userId).select('name roleCode managerId').lean();
       const leadNumber = await generateNextSequenceCode('LD', LeadModel, 'leadNumber');
+      const resolvedMedium = resolveLeadMedium(req.body.source, req.body.medium);
 
       let assignedToId: string | undefined = req.body.assignedToId || undefined;
       let assignedMethod: 'ROUND_ROBIN' | 'MANUAL' | 'SELF' = 'MANUAL';
       let assignedToName: string | undefined;
+      let targetRoleCode: string | undefined;
 
       if (!assignedToId) {
-        const shouldAutoAssign =
-          req.body.useAutoAssign === true ||
-          (rule.isEnabled && !rule.isPaused && rule.autoAssignOnLeadCreate);
+        const shouldAutoAssign = req.body.useAutoAssign === true;
 
         if (shouldAutoAssign) {
           const candidates = await findEligibleSalesmen({
@@ -837,37 +1003,48 @@ crmRouter.post(
               area: req.body.area,
               territory: req.body.territory,
             },
+            teamScope: 'TELECALLER',
           });
           const picked = await pickNextRoundRobinSalesman(String(rule._id), candidates);
           if (picked) {
             assignedToId = picked.userId;
             assignedToName = picked.name;
             assignedMethod = 'ROUND_ROBIN';
+            targetRoleCode = ROLES.TELECALLER;
           }
-        } else if (actor?.roleCode === ROLES.SALES_OFFICER || actor?.roleCode === ROLES.SALESMAN) {
+        } else if (actor?.roleCode === ROLES.TELECALLER) {
           assignedToId = req.auth!.userId;
           assignedToName = actor.name;
           assignedMethod = 'SELF';
+          targetRoleCode = ROLES.TELECALLER;
         }
       } else {
-        const target = await UserModel.findById(assignedToId).select('name').lean();
+        const target = await UserModel.findById(assignedToId).select('name roleCode').lean();
         assignedToName = target?.name;
+        targetRoleCode = target?.roleCode;
       }
 
       const initialStage =
         req.body.stage && req.body.stage !== 'NEW'
           ? req.body.stage
           : assignedToId
-            ? assignedMethod === 'ROUND_ROBIN'
-              ? 'ASSIGNED'
-              : 'NEW'
-            : 'UNASSIGNED';
+            ? 'ASSIGNED'
+            : 'NEW';
+
+      const isFieldRole =
+        targetRoleCode === ROLES.SALESMAN ||
+        targetRoleCode === ROLES.SALES_OFFICER ||
+        targetRoleCode === ROLES.TERRITORY_MANAGER;
 
       const created = await LeadModel.create({
         ...req.body,
+        medium: resolvedMedium,
         leadNumber,
         stage: initialStage,
+        ownerId: req.body.ownerId || req.auth!.userId,
         assignedToId: assignedToId || undefined,
+        telecallerId: assignedToId && !isFieldRole ? assignedToId : undefined,
+        fieldSalesId: assignedToId && isFieldRole ? assignedToId : undefined,
         assignedManagerId: req.body.assignedManagerId || actor?.managerId || undefined,
         createdById: req.auth!.userId,
         statusHistory: [
@@ -877,7 +1054,7 @@ crmRouter.post(
             changedByName: actor?.name || 'System',
             note: assignedToId
               ? `Lead created & assigned via ${assignedMethod}`
-              : 'Lead placed in Unassigned queue',
+              : 'Lead entered in New stage',
             timestamp: new Date(),
           },
         ],
@@ -885,18 +1062,25 @@ crmRouter.post(
           ? [
               {
                 toUserId: assignedToId,
-                toUserName: assignedToName || 'Sales Executive',
+                toUserName: assignedToName || 'Telecaller',
                 method: assignedMethod,
                 assignedById: req.auth!.userId,
                 assignedByName: actor?.name || 'System',
                 reason:
                   assignedMethod === 'ROUND_ROBIN'
-                    ? 'Automatic Round-Robin Distribution'
+                    ? 'Auto-Assigned to Telecaller'
                     : 'Lead Creation Assignment',
                 timestamp: new Date(),
               },
             ]
           : [],
+      });
+
+      const uniqueTask = await ensureUniqueTaskForLead({
+        lead: created,
+        actorId: req.auth!.userId,
+        actorName: actor?.name || 'CRM System',
+        note: `Unique follow-up task initialized for ${leadNumber}`,
       });
 
       if (assignedToId) {
@@ -908,7 +1092,7 @@ crmRouter.post(
             employeeBreakdown: [
               {
                 userId: assignedToId,
-                name: assignedToName || 'Sales Officer',
+                name: assignedToName || 'Telecaller',
                 email: '',
                 count: 1,
               },
@@ -921,15 +1105,22 @@ crmRouter.post(
         await NotificationModel.create({
           recipientId: assignedToId,
           title: `New Lead Assigned: ${leadNumber}`,
-          message: `${created.name} (${created.phone}) assigned to you via ${assignedMethod}.`,
+          message: `${created.name} (${created.phone}) assigned to you.`,
           category: 'CRM',
-          actionUrl: `/crm?tab=leads&leadId=${created._id}`,
+          actionUrl: `/crm?tab=TASKS&leadId=${created._id}`,
         });
       }
 
       return sendSuccess(
         res,
-        { ...created.toObject(), assignedToName },
+        {
+          ...created.toObject(),
+          assignedToName,
+          telecallerName: !isFieldRole ? assignedToName : undefined,
+          fieldSalesName: isFieldRole ? assignedToName : undefined,
+          uniqueTaskId: uniqueTask ? String(uniqueTask._id) : undefined,
+          uniqueTaskNumber: uniqueTask?.taskNumber,
+        },
         'Lead created',
         201,
       );
@@ -961,15 +1152,33 @@ crmRouter.patch(
           note: req.body.stageNote || `Stage updated to ${nextStage}`,
           timestamp: new Date(),
         });
+        if (['CONFIRMED', 'WON', 'TRANSFERRED_TO_SALES'].includes(String(nextStage))) {
+          existing.confirmedAt = existing.confirmedAt || new Date();
+          existing.successDate = existing.successDate || new Date();
+          existing.transferredToSales = true;
+        } else if (['LOST', 'NOT_MATURED'].includes(String(nextStage))) {
+          existing.failureDate = existing.failureDate || new Date();
+        }
       }
 
       const prevAssignee = existing.assignedToId ? String(existing.assignedToId) : undefined;
       if (req.body.assignedToId && String(req.body.assignedToId) !== prevAssignee) {
-        const target = await UserModel.findById(req.body.assignedToId).select('name').lean();
+        const target = await UserModel.findById(req.body.assignedToId).select('name roleCode').lean();
+        if (target?.roleCode === ROLES.TELECALLER) {
+          existing.telecallerId = req.body.assignedToId;
+        } else if (
+          target?.roleCode === ROLES.SALESMAN ||
+          target?.roleCode === ROLES.SALES_OFFICER ||
+          target?.roleCode === ROLES.TERRITORY_MANAGER
+        ) {
+          existing.fieldSalesId = req.body.assignedToId;
+          existing.transferredToSales = true;
+          existing.transferredToSalesAt = existing.transferredToSalesAt || new Date();
+        }
         existing.assignmentHistory.push({
           fromUserId: prevAssignee as any,
           toUserId: req.body.assignedToId,
-          toUserName: target?.name || 'Sales Officer',
+          toUserName: target?.name || 'Team Member',
           method: 'MANUAL',
           assignedById: req.auth!.userId as any,
           assignedByName: actor?.name || 'Manager',
@@ -978,15 +1187,22 @@ crmRouter.patch(
         });
         await NotificationModel.create({
           recipientId: req.body.assignedToId,
-          title: `Lead Reassigned: ${existing.leadNumber || existing.name}`,
+          title: `Lead Assigned: ${existing.leadNumber || existing.name}`,
           message: `${existing.name} (${existing.phone}) was assigned to you.`,
           category: 'CRM',
-          actionUrl: `/crm?tab=leads&leadId=${existing._id}`,
+          actionUrl: `/crm?tab=TASKS&leadId=${existing._id}`,
         });
       }
 
       Object.assign(existing, req.body);
       await existing.save();
+
+      await ensureUniqueTaskForLead({
+        lead: existing,
+        actorId: req.auth!.userId,
+        actorName: actor?.name || 'User',
+        note: req.body.stageNote || `Lead stage is now ${existing.stage}`,
+      });
 
       await recordAuditLog({
         req,
@@ -1111,16 +1327,32 @@ crmRouter.post(
   requirePermission(MODULES.LEADS, PERMISSION_ACTIONS.UPDATE),
   async (req, res, next) => {
     try {
-      const { assignedToId, reason } = req.body;
-      if (!assignedToId) return next(new AppError('Target salesman is required', 400, 'ASSIGNEE_REQUIRED'));
+      const { assignedToId, reason, assignToSales, stage } = req.body;
+      if (!assignedToId) return next(new AppError('Target team member is required', 400, 'ASSIGNEE_REQUIRED'));
+
+      if (req.auth!.roleCode === ROLES.TELECALLER && String(assignedToId) !== String(req.auth!.userId)) {
+        return next(
+          new AppError(
+            'Telecallers can only assign leads to themselves one by one. CRM Manager handles team-wide assignment.',
+            403,
+            'TELECALLER_SELF_ASSIGN_ONLY',
+          ),
+        );
+      }
 
       const [lead, targetUser, actor] = await Promise.all([
         LeadModel.findOne({ _id: req.params.id, isDeleted: false }),
-        UserModel.findOne({ _id: assignedToId, isDeleted: false, isActive: true }).select('name email').lean(),
-        UserModel.findById(req.auth!.userId).select('name').lean(),
+        UserModel.findOne({ _id: assignedToId, isDeleted: false, isActive: true }).select('name email roleCode').lean(),
+        UserModel.findById(req.auth!.userId).select('name roleCode').lean(),
       ]);
       if (!lead) return next(new AppError('Lead not found', 404, 'LEAD_NOT_FOUND'));
-      if (!targetUser) return next(new AppError('Salesman not found or inactive', 404, 'ASSIGNEE_INACTIVE'));
+      if (!targetUser) return next(new AppError('Team member not found or inactive', 404, 'ASSIGNEE_INACTIVE'));
+
+      const isFieldSalesTarget =
+        assignToSales === true ||
+        [ROLES.SALESMAN, ROLES.SALES_OFFICER, ROLES.TERRITORY_MANAGER, ROLES.AREA_MANAGER].includes(
+          targetUser.roleCode as any,
+        );
 
       const prevId = lead.assignedToId ? String(lead.assignedToId) : undefined;
       if (prevId !== String(assignedToId)) {
@@ -1131,12 +1363,50 @@ crmRouter.post(
           method: 'MANUAL',
           assignedById: req.auth!.userId as any,
           assignedByName: actor?.name || 'Manager',
-          reason: reason || 'Manual Manager Assignment',
+          reason:
+            reason ||
+            (isFieldSalesTarget ? 'Assigned to Field Sales' : 'Assigned to Telecaller'),
           timestamp: new Date(),
         });
       }
       lead.assignedToId = assignedToId;
-      if (lead.stage === 'NEW' || lead.stage === 'UNASSIGNED') {
+      if (req.auth!.roleCode === ROLES.TELECALLER || !lead.ownerId) {
+        lead.ownerId = (req.auth!.roleCode === ROLES.TELECALLER ? assignedToId : req.auth!.userId) as any;
+      }
+      if (isFieldSalesTarget) {
+        lead.fieldSalesId = assignedToId;
+        lead.salesManagerId = req.auth!.userId as any;
+        lead.transferredToSales = true;
+        lead.transferredToSalesAt = new Date();
+        lead.confirmedAt = lead.confirmedAt || new Date();
+        lead.successDate = lead.successDate || new Date();
+      } else {
+        lead.telecallerId = assignedToId;
+      }
+
+      if (stage) {
+        if (stage !== lead.stage) {
+          lead.statusHistory.push({
+            fromStage: String(lead.stage),
+            toStage: String(stage),
+            changedById: req.auth!.userId as any,
+            changedByName: actor?.name || 'Manager',
+            note: `Assigned to ${targetUser.name}`,
+            timestamp: new Date(),
+          });
+          lead.stage = stage;
+        }
+      } else if (isFieldSalesTarget) {
+        lead.statusHistory.push({
+          fromStage: String(lead.stage),
+          toStage: 'TRANSFERRED_TO_SALES',
+          changedById: req.auth!.userId as any,
+          changedByName: actor?.name || 'Sales Manager',
+          note: `Assigned to field salesman ${targetUser.name}`,
+          timestamp: new Date(),
+        });
+        lead.stage = 'TRANSFERRED_TO_SALES';
+      } else if (lead.stage === 'NEW' || lead.stage === 'UNASSIGNED') {
         lead.statusHistory.push({
           fromStage: String(lead.stage),
           toStage: 'ASSIGNED',
@@ -1148,6 +1418,13 @@ crmRouter.post(
         lead.stage = 'ASSIGNED';
       }
       await lead.save();
+
+      await ensureUniqueTaskForLead({
+        lead,
+        actorId: req.auth!.userId,
+        actorName: actor?.name || 'Manager',
+        note: `Lead assigned to ${targetUser.name}`,
+      });
 
       await RoundRobinDistributionLogModel.create({
         mode: 'MANUAL',
@@ -1165,10 +1442,172 @@ crmRouter.post(
         title: `Lead Assigned: ${lead.leadNumber || lead.name}`,
         message: `${lead.name} (${lead.phone}) assigned to you by ${actor?.name || 'Manager'}.`,
         category: 'CRM',
-        actionUrl: `/crm?tab=leads&leadId=${lead._id}`,
+        actionUrl: `/crm?tab=TASKS&leadId=${lead._id}`,
       });
 
-      return sendSuccess(res, { ...lead.toObject(), assignedToName: targetUser.name }, 'Lead assigned');
+      return sendSuccess(
+        res,
+        {
+          ...lead.toObject(),
+          assignedToName: targetUser.name,
+          telecallerName: !isFieldSalesTarget ? targetUser.name : undefined,
+          fieldSalesName: isFieldSalesTarget ? targetUser.name : undefined,
+        },
+        'Lead assigned',
+      );
+    } catch (err) {
+      return next(err);
+    }
+  },
+);
+
+crmRouter.post(
+  '/crm/leads/:id/transfer-sales',
+  authenticate,
+  requirePermission(MODULES.LEADS, PERMISSION_ACTIONS.UPDATE),
+  async (req, res, next) => {
+    try {
+      const { fieldSalesId, stage, note } = req.body;
+      if (!fieldSalesId) {
+        return next(new AppError('Select a Field Salesman to assign', 400, 'FIELD_SALES_REQUIRED'));
+      }
+      const [lead, salesman, actor] = await Promise.all([
+        LeadModel.findOne({ _id: req.params.id, isDeleted: false }),
+        UserModel.findOne({ _id: fieldSalesId, isDeleted: false, isActive: true })
+          .select('name email roleCode')
+          .lean(),
+        UserModel.findById(req.auth!.userId).select('name').lean(),
+      ]);
+      if (!lead) return next(new AppError('Lead not found', 404, 'LEAD_NOT_FOUND'));
+      if (!salesman) return next(new AppError('Field salesman not found or inactive', 404, 'SALESMAN_INACTIVE'));
+
+      const prevStage = lead.stage;
+      const nextStage = stage || 'TRANSFERRED_TO_SALES';
+
+      lead.fieldSalesId = fieldSalesId as any;
+      lead.salesManagerId = req.auth!.userId as any;
+      lead.assignedToId = fieldSalesId as any;
+      lead.transferredToSales = true;
+      lead.transferredToSalesAt = new Date();
+      lead.confirmedAt = lead.confirmedAt || new Date();
+      lead.successDate = lead.successDate || new Date();
+      lead.stage = nextStage;
+
+      lead.statusHistory.push({
+        fromStage: String(prevStage),
+        toStage: nextStage,
+        changedById: req.auth!.userId as any,
+        changedByName: actor?.name || 'Sales Manager',
+        note: note || `Assigned to field salesman ${salesman.name}`,
+        timestamp: new Date(),
+      });
+      lead.assignmentHistory.push({
+        fromUserId: lead.telecallerId as any,
+        toUserId: fieldSalesId as any,
+        toUserName: salesman.name,
+        method: 'MANUAL',
+        assignedById: req.auth!.userId as any,
+        assignedByName: actor?.name || 'Sales Manager',
+        reason: note || 'Transferred from Telecaller to Field Sales',
+        timestamp: new Date(),
+      });
+
+      await lead.save();
+      await ensureUniqueTaskForLead({
+        lead,
+        actorId: req.auth!.userId,
+        actorName: actor?.name || 'Sales Manager',
+        note: `Field Salesman ${salesman.name} assigned`,
+      });
+
+      await NotificationModel.create({
+        recipientId: salesman._id,
+        title: `Field Lead Assigned: ${lead.leadNumber || lead.name}`,
+        message: `${lead.name} (${lead.phone}) confirmed by telecaller and assigned to you for field visit.`,
+        category: 'CRM',
+        actionUrl: `/crm?tab=TASKS&leadId=${lead._id}`,
+      });
+
+      return sendSuccess(
+        res,
+        {
+          ...lead.toObject(),
+          assignedToName: salesman.name,
+          fieldSalesName: salesman.name,
+          salesManagerName: actor?.name,
+        },
+        'Lead assigned to field salesman',
+      );
+    } catch (err) {
+      return next(err);
+    }
+  },
+);
+
+crmRouter.get(
+  '/crm/leads/:id/task',
+  authenticate,
+  requirePermission(MODULES.CRM_TASKS, PERMISSION_ACTIONS.VIEW),
+  async (req, res, next) => {
+    try {
+      const lead = await LeadModel.findOne({ _id: req.params.id, isDeleted: false })
+        .populate('assignedToId', 'name email phone')
+        .populate('telecallerId', 'name email')
+        .populate('fieldSalesId', 'name email')
+        .populate('salesManagerId', 'name')
+        .lean();
+      if (!lead) return next(new AppError('Lead not found', 404, 'LEAD_NOT_FOUND'));
+
+      let task = await CrmTaskModel.findOne({ leadId: lead._id, isDeleted: false })
+        .populate('assignedToId', 'name email')
+        .populate('createdById', 'name')
+        .lean();
+
+      if (!task) {
+        const created = await ensureUniqueTaskForLead({
+          lead,
+          actorId: req.auth!.userId,
+          actorName: 'CRM Workspace',
+        });
+        if (created) {
+          task = await CrmTaskModel.findById(created._id)
+            .populate('assignedToId', 'name email')
+            .populate('createdById', 'name')
+            .lean();
+        }
+      }
+
+      const assignee = lead.assignedToId as unknown as { _id?: unknown; name?: string } | null;
+      const tele = lead.telecallerId as unknown as { _id?: unknown; name?: string } | null;
+      const fsales = lead.fieldSalesId as unknown as { _id?: unknown; name?: string } | null;
+      const smgr = lead.salesManagerId as unknown as { _id?: unknown; name?: string } | null;
+      const taskAssignee = task?.assignedToId as unknown as { _id?: unknown; name?: string } | null;
+
+      return sendSuccess(res, {
+        lead: {
+          ...lead,
+          medium: lead.medium || resolveLeadMedium(lead.source),
+          assignedToId: assignee && '_id' in assignee ? String(assignee._id) : lead.assignedToId,
+          assignedToName: assignee?.name,
+          telecallerId: tele && '_id' in tele ? String(tele._id) : lead.telecallerId,
+          telecallerName: tele?.name,
+          fieldSalesId: fsales && '_id' in fsales ? String(fsales._id) : lead.fieldSalesId,
+          fieldSalesName: fsales?.name,
+          salesManagerId: smgr && '_id' in smgr ? String(smgr._id) : lead.salesManagerId,
+          salesManagerName: smgr?.name,
+        },
+        task: task
+          ? {
+              ...task,
+              leadId: String(lead._id),
+              leadNumber: lead.leadNumber,
+              leadName: lead.name,
+              assignedToId:
+                taskAssignee && '_id' in taskAssignee ? String(taskAssignee._id) : task.assignedToId,
+              assignedToName: taskAssignee?.name || assignee?.name,
+            }
+          : null,
+      });
     } catch (err) {
       return next(err);
     }
@@ -1289,8 +1728,14 @@ crmRouter.post(
       if (rows.length === 0) return next(new AppError('No leads provided for import', 400, 'EMPTY_IMPORT'));
 
       const useAutoAssign = Boolean(req.body.useAutoAssign);
+      const manualTelecallerId = req.body.assignedToId ? String(req.body.assignedToId) : undefined;
       const rule = await ensureDefaultRoundRobinRule();
       const actor = await UserModel.findById(req.auth!.userId).select('name').lean();
+      let manualTargetName: string | undefined;
+      if (manualTelecallerId) {
+        const u = await UserModel.findById(manualTelecallerId).select('name').lean();
+        manualTargetName = u?.name;
+      }
 
       let createdCount = 0;
       let skippedCount = 0;
@@ -1314,9 +1759,11 @@ crmRouter.post(
           continue;
         }
 
-        let assignedToId: string | undefined;
-        let assignedToName: string | undefined;
-        if (useAutoAssign && rule.isEnabled && !rule.isPaused) {
+        let assignedToId: string | undefined = manualTelecallerId;
+        let assignedToName: string | undefined = manualTargetName;
+        if (assignedToId) {
+          assignedCount += 1;
+        } else if (useAutoAssign && rule.isEnabled && !rule.isPaused) {
           const candidates = await findEligibleSalesmen({
             rule,
             leadLocation: {
@@ -1324,6 +1771,7 @@ crmRouter.post(
               area: row.area ? String(row.area) : undefined,
               territory: row.territory ? String(row.territory) : undefined,
             },
+            teamScope: 'TELECALLER',
           });
           const picked = await pickNextRoundRobinSalesman(String(rule._id), candidates);
           if (picked) {
@@ -1334,25 +1782,29 @@ crmRouter.post(
         }
 
         const leadNumber = await generateNextSequenceCode('LD', LeadModel, 'leadNumber');
-        await LeadModel.create({
+        const createdLead = await LeadModel.create({
           leadNumber,
           name,
           phone,
           email: row.email ? String(row.email).toLowerCase() : undefined,
           companyName: row.companyName ? String(row.companyName) : undefined,
+          address: row.address ? String(row.address) : undefined,
           city: row.city ? String(row.city) : undefined,
           state: row.state ? String(row.state) : undefined,
           region: row.region ? String(row.region) : undefined,
           area: row.area ? String(row.area) : undefined,
           territory: row.territory ? String(row.territory) : undefined,
+          productInterest: row.productInterest ? String(row.productInterest) : undefined,
           source: 'BULK_IMPORT',
+          medium: 'BULK_IMPORT',
           priority: row.priority || 'MEDIUM',
-          stage: assignedToId ? 'ASSIGNED' : 'UNASSIGNED',
+          stage: assignedToId ? 'ASSIGNED' : 'NEW',
           assignedToId,
+          telecallerId: assignedToId,
           createdById: req.auth!.userId,
           statusHistory: [
             {
-              toStage: assignedToId ? 'ASSIGNED' : 'UNASSIGNED',
+              toStage: assignedToId ? 'ASSIGNED' : 'NEW',
               changedById: req.auth!.userId,
               changedByName: actor?.name || 'Bulk Import',
               note: 'Imported via bulk upload',
@@ -1363,15 +1815,21 @@ crmRouter.post(
             ? [
                 {
                   toUserId: assignedToId,
-                  toUserName: assignedToName || 'Sales Officer',
-                  method: 'ROUND_ROBIN',
+                  toUserName: assignedToName || 'Telecaller',
+                  method: manualTelecallerId ? 'BULK' : 'ROUND_ROBIN',
                   assignedById: req.auth!.userId,
                   assignedByName: actor?.name || 'Bulk Import',
-                  reason: 'Bulk Import Round-Robin Assignment',
+                  reason: 'Bulk Import Telecaller Assignment',
                   timestamp: new Date(),
                 },
               ]
             : [],
+        });
+        await ensureUniqueTaskForLead({
+          lead: createdLead,
+          actorId: req.auth!.userId,
+          actorName: actor?.name || 'Bulk Import',
+          note: `Unique follow-up task created for imported lead ${leadNumber}`,
         });
         createdCount += 1;
       }
@@ -1389,9 +1847,25 @@ crmRouter.post(
   requirePermission(MODULES.LEADS, PERMISSION_ACTIONS.UPDATE),
   async (req, res, next) => {
     try {
+      if (req.auth!.roleCode === ROLES.TELECALLER) {
+        return next(
+          new AppError(
+            'Telecallers assign leads to themselves one by one. Bulk assignment is reserved for CRM / Sales Managers.',
+            403,
+            'TELECALLER_NO_BULK_ASSIGN',
+          ),
+        );
+      }
+
       const leadIds: string[] = Array.isArray(req.body.leadIds) ? req.body.leadIds : [];
       const mode: 'ROUND_ROBIN' | 'MANUAL' = req.body.mode === 'MANUAL' ? 'MANUAL' : 'ROUND_ROBIN';
       const manualUserId = req.body.assignedToId ? String(req.body.assignedToId) : undefined;
+      const manualUserIds: string[] = Array.isArray(req.body.assignedToIds)
+        ? req.body.assignedToIds.map(String).filter(Boolean)
+        : [];
+      const requestedStage = req.body.stage ? String(req.body.stage) : undefined;
+      const teamScope: 'TELECALLER' | 'FIELD_SALES' =
+        req.body.teamScope === 'FIELD_SALES' ? 'FIELD_SALES' : 'TELECALLER';
       const reason = req.body.reason ? String(req.body.reason) : undefined;
 
       if (leadIds.length === 0) {
@@ -1402,31 +1876,49 @@ crmRouter.post(
       const rule = req.body.ruleId
         ? await RoundRobinRuleModel.findById(req.body.ruleId)
         : await ensureDefaultRoundRobinRule();
-      if (!rule) return next(new AppError('Round-robin rule not found', 404, 'RULE_NOT_FOUND'));
+      if (!rule) return next(new AppError('Auto-assignment rule not found', 404, 'RULE_NOT_FOUND'));
 
       if (mode === 'ROUND_ROBIN' && rule.isPaused) {
-        return next(new AppError('Round-robin distribution is currently paused by manager', 400, 'ROUND_ROBIN_PAUSED'));
+        return next(new AppError('Auto-assignment is currently paused by manager', 400, 'ROUND_ROBIN_PAUSED'));
       }
+
+      const manualTargets =
+        manualUserIds.length > 0
+          ? await UserModel.find({ _id: { $in: manualUserIds }, isDeleted: false, isActive: true })
+              .select('name email roleCode')
+              .lean()
+          : manualUserId
+            ? await UserModel.find({ _id: manualUserId, isDeleted: false, isActive: true })
+                .select('name email roleCode')
+                .lean()
+            : [];
 
       const breakdownMap = new Map<string, { userId: string; name: string; email: string; count: number }>();
       let assignedCount = 0;
+      let multiIdx = 0;
 
       for (const id of leadIds) {
         const lead = await LeadModel.findOne({ _id: id, isDeleted: false });
         if (!lead) continue;
 
-        let chosen: { userId: string; name: string; email: string } | null = null;
+        let chosen: { userId: string; name: string; email: string; roleCode?: string } | null = null;
         if (mode === 'MANUAL') {
-          if (!manualUserId) return next(new AppError('Select a salesman for manual assignment', 400, 'ASSIGNEE_REQUIRED'));
-          const u = await UserModel.findOne({ _id: manualUserId, isDeleted: false, isActive: true })
-            .select('name email')
-            .lean();
-          if (!u) return next(new AppError('Selected salesman is inactive or missing', 400, 'ASSIGNEE_INACTIVE'));
-          chosen = { userId: String(u._id), name: u.name, email: u.email };
+          if (manualTargets.length === 0) {
+            return next(new AppError('Select at least one team member for assignment', 400, 'ASSIGNEE_REQUIRED'));
+          }
+          const picked = manualTargets[multiIdx % manualTargets.length];
+          multiIdx += 1;
+          chosen = {
+            userId: String(picked._id),
+            name: picked.name,
+            email: picked.email,
+            roleCode: picked.roleCode,
+          };
         } else {
           const candidates = await findEligibleSalesmen({
             rule,
             leadLocation: { region: lead.region, area: lead.area, territory: lead.territory },
+            teamScope,
           });
           chosen = await pickNextRoundRobinSalesman(String(rule._id), candidates);
         }
@@ -1434,9 +1926,42 @@ crmRouter.post(
         if (!chosen) continue;
 
         const prevId = lead.assignedToId ? String(lead.assignedToId) : undefined;
+        const isFieldAssign =
+          teamScope === 'FIELD_SALES' ||
+          chosen.roleCode === ROLES.SALESMAN ||
+          chosen.roleCode === ROLES.SALES_OFFICER;
+
         lead.assignedToId = chosen.userId as any;
-        if (lead.stage === 'NEW' || lead.stage === 'UNASSIGNED') {
-          lead.stage = 'ASSIGNED';
+        lead.ownerId = lead.ownerId || (req.auth!.userId as any);
+        if (isFieldAssign) {
+          lead.fieldSalesId = chosen.userId as any;
+          lead.salesManagerId = req.auth!.userId as any;
+          lead.transferredToSales = true;
+          lead.transferredToSalesAt = new Date();
+          lead.confirmedAt = lead.confirmedAt || new Date();
+          lead.successDate = lead.successDate || new Date();
+        } else {
+          lead.telecallerId = chosen.userId as any;
+        }
+
+        const nextStage =
+          requestedStage ||
+          (isFieldAssign
+            ? 'TRANSFERRED_TO_SALES'
+            : lead.stage === 'NEW' || lead.stage === 'UNASSIGNED'
+              ? 'ASSIGNED'
+              : lead.stage);
+
+        if (nextStage !== lead.stage) {
+          lead.statusHistory.push({
+            fromStage: String(lead.stage),
+            toStage: nextStage,
+            changedById: req.auth!.userId as any,
+            changedByName: actor?.name || 'Manager',
+            note: `Bulk updated & assigned to ${chosen.name}`,
+            timestamp: new Date(),
+          });
+          lead.stage = nextStage;
         }
         lead.assignmentHistory.push({
           fromUserId: prevId as any,
@@ -1445,10 +1970,22 @@ crmRouter.post(
           method: mode === 'ROUND_ROBIN' ? 'ROUND_ROBIN' : 'BULK',
           assignedById: req.auth!.userId as any,
           assignedByName: actor?.name || 'Manager',
-          reason: reason || (mode === 'ROUND_ROBIN' ? 'Round-Robin Distribution' : 'Bulk Assignment'),
+          reason:
+            reason ||
+            (isFieldAssign
+              ? 'Field Sales Assignment'
+              : mode === 'ROUND_ROBIN'
+                ? 'Auto Telecaller Distribution'
+                : 'Bulk Telecaller Assignment'),
           timestamp: new Date(),
         });
         await lead.save();
+        await ensureUniqueTaskForLead({
+          lead,
+          actorId: req.auth!.userId,
+          actorName: actor?.name || 'Manager',
+          note: `Assigned to ${chosen.name}`,
+        });
         assignedCount += 1;
 
         const entry = breakdownMap.get(chosen.userId) || {
@@ -1475,13 +2012,173 @@ crmRouter.post(
         await NotificationModel.create({
           recipientId: b.userId,
           title: `${b.count} Lead(s) Assigned`,
-          message: `${b.count} lead(s) distributed to you via ${mode === 'ROUND_ROBIN' ? 'Round-Robin' : 'Bulk Assignment'}.`,
+          message: `${b.count} lead(s) assigned to you.`,
           category: 'CRM',
-          actionUrl: '/crm?tab=leads',
+          actionUrl: '/crm?tab=TASKS',
         });
       }
 
       return sendSuccess(res, { assignedCount, log }, `Assigned ${assignedCount} lead(s)`);
+    } catch (err) {
+      return next(err);
+    }
+  },
+);
+
+// ============================================================================
+// Third-Party Lead Integration Medium (IndiaMART, TradeIndia, Meta Ads, API)
+// ============================================================================
+crmRouter.get(
+  '/crm/integrations',
+  authenticate,
+  requirePermission(MODULES.LEADS, PERMISSION_ACTIONS.VIEW),
+  async (_req, res, next) => {
+    try {
+      const counts = await LeadModel.aggregate([
+        { $match: { isDeleted: false, medium: 'THIRD_PARTY' } },
+        { $group: { _id: '$source', count: { $sum: 1 } } },
+      ]);
+      const countMap = new Map(counts.map((c) => [String(c._id), Number(c.count)]));
+      const providers = [
+        {
+          key: 'INDIAMART',
+          name: 'IndiaMART Lead Manager',
+          category: 'B2B Marketplace',
+          status: 'READY_FOR_WEBHOOK',
+          webhookPath: '/api/v1/crm/integrations/ingest',
+          leadCount: countMap.get('INDIAMART') || 0,
+          description: 'Sync buyer enquiries from IndiaMART CRM API directly into New leads.',
+        },
+        {
+          key: 'TRADEINDIA',
+          name: 'TradeIndia Leads',
+          category: 'B2B Marketplace',
+          status: 'READY_FOR_WEBHOOK',
+          webhookPath: '/api/v1/crm/integrations/ingest',
+          leadCount: countMap.get('TRADEINDIA') || 0,
+          description: 'Auto-capture TradeIndia product inquiries with product & address fields.',
+        },
+        {
+          key: 'META_ADS',
+          name: 'Facebook & Instagram Lead Ads',
+          category: 'Social Lead Forms',
+          status: 'READY_FOR_WEBHOOK',
+          webhookPath: '/api/v1/crm/integrations/ingest',
+          leadCount: countMap.get('META_ADS') || 0,
+          description: 'Connect Meta Lead Ads webhooks to receive campaign inquiries in real time.',
+        },
+        {
+          key: 'GOOGLE_ADS',
+          name: 'Google Ads Lead Extensions',
+          category: 'Search & YouTube',
+          status: 'READY_FOR_WEBHOOK',
+          webhookPath: '/api/v1/crm/integrations/ingest',
+          leadCount: countMap.get('GOOGLE_ADS') || 0,
+          description: 'Capture Google Search and YouTube ad lead form submissions.',
+        },
+        {
+          key: 'JUSTDIAL',
+          name: 'JustDial Enquiries',
+          category: 'Directory Portal',
+          status: 'READY_FOR_WEBHOOK',
+          webhookPath: '/api/v1/crm/integrations/ingest',
+          leadCount: countMap.get('JUSTDIAL') || 0,
+          description: 'Receive JustDial dairy feed buyer leads automatically.',
+        },
+        {
+          key: 'THIRD_PARTY_API',
+          name: 'Custom Partner Webhook API',
+          category: 'REST JSON Webhook',
+          status: 'ACTIVE',
+          webhookPath: '/api/v1/crm/integrations/ingest',
+          leadCount: countMap.get('THIRD_PARTY_API') || 0,
+          description: 'Generic webhook endpoint for future portals, IVR, or WhatsApp providers.',
+        },
+      ];
+      return sendSuccess(res, { providers });
+    } catch (err) {
+      return next(err);
+    }
+  },
+);
+
+crmRouter.post(
+  '/crm/integrations/ingest',
+  authenticate,
+  requirePermission(MODULES.LEADS, PERMISSION_ACTIONS.CREATE),
+  async (req, res, next) => {
+    try {
+      const name = String(req.body.name || '').trim();
+      const phone = String(req.body.phone || '').trim();
+      const source = String(req.body.source || 'THIRD_PARTY_API').toUpperCase();
+      if (!name || !phone) {
+        return next(new AppError('Lead name and phone are required', 400, 'VALIDATION_ERROR'));
+      }
+      const rule = await ensureDefaultRoundRobinRule();
+      const dup = await checkDuplicateLead({
+        phone,
+        email: req.body.email ? String(req.body.email) : undefined,
+        preventByPhone: rule.preventDuplicateByPhone,
+        preventByEmail: rule.preventDuplicateByEmail,
+      });
+      if (dup) {
+        return next(new AppError(`Duplicate lead already exists (${dup.leadNumber})`, 409, 'DUPLICATE_LEAD'));
+      }
+
+      const actor = await UserModel.findById(req.auth!.userId).select('name').lean();
+      const leadNumber = await generateNextSequenceCode('LD', LeadModel, 'leadNumber');
+      const assignedToId = req.body.assignedToId ? String(req.body.assignedToId) : undefined;
+      let assignedToName: string | undefined;
+      if (assignedToId) {
+        const t = await UserModel.findById(assignedToId).select('name').lean();
+        assignedToName = t?.name;
+      }
+
+      const created = await LeadModel.create({
+        leadNumber,
+        name,
+        phone,
+        email: req.body.email ? String(req.body.email).toLowerCase() : undefined,
+        companyName: req.body.companyName ? String(req.body.companyName) : undefined,
+        address: req.body.address ? String(req.body.address) : undefined,
+        city: req.body.city ? String(req.body.city) : undefined,
+        state: req.body.state ? String(req.body.state) : undefined,
+        region: req.body.region ? String(req.body.region) : undefined,
+        productInterest: req.body.productInterest ? String(req.body.productInterest) : undefined,
+        notes: req.body.notes ? String(req.body.notes) : undefined,
+        source,
+        medium: 'THIRD_PARTY',
+        integrationProvider: req.body.integrationProvider || source,
+        externalRefId: req.body.externalRefId ? String(req.body.externalRefId) : undefined,
+        priority: req.body.priority || 'HIGH',
+        stage: assignedToId ? 'ASSIGNED' : 'NEW',
+        assignedToId,
+        telecallerId: assignedToId,
+        createdById: req.auth!.userId,
+        statusHistory: [
+          {
+            toStage: assignedToId ? 'ASSIGNED' : 'NEW',
+            changedById: req.auth!.userId,
+            changedByName: actor?.name || 'Integration Engine',
+            note: `Received from third-party integration (${source})`,
+            timestamp: new Date(),
+          },
+        ],
+      });
+
+      await ensureUniqueTaskForLead({
+        lead: created,
+        actorId: req.auth!.userId,
+        actorName: actor?.name || 'Integration Engine',
+        note: `Created from ${source}`,
+      });
+
+      return sendSuccess(
+        res,
+        { ...created.toObject(), assignedToName, telecallerName: assignedToName },
+        'Third-party lead ingested',
+        201,
+      );
     } catch (err) {
       return next(err);
     }
@@ -1537,6 +2234,7 @@ crmRouter.get(
           isDeleted: false,
           roleCode: {
             $in: [
+              ROLES.TELECALLER,
               ROLES.SALESMAN,
               ROLES.SALES_OFFICER,
               ROLES.SALES_MANAGER,
@@ -1581,6 +2279,12 @@ crmRouter.get(
           : u.managerId
             ? String(u.managerId)
             : undefined;
+        const teamCategory: 'TELECALLER' | 'FIELD_SALES' | 'MANAGEMENT' =
+          u.roleCode === ROLES.TELECALLER
+            ? 'TELECALLER'
+            : u.roleCode === ROLES.CRM_MANAGER || u.roleCode === ROLES.NATIONAL_SALES_MANAGER
+              ? 'MANAGEMENT'
+              : 'FIELD_SALES';
         return {
           userId: uid,
           employeeId: emp ? String(emp._id) : undefined,
@@ -1589,7 +2293,8 @@ crmRouter.get(
           email: u.email,
           phone: u.phone,
           roleCode: u.roleCode,
-          department: emp?.department || 'Sales',
+          teamCategory,
+          department: emp?.department || (u.roleCode === ROLES.TELECALLER ? 'Telecalling' : 'Sales'),
           designation: emp?.designation || u.roleCode.replace(/_/g, ' '),
           managerId,
           managerName: managerId ? managerLookup.get(managerId) : undefined,
@@ -1601,13 +2306,17 @@ crmRouter.get(
           isActive: u.isActive && (emp ? emp.isActive : true),
           crmAssignmentEligible: emp ? emp.crmAssignmentEligible : u.isActive,
           assignedLeadsCount: userLeads.length,
-          convertedLeadsCount: userLeads.filter((l) => l.stage === 'WON').length,
+          convertedLeadsCount: userLeads.filter((l) => ['CONFIRMED', 'TRANSFERRED_TO_SALES', 'WON'].includes(String(l.stage))).length,
           pendingTasksCount: userTasks.filter((t) => ['NEW', 'PENDING', 'IN_PROGRESS', 'OVERDUE'].includes(t.status)).length,
           completedTasksCount: userTasks.filter((t) => t.status === 'COMPLETED').length,
           isPresentToday: presentSet.has(uid),
         };
       });
 
+      if (req.query.teamCategory) {
+        const cat = String(req.query.teamCategory).toUpperCase();
+        list = list.filter((s) => s.teamCategory === cat);
+      }
       if (req.query.region) {
         const rx = new RegExp(String(req.query.region), 'i');
         list = list.filter((s) => rx.test(s.region || ''));
@@ -1980,9 +2689,36 @@ crmRouter.post(
   validateBody(crmTaskSchema),
   async (req, res, next) => {
     try {
-      const taskNumber = await generateNextSequenceCode('TASK', CrmTaskModel, 'taskNumber');
       const actor = await UserModel.findById(req.auth!.userId).select('name').lean();
       const assignedToId = req.body.assignedToId || req.auth!.userId;
+
+      // Enforce 1 unique task per Lead ID
+      if (req.body.relatedType === 'LEAD' && req.body.leadId) {
+        const existingLeadTask = await CrmTaskModel.findOne({
+          leadId: req.body.leadId,
+          isDeleted: false,
+        });
+        if (existingLeadTask) {
+          if (req.body.title) existingLeadTask.title = req.body.title;
+          if (req.body.description) existingLeadTask.description = req.body.description;
+          if (req.body.remarks) existingLeadTask.remarks = req.body.remarks;
+          if (req.body.dueDate) existingLeadTask.dueDate = new Date(req.body.dueDate);
+          if (req.body.priority) existingLeadTask.priority = req.body.priority;
+          if (req.body.status) existingLeadTask.status = req.body.status;
+          if (assignedToId) existingLeadTask.assignedToId = assignedToId as any;
+          existingLeadTask.history.push({
+            action: 'TASK_UPDATED',
+            toStatus: existingLeadTask.status,
+            byName: actor?.name || 'User',
+            note: req.body.remarks || 'Updated unique lead task',
+            at: new Date(),
+          });
+          await existingLeadTask.save();
+          return sendSuccess(res, existingLeadTask, 'Unique lead task updated', 200);
+        }
+      }
+
+      const taskNumber = await generateNextSequenceCode('TASK', CrmTaskModel, 'taskNumber');
 
       const created = await CrmTaskModel.create({
         ...req.body,
@@ -2263,12 +2999,51 @@ crmRouter.patch(
 crmRouter.post('/enquiries', validateBody(enquirySchema), async (req, res, next) => {
   try {
     const created = await EnquiryModel.create(req.body);
+    // Sync website/app enquiry into Website & Manual Lead medium in NEW stage (avoid duplicate phone/email errors)
+    try {
+      const existingLead = await checkDuplicateLead({
+        phone: req.body.phone,
+        email: req.body.email,
+        preventByPhone: true,
+        preventByEmail: true,
+      });
+      if (!existingLead) {
+        const leadNumber = await generateNextSequenceCode('LD', LeadModel, 'leadNumber');
+        await LeadModel.create({
+          leadNumber,
+          name: req.body.name,
+          phone: req.body.phone,
+          email: req.body.email,
+          companyName: req.body.companyOrFarm,
+          farmOrBusinessName: req.body.companyOrFarm,
+          city: req.body.city,
+          state: req.body.state,
+          source: 'WEBSITE',
+          medium: 'WEBSITE_MANUAL',
+          leadCategory: req.body.type || 'GENERAL',
+          businessRequirement: req.body.message,
+          notes: req.body.message,
+          stage: 'NEW',
+          priority: req.body.type === 'DEALERSHIP' || req.body.type === 'BULK_ORDER' ? 'HIGH' : 'MEDIUM',
+          statusHistory: [
+            {
+              toStage: 'NEW',
+              changedByName: 'Website Form',
+              note: `Submitted via Website ${req.body.type || 'General'} Enquiry`,
+              timestamp: new Date(),
+            },
+          ],
+        });
+      }
+    } catch {
+      // Do not fail customer enquiry submission if lead sync hits any edge condition
+    }
     await NotificationModel.create({
       recipientRole: 'ADMIN',
       title: `New ${req.body.type} Enquiry`,
       message: `${req.body.name} submitted an enquiry.`,
       category: 'SYSTEM',
-      actionUrl: '/crm?tab=enquiries',
+      actionUrl: '/crm?tab=CUSTOMERS',
     });
     return sendSuccess(res, created, 'Enquiry submitted successfully', 201);
   } catch (err) {

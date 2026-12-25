@@ -18,9 +18,13 @@ import {
   LayoutDashboard,
   LogOut,
   MapPin,
+  Maximize2,
   Menu,
+  Minimize2,
   Moon,
   Package,
+  PanelLeftClose,
+  PanelLeftOpen,
   Search,
   Shield,
   ShoppingCart,
@@ -28,6 +32,7 @@ import {
   Sun,
   Tag,
   Tractor,
+  TrendingUp,
   X,
 } from 'lucide-react';
 import { MODULES, ModuleCode } from '@holstein/constants';
@@ -35,6 +40,7 @@ import { hasPermission } from '@holstein/shared-utils';
 import { useAdminAuthStore } from '@/store/adminAuthStore';
 import { HolsteinAdminLogo } from '@/components/HolsteinAdminLogo';
 import { adminApiClient } from '@/lib/api';
+import { formatLabel } from '@/lib/formatLabel';
 
 interface NavItem {
   href: string;
@@ -53,15 +59,17 @@ const NAV_ITEMS: NavItem[] = [
   { href: '/milk-quality', label: 'Quality Management', module: MODULES.MILK_QUALITY, icon: FlaskConical },
   { href: '/products', label: 'Products & Inventory', module: MODULES.PRODUCTS, icon: Package },
   { href: '/orders', label: 'Orders & Payments', module: MODULES.ORDERS, icon: ShoppingCart },
-  { href: '/crm', label: 'Advanced CRM & Leads', module: MODULES.LEADS, icon: ClipboardList },
+  { href: '/crm', label: 'CRM & Leads', module: MODULES.LEADS, icon: ClipboardList },
+  { href: '/sales', label: 'Sales Management', module: MODULES.SALES_VISITS, icon: TrendingUp },
   { href: '/hrm', label: 'HRM & Attendance', module: MODULES.ATTENDANCE, icon: Briefcase },
   { href: '/offers', label: 'Offers & Popups', module: MODULES.PROMOTIONS, icon: Tag },
-  { href: '/cms', label: 'Website CMS', module: MODULES.CMS, icon: FileText },
-  { href: '/users', label: 'Users, Roles & RBAC', module: MODULES.USERS, icon: Shield },
-  { href: '/audit-logs', label: 'Audit Logs', module: MODULES.AUDIT_LOGS, icon: History },
+  { href: '/cms', label: 'CMS', module: MODULES.CMS, icon: FileText },
+  { href: '/users', label: 'Users & Permissions', module: MODULES.USERS, icon: Shield },
+  { href: '/audit-logs', label: 'Deleted Items & Logs', module: MODULES.AUDIT_LOGS, icon: History },
 ];
 
 const THEME_STORAGE_KEY = 'holstein_admin_theme';
+const SIDEBAR_STORAGE_KEY = 'holstein_admin_sidebar_collapsed';
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -69,6 +77,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const queryClient = useQueryClient();
   const { user, isHydrated, logout } = useAdminAuthStore();
   const [collapsed, setCollapsed] = useState(false);
+  const [isFullScreen, setIsFullScreen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
@@ -83,7 +92,55 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     } else {
       document.documentElement.classList.remove('dark');
     }
+    if (window.localStorage.getItem(SIDEBAR_STORAGE_KEY) === 'true') {
+      setCollapsed(true);
+    }
   }, []);
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const handleFsChange = () => {
+      if (!document.fullscreenElement) {
+        // Keep workspace state in sync if user presses browser ESC to leave native fullscreen
+        setIsFullScreen((prev) => prev);
+      }
+    };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && isFullScreen) {
+        setIsFullScreen(false);
+      }
+    };
+    document.addEventListener('fullscreenchange', handleFsChange);
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('fullscreenchange', handleFsChange);
+      document.removeEventListener('keydown', handleKey);
+    };
+  }, [isFullScreen]);
+
+  const toggleFullScreen = () => {
+    setIsFullScreen((prev) => {
+      const next = !prev;
+      if (typeof document !== 'undefined') {
+        if (next && !document.fullscreenElement) {
+          document.documentElement.requestFullscreen?.().catch(() => undefined);
+        } else if (!next && document.fullscreenElement) {
+          document.exitFullscreen?.().catch(() => undefined);
+        }
+      }
+      return next;
+    });
+  };
+
+  const toggleSidebar = () => {
+    setCollapsed((prev) => {
+      const next = !prev;
+      if (typeof window !== 'undefined') {
+        window.localStorage.setItem(SIDEBAR_STORAGE_KEY, next ? 'true' : 'false');
+      }
+      return next;
+    });
+  };
 
   const toggleTheme = (next: 'light' | 'dark') => {
     setTheme(next);
@@ -166,7 +223,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
   const renderSidebarInner = (isCollapsedView: boolean) => (
     <>
-      <div className="flex items-center justify-center border-b border-[#EAE0CA] px-4 py-5 dark:border-[#1E262F]">
+      <div className="flex items-center justify-center border-b border-[#EAE0CA] px-4 py-4 dark:border-[#1E262F]">
         <HolsteinAdminLogo variant="sidebar" collapsed={isCollapsedView} />
       </div>
 
@@ -179,6 +236,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             <Link
               key={item.href}
               href={item.href}
+              title={item.label}
               className={`group flex items-center justify-between rounded-xl px-3.5 py-2.5 text-[13px] font-medium transition ${
                 active
                   ? 'bg-gradient-to-r from-[#C89F4E] to-[#AC8134] font-semibold text-white shadow-sm'
@@ -242,18 +300,16 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   );
 
   return (
-    <div className="flex min-h-screen bg-[#FAF6EC] text-gray-900 transition-colors dark:bg-[#0B0F13] dark:text-slate-100">
-      {/* Desktop Sidebar */}
-      <aside
-        className={`${
-          collapsed ? 'w-20' : 'w-64'
-        } sticky top-0 hidden h-screen shrink-0 flex-col border-r border-[#E8DEC8] bg-[#FBF8F0] transition-all duration-200 dark:border-[#1E262F] dark:bg-[#0F1418] lg:flex`}
-      >
-        {renderSidebarInner(collapsed)}
-      </aside>
+    <div className="flex min-h-screen w-full bg-[#FAF6EC] text-gray-900 transition-colors dark:bg-[#0B0F13] dark:text-slate-100">
+      {/* Desktop Sidebar — Completely hidden when collapsed or in Full Screen mode */}
+      {!collapsed && !isFullScreen && (
+        <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-[#E8DEC8] bg-[#FBF8F0] transition-all duration-200 dark:border-[#1E262F] dark:bg-[#0F1418] lg:flex">
+          {renderSidebarInner(false)}
+        </aside>
+      )}
 
       {/* Mobile Drawer Sidebar */}
-      {mobileOpen && (
+      {mobileOpen && !isFullScreen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
           <div
             className="fixed inset-0 bg-black/50 backdrop-blur-xs"
@@ -273,27 +329,46 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         </div>
       )}
 
-      {/* Main Content Area */}
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-[#E8DEC8] bg-white/95 px-4 py-3 backdrop-blur dark:border-[#1F2730] dark:bg-[#12171D]/95 sm:px-6">
-          <div className="flex flex-1 items-center gap-3">
-            <button
-              type="button"
-              onClick={() => setMobileOpen(true)}
-              className="rounded-lg p-2 text-gray-600 hover:bg-[#FAF5E8] dark:text-slate-300 dark:hover:bg-white/5 lg:hidden"
-              aria-label="Open Navigation"
-            >
-              <Menu className="h-5 w-5" />
-            </button>
+      {/* Floating Exit Full Screen Pill when Full Screen Mode is active on any route */}
+      {isFullScreen && (
+        <button
+          type="button"
+          onClick={toggleFullScreen}
+          className="fixed right-4 top-3 z-50 inline-flex items-center gap-2 rounded-full border border-[#C89F4E]/50 bg-white/95 px-4 py-2 text-xs font-bold text-gray-900 shadow-xl backdrop-blur transition hover:bg-[#FDF3DB] dark:border-[#C89F4E]/40 dark:bg-[#141A20]/95 dark:text-white dark:hover:bg-[#1F2730]"
+        >
+          <Minimize2 className="h-3.5 w-3.5 text-[#A57C36]" />
+          Exit Full Screen
+        </button>
+      )}
 
-            <button
-              type="button"
-              onClick={() => setCollapsed((c) => !c)}
-              className="hidden rounded-lg p-2 text-gray-600 hover:bg-[#FAF5E8] dark:text-slate-300 dark:hover:bg-white/5 lg:inline-flex"
-              aria-label="Toggle Sidebar"
-            >
-              <Menu className="h-5 w-5" />
-            </button>
+      {/* Main Content Area */}
+      <div className="flex min-h-screen min-w-0 flex-1 flex-col">
+        {!isFullScreen && (
+          <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-[#E8DEC8] bg-white/95 px-4 py-3 backdrop-blur dark:border-[#1F2730] dark:bg-[#12171D]/95 sm:px-6">
+            <div className="flex flex-1 items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setMobileOpen(true)}
+                className="rounded-lg p-2 text-gray-600 hover:bg-[#FAF5E8] dark:text-slate-300 dark:hover:bg-white/5 lg:hidden"
+                aria-label="Open Navigation"
+              >
+                <Menu className="h-5 w-5" />
+              </button>
+
+              <button
+                type="button"
+                onClick={toggleSidebar}
+                title={collapsed ? 'Show Left Sidebar' : 'Hide Left Sidebar'}
+                className="hidden items-center gap-1.5 rounded-lg border border-[#E8DEC8] bg-[#FAF5E8] px-3 py-1.5 text-xs font-bold text-gray-700 transition hover:bg-[#EFE7D4] dark:border-[#28323D] dark:bg-[#192028] dark:text-slate-200 dark:hover:bg-white/10 lg:inline-flex"
+                aria-label="Toggle Left Sidebar"
+              >
+                {collapsed ? (
+                  <PanelLeftOpen className="h-4 w-4 text-[#A57C36]" />
+                ) : (
+                  <PanelLeftClose className="h-4 w-4 text-[#A57C36]" />
+                )}
+                <span>{collapsed ? 'Show Sidebar' : 'Hide Sidebar'}</span>
+              </button>
 
             {/* Quick Search Pill matching mockup */}
             <div className="relative hidden w-full max-w-xs sm:block">
@@ -339,6 +414,15 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className="flex items-center gap-2.5 sm:gap-3.5">
+            <button
+              type="button"
+              onClick={toggleFullScreen}
+              title="Open Current Section in Full Screen"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#E8DEC8] bg-[#FAF5E8] px-3 py-1.5 text-xs font-bold text-gray-800 transition hover:bg-[#EFE7D4] dark:border-[#28323D] dark:bg-[#192028] dark:text-slate-200 dark:hover:bg-white/10"
+            >
+              <Maximize2 className="h-3.5 w-3.5 text-[#A57C36]" />
+              <span className="hidden sm:inline">Full Screen</span>
+            </button>
             {canUseAttendance && (() => {
               const att = hrmQuick?.myTodayAttendance;
               const isPunchedIn = Boolean(att?.checkInTime && !att?.checkOutTime);
@@ -465,14 +549,15 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               <div className="hidden text-right sm:block">
                 <div className="text-xs font-bold text-gray-900 dark:text-white">{user.name}</div>
                 <div className="text-[11px] text-gray-500 dark:text-slate-400">
-                  {user.roleCode.replace(/_/g, ' ')}
+                  {formatLabel(user.roleCode)}
                 </div>
               </div>
             </div>
           </div>
-        </header>
+          </header>
+        )}
 
-        <main className="flex-1 p-4 sm:p-6">{children}</main>
+        <main className="flex min-w-0 flex-1 flex-col p-4 sm:p-5">{children}</main>
       </div>
     </div>
   );

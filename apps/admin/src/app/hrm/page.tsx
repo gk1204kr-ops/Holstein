@@ -18,10 +18,10 @@ import {
   X,
 } from 'lucide-react';
 import {
-  Bar,
-  BarChart,
   CartesianGrid,
   Legend,
+  Line,
+  LineChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -32,6 +32,7 @@ import type { AttendanceRecordDTO, EmployeeDTO } from '@holstein/shared-types';
 import { adminApiClient } from '@/lib/api';
 import { DataTable } from '@/components/DataTable';
 import { downloadCsvExport } from '@/lib/exportCsv';
+import { formatCodeLabel, formatLabel } from '@/lib/formatLabel';
 import { EmployeesAndOrgTab, LeaveAndHolidayTab } from '@/components/hrm/HrmSections';
 import { assertOrThrow } from '@/lib/validation';
 
@@ -159,8 +160,8 @@ export default function AdminHrmPage() {
       cell: ({ row }) => (
         <div>
           <div className="font-bold text-gray-900 dark:text-white">{row.original.employeeName}</div>
-          <div className="text-[10px] text-gray-500">
-            {row.original.employeeCode} • {row.original.department}
+          <div className="text-[10px] text-gray-500 dark:text-slate-400">
+            {formatCodeLabel(row.original.employeeCode)} • {row.original.department}
           </div>
         </div>
       ),
@@ -187,21 +188,23 @@ export default function AdminHrmPage() {
         <span
           className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
             row.original.status === 'PRESENT'
-              ? 'bg-emerald-100 text-emerald-800'
-              : row.original.status === 'LATE'
-                ? 'bg-amber-100 text-amber-800'
-                : row.original.status === 'REGULARIZATION_PENDING'
-                  ? 'bg-blue-100 text-blue-800'
-                  : 'bg-gray-100 text-gray-700'
+              ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300'
+              : row.original.status === 'HALF_DAY' || row.original.status === 'LATE'
+                ? 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300'
+                : row.original.status === 'ABSENT'
+                  ? 'bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-300'
+                  : row.original.status === 'REGULARIZATION_PENDING'
+                    ? 'bg-blue-100 text-blue-800 dark:bg-blue-500/20 dark:text-blue-300'
+                    : 'bg-gray-100 text-gray-700 dark:bg-slate-700 dark:text-slate-200'
           }`}
         >
-          {row.original.status}
+          {formatLabel(row.original.status)}
         </span>
       ),
     },
     {
       id: 'actions',
-      header: 'Regularization',
+      header: 'Correction',
       cell: ({ row }) => {
         const cr = row.original.correctionRequest;
         if (cr?.status === 'PENDING') {
@@ -230,9 +233,9 @@ export default function AdminHrmPage() {
           <button
             type="button"
             onClick={() => setCorrectionTarget(row.original)}
-            className="rounded-lg border border-[#E6DEC8] px-2.5 py-1 text-[10px] font-bold text-[#8F6828] hover:bg-[#FDF3DB]"
+            className="rounded-lg border border-[#E6DEC8] bg-white px-2.5 py-1 text-[10px] font-bold text-[#8F6828] hover:bg-[#FDF3DB] dark:border-[#2D3844] dark:bg-[#192028] dark:text-[#E3B968] dark:hover:bg-[#242E38]"
           >
-            Request Fix
+            Request Correction
           </button>
         );
       },
@@ -243,7 +246,7 @@ export default function AdminHrmPage() {
   const isPunchedIn = Boolean(myAtt?.checkInTime && !myAtt?.checkOutTime);
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-1 flex-col space-y-5">
       {/* Header & Self Punch Controls */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
@@ -290,7 +293,7 @@ export default function AdminHrmPage() {
       {/* Navigation Tabs */}
       <div className="flex flex-wrap gap-2 border-b border-[#E6DEC8] pb-3 dark:border-[#242E38]">
         {[
-          { id: 'DASHBOARD', label: 'HRM Home Summary', icon: BarChart3 },
+          { id: 'DASHBOARD', label: 'HR & Attendance Summary', icon: BarChart3 },
           { id: 'ATTENDANCE', label: `Attendance & CSV (${attendance.length})`, icon: Clock },
           { id: 'EMPLOYEES', label: `Employees & Org (${employees.length})`, icon: Users },
           { id: 'LEAVES', label: 'Leave & Holiday Calendar', icon: CalendarDays },
@@ -326,7 +329,7 @@ export default function AdminHrmPage() {
               { label: 'Present Today', value: dashboard.summary.presentToday, sub: `${dashboard.summary.attendancePercentage}% attendance rate` },
               { label: 'Absent / On Leave', value: `${dashboard.summary.absentToday} / ${dashboard.summary.onLeaveToday}`, sub: 'Daily coverage' },
               { label: 'Late / Early Out', value: `${dashboard.summary.lateArrivalsToday} / ${dashboard.summary.earlyCheckoutsToday}`, sub: 'Shift adherence' },
-              { label: 'Pending Leave Requests', value: dashboard.summary.pendingLeaveRequests, sub: `${dashboard.summary.pendingRegularizations} attendance fixes` },
+              { label: 'Pending Leave Requests', value: dashboard.summary.pendingLeaveRequests, sub: `${dashboard.summary.pendingRegularizations} correction requests` },
               { label: 'My Today Punch', value: isPunchedIn ? 'Punched In' : myAtt?.outFormatted ? myAtt.durationFormatted : 'Not Punched', sub: myAtt?.inFormatted ? `In at ${myAtt.inFormatted}` : 'Tap Check In above' },
             ].map((k) => (
               <div key={k.label} className="rounded-2xl border border-[#E6DEC8] bg-white p-4 shadow-xs dark:border-[#242E38] dark:bg-[#141A20]">
@@ -337,33 +340,53 @@ export default function AdminHrmPage() {
             ))}
           </div>
 
-          {/* TrackWick Summary Widgets Grid: Attendance Chart + Birthdays + Holidays + Leave + Anniversaries */}
-          <div className="grid gap-5 lg:grid-cols-3">
-            {/* Month-to-Date Attendance Bar Chart */}
-            <div className="rounded-2xl border border-[#E6DEC8] bg-white p-5 shadow-sm dark:border-[#242E38] dark:bg-[#141A20]">
-              <div className="mb-3 flex items-center justify-between gap-2">
-                <h3 className="text-sm font-bold">Attendance (Month to Date)</h3>
-                <input
-                  type="month"
-                  value={monthFilter}
-                  onChange={(e) => setMonthFilter(e.target.value)}
-                  className="rounded-lg border border-[#E6DEC8] bg-[#FAF8F3] px-2 py-1 text-xs"
-                />
+          {/* Attendance Line Chart spanning full width for clear day-by-day readability */}
+          <div className="rounded-2xl border border-[#E6DEC8] bg-white p-5 shadow-sm dark:border-[#242E38] dark:bg-[#141A20]">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-bold text-gray-900 dark:text-white">Daily Attendance Trend (Month to Date)</h3>
+                <p className="text-[11px] text-gray-500 dark:text-slate-400">Shows daily Present vs Absent staff count across the selected month</p>
               </div>
-              <div className="h-56">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={dashboard.attendanceTrend}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#EFE9D8" />
-                    <XAxis dataKey="label" tick={{ fontSize: 10 }} />
-                    <YAxis tick={{ fontSize: 10 }} />
-                    <Tooltip />
-                    <Legend />
-                    <Bar dataKey="present" name="Present" fill="#10B981" stackId="a" />
-                    <Bar dataKey="absent" name="Absent" fill="#EF4444" stackId="a" />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
+              <input
+                type="month"
+                value={monthFilter}
+                onChange={(e) => setMonthFilter(e.target.value)}
+                className="rounded-lg border border-[#E6DEC8] bg-[#FAF8F3] px-2.5 py-1.5 text-xs dark:border-[#2D3844] dark:bg-[#192028] dark:text-slate-200"
+              />
             </div>
+            <div className="h-64">
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={dashboard.attendanceTrend} margin={{ top: 10, right: 20, left: 0, bottom: 5 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#EFE9D8" />
+                  <XAxis dataKey="label" tick={{ fontSize: 11 }} minTickGap={20} />
+                  <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
+                  <Tooltip />
+                  <Legend />
+                  <Line
+                    type="linear"
+                    dataKey="present"
+                    name="Present Staff"
+                    stroke="#10B981"
+                    strokeWidth={2.5}
+                    dot={{ r: 3.5, fill: '#10B981', strokeWidth: 1.5, stroke: '#FFFFFF' }}
+                    activeDot={{ r: 6 }}
+                  />
+                  <Line
+                    type="linear"
+                    dataKey="absent"
+                    name="Absent Staff"
+                    stroke="#EF4444"
+                    strokeWidth={2.5}
+                    dot={{ r: 3.5, fill: '#EF4444', strokeWidth: 1.5, stroke: '#FFFFFF' }}
+                    activeDot={{ r: 6 }}
+                  />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+
+          {/* Birthdays + Anniversaries + Holidays + Leave Summary */}
+          <div className="grid gap-5 lg:grid-cols-2">
 
             {/* Birthdays & Work Anniversaries */}
             <div className="space-y-4">
@@ -482,7 +505,7 @@ export default function AdminHrmPage() {
       {/* TAB 2: ATTENDANCE RECORD & CSV EXPORT MODAL                         */}
       {/* =================================================================== */}
       {tab === 'ATTENDANCE' && (
-        <div className="space-y-4">
+        <div className="flex flex-1 flex-col space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-base font-bold">Attendance Details &amp; Monthly Records</h2>
             <button
@@ -509,7 +532,7 @@ export default function AdminHrmPage() {
                 </select>
                 <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="rounded-xl border border-[#E6DEC8] bg-[#FAF8F3] px-2.5 py-2 text-xs">
                   <option value="">All Status</option>
-                  {ATTENDANCE_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
+                  {ATTENDANCE_STATUSES.map((s) => <option key={s} value={s}>{formatLabel(s)}</option>)}
                 </select>
                 <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="rounded-xl border border-[#E6DEC8] bg-[#FAF8F3] px-2.5 py-1.5 text-xs" />
                 <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="rounded-xl border border-[#E6DEC8] bg-[#FAF8F3] px-2.5 py-1.5 text-xs" />
@@ -570,7 +593,7 @@ export default function AdminHrmPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4">
           <div className="w-full max-w-md rounded-2xl border border-[#E6DEC8] bg-white p-5 text-xs shadow-xl dark:border-[#242E38] dark:bg-[#141A20]">
             <div className="mb-3 flex items-center justify-between border-b border-[#EFE9D8] pb-2">
-              <h3 className="text-sm font-bold">Request Attendance Regularization ({correctionTarget.displayDate})</h3>
+              <h3 className="text-sm font-bold">Request Attendance Correction ({correctionTarget.displayDate})</h3>
               <button type="button" onClick={() => setCorrectionTarget(null)}><X className="h-4 w-4" /></button>
             </div>
             <textarea

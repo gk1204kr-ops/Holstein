@@ -91,14 +91,14 @@ export default function MilkCollectionPage() {
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-1 flex-col space-y-5">
       <div>
         <h1 className="text-2xl font-bold text-gray-900">Milk Collection Platform</h1>
         <p className="text-xs text-gray-600">Track, manage & record morning and evening milk collection from farms & centers.</p>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="lg:col-span-2">
+      <div className="grid flex-1 gap-6 lg:grid-cols-3">
+        <div className="flex flex-col lg:col-span-2">
           <DataTable columns={columns} data={collections} searchPlaceholder="Search milk entries..." />
         </div>
 

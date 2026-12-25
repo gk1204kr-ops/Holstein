@@ -706,48 +706,48 @@ export default function AdminCmsPage() {
   const currentHeroSlide = sectionForm.heroBanners[activeSlideIdx] || sectionForm.heroBanners[0];
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-1 flex-col space-y-5">
       {/* Header Bar */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
-            Page-Wise Website CMS
+            CMS Content Management System
           </h1>
-          <p className="text-xs text-gray-600 dark:text-slate-400">
-            Choose a website page, pick any section matching the website heading, and update content or images live.
+          <p className="text-sm text-gray-600 dark:text-slate-400">
+            Select a website page and section below to edit text, images, and cards. Use <strong>Full Screen</strong> or <strong>Hide Sidebar</strong> at the top for an expanded view.
           </p>
         </div>
 
-        {/* Clean 2-Tab Switch (Page Sections vs Testimonials; zero separate Hero & Promo Banners tab) */}
+        {/* Clean 2-Tab Switch */}
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => setActiveTab('SECTIONS')}
-            className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold transition ${
+            className={`inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-bold transition ${
               activeTab === 'SECTIONS'
                 ? 'bg-gradient-to-r from-[#C89F4E] to-[#AC8134] text-white shadow-sm'
                 : 'border border-[#E6DEC8] bg-white text-gray-700 hover:bg-[#F5EEDB] dark:border-[#242E38] dark:bg-[#141A20] dark:text-slate-200 dark:hover:bg-white/10'
             }`}
           >
-            <Layers className="h-3.5 w-3.5" /> Page Sections
+            <Layers className="h-4 w-4" /> Website Sections
           </button>
           <button
             type="button"
             onClick={() => setActiveTab('TESTIMONIALS')}
-            className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold transition ${
+            className={`inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-bold transition ${
               activeTab === 'TESTIMONIALS'
                 ? 'bg-gradient-to-r from-[#C89F4E] to-[#AC8134] text-white shadow-sm'
                 : 'border border-[#E6DEC8] bg-white text-gray-700 hover:bg-[#F5EEDB] dark:border-[#242E38] dark:bg-[#141A20] dark:text-slate-200 dark:hover:bg-white/10'
             }`}
           >
-            <Video className="h-3.5 w-3.5" /> Testimonials ({testimonials.length})
+            <Video className="h-4 w-4" /> Video Testimonials ({testimonials.length})
           </button>
         </div>
       </div>
 
       {feedback && (
         <div
-          className={`flex items-center justify-between rounded-xl border px-4 py-3 text-xs font-medium ${
+          className={`flex items-center justify-between rounded-xl border px-4 py-3 text-sm font-medium ${
             feedback.type === 'success'
               ? 'border-green-200 bg-green-50 text-green-800 dark:border-green-800/50 dark:bg-green-950/30 dark:text-green-200'
               : 'border-red-200 bg-red-50 text-red-700 dark:border-red-800/50 dark:bg-red-950/30 dark:text-red-200'
@@ -761,133 +761,104 @@ export default function AdminCmsPage() {
       )}
 
       {/* ===================================================================== */}
-      {/* TAB 1: PAGE-WISE WEBSITE CMS                                          */}
+      {/* TAB 1: PAGE-WISE WEBSITE CMS (SPACIOUS FULL-WIDTH LAYOUT)             */}
       {/* ===================================================================== */}
       {activeTab === 'SECTIONS' && (
-        <div className="space-y-5">
-          {/* Website Page Selector Pills */}
-          <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-[#E6DEC8] bg-white p-3 shadow-sm dark:border-[#242E38] dark:bg-[#141A20]">
-            <span className="inline-flex items-center gap-1.5 px-2 text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-slate-400">
-              <Globe className="h-3.5 w-3.5 text-[#A57C36]" /> Website Page:
-            </span>
-            {CMS_PAGE_GROUPS.map((group) => {
-              const active = group.pageId === selectedPageId;
-              return (
-                <button
-                  key={group.pageId}
-                  type="button"
-                  onClick={() => {
-                    setSelectedPageId(group.pageId);
-                    setSectionFilter('');
-                    if (!group.sections.some((s) => s.key === selectedKey)) {
-                      setSelectedKey(group.sections[0].key);
-                    }
-                  }}
-                  className={`rounded-xl px-3.5 py-2 text-xs font-bold transition ${
-                    active
-                      ? 'bg-[#1E5B32] text-white shadow-sm'
-                      : 'bg-[#FAF8F3] text-gray-700 hover:bg-[#EFE7D4] dark:bg-[#192028] dark:text-slate-200 dark:hover:bg-white/10'
-                  }`}
-                >
-                  {group.pageLabel} ({group.sections.length})
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="grid gap-6 lg:grid-cols-12">
-            {/* Left Sidebar: Exact Matching Website Sections for Selected Page */}
-            <div className="lg:col-span-4 xl:col-span-3">
-              <div className="rounded-2xl border border-[#E6DEC8] bg-white p-4 shadow-sm dark:border-[#242E38] dark:bg-[#141A20]">
-                <div className="mb-3 flex items-center justify-between gap-2">
-                  <h2 className="text-sm font-bold text-gray-900 dark:text-white">
-                    {currentPageGroup.pageLabel} Sections
-                  </h2>
-                  <span className="rounded-full bg-[#FDF3DB] px-2 py-0.5 text-[10px] font-bold text-[#8F6828] dark:bg-white/10 dark:text-[#E5BD6B]">
-                    {visiblePageSections.length}
-                  </span>
-                </div>
-
-                <input
-                  type="search"
-                  value={sectionFilter}
-                  onChange={(e) => setSectionFilter(e.target.value)}
-                  placeholder={`Search in ${currentPageGroup.pageLabel}...`}
-                  className="mb-3 w-full rounded-xl border border-[#E6DEC8] bg-[#FAF8F3] px-3 py-2 text-xs outline-none focus:border-[#A57C36] dark:border-[#2D3844] dark:bg-[#192028] dark:text-slate-100"
-                />
-
-                {/* Mobile Quick Selector */}
-                <div className="mb-2 lg:hidden">
-                  <select
-                    aria-label="Select Website Section"
-                    value={selectedKey}
-                    onChange={(e) => setSelectedKey(e.target.value as SectionKey)}
-                    className="w-full rounded-xl border border-[#E6DEC8] bg-[#FAF8F3] px-3 py-2 text-xs font-semibold dark:border-[#2D3844] dark:bg-[#192028] dark:text-slate-100"
-                  >
-                    {visiblePageSections.map((sec) => (
-                      <option key={sec.key} value={sec.key}>
-                        {sec.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="hidden max-h-[650px] space-y-1.5 overflow-y-auto pr-1 lg:block">
-                  {visiblePageSections.map((sec) => {
-                    const isActive = selectedKey === sec.key;
-                    const savedDoc = sections.find((s) => s.sectionKey === sec.key);
-                    return (
-                      <button
-                        key={sec.key}
-                        type="button"
-                        onClick={() => {
-                          setSelectedKey(sec.key);
-                          setFeedback(null);
-                        }}
-                        className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left text-xs font-semibold transition ${
-                          isActive
-                            ? 'bg-gradient-to-r from-[#C89F4E] to-[#A67C36] text-white shadow-sm'
-                            : 'text-gray-700 hover:bg-[#EFE7D4] hover:text-gray-900 dark:text-slate-200 dark:hover:bg-white/10 dark:hover:text-white'
-                        }`}
-                      >
-                        <span className="flex items-center gap-2 truncate">
-                          <FileText className="h-3.5 w-3.5 shrink-0 opacity-75" />
-                          <span className="truncate">{sec.label}</span>
-                        </span>
-                        <span
-                          className={`h-2 w-2 shrink-0 rounded-full ${
-                            savedDoc?.isPublished === false
-                              ? 'bg-amber-400'
-                              : isActive
-                                ? 'bg-white'
-                                : 'bg-green-500/75'
-                          }`}
-                          title={savedDoc?.isPublished === false ? 'Hidden / Draft' : 'Published'}
-                        />
-                      </button>
-                    );
-                  })}
-                </div>
+        <div className="flex flex-1 flex-col space-y-5">
+          {/* Top Page & Section Selection Bar (Replaces cramped 3-column squeeze) */}
+          <div className="space-y-3 rounded-2xl border border-[#E6DEC8] bg-white p-4 shadow-sm dark:border-[#242E38] dark:bg-[#141A20]">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 px-1 text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-slate-400">
+                  <Globe className="h-4 w-4 text-[#A57C36]" /> Website Page:
+                </span>
+                {CMS_PAGE_GROUPS.map((group) => {
+                  const active = group.pageId === selectedPageId;
+                  return (
+                    <button
+                      key={group.pageId}
+                      type="button"
+                      onClick={() => {
+                        setSelectedPageId(group.pageId);
+                        setSectionFilter('');
+                        if (!group.sections.some((s) => s.key === selectedKey)) {
+                          setSelectedKey(group.sections[0].key);
+                        }
+                      }}
+                      className={`rounded-xl px-4 py-2 text-sm font-bold transition ${
+                        active
+                          ? 'bg-[#1E5B32] text-white shadow-sm'
+                          : 'bg-[#FAF8F3] text-gray-700 hover:bg-[#EFE7D4] dark:bg-[#192028] dark:text-slate-200 dark:hover:bg-white/10'
+                      }`}
+                    >
+                      {group.pageLabel} ({group.sections.length})
+                    </button>
+                  );
+                })}
               </div>
+
+              <input
+                type="search"
+                value={sectionFilter}
+                onChange={(e) => setSectionFilter(e.target.value)}
+                placeholder={`Filter sections in ${currentPageGroup.pageLabel}...`}
+                className="w-full rounded-xl border border-[#E6DEC8] bg-[#FAF8F3] px-3.5 py-2 text-sm outline-none focus:border-[#A57C36] dark:border-[#2D3844] dark:bg-[#192028] dark:text-slate-100 sm:w-64"
+              />
             </div>
 
-            {/* Right Guided Editor Panel */}
-            <div className="space-y-5 rounded-2xl border border-[#E6DEC8] bg-white p-5 text-xs shadow-sm dark:border-[#242E38] dark:bg-[#141A20] lg:col-span-8 xl:col-span-9">
+            <div className="flex flex-wrap items-center gap-2 border-t border-[#EFE9D8] pt-3 dark:border-[#242E38]">
+              {visiblePageSections.map((sec) => {
+                const isActive = selectedKey === sec.key;
+                const savedDoc = sections.find((s) => s.sectionKey === sec.key);
+                return (
+                  <button
+                    key={sec.key}
+                    type="button"
+                    onClick={() => {
+                      setSelectedKey(sec.key);
+                      setFeedback(null);
+                    }}
+                    className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-semibold transition ${
+                      isActive
+                        ? 'bg-gradient-to-r from-[#C89F4E] to-[#A67C36] text-white shadow-sm'
+                        : 'border border-[#E6DEC8] bg-[#FAF8F3] text-gray-700 hover:bg-[#EFE7D4] hover:text-gray-900 dark:border-[#2D3844] dark:bg-[#192028] dark:text-slate-200 dark:hover:bg-white/10'
+                    }`}
+                  >
+                    <FileText className="h-3.5 w-3.5 shrink-0 opacity-75" />
+                    <span>{sec.label}</span>
+                    <span
+                      className={`h-2 w-2 shrink-0 rounded-full ${
+                        savedDoc?.isPublished === false
+                          ? 'bg-amber-400'
+                          : isActive
+                            ? 'bg-white'
+                            : 'bg-green-500/75'
+                      }`}
+                      title={savedDoc?.isPublished === false ? 'Hidden / Draft' : 'Published'}
+                    />
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Full-Width Editor Panel */}
+          <div className="w-full space-y-6 rounded-2xl border border-[#E6DEC8] bg-white p-6 text-sm shadow-sm dark:border-[#242E38] dark:bg-[#141A20]">
               {/* Breadcrumb + Status + Primary Actions */}
               <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#EFE9D8] pb-4 dark:border-[#242E38]">
                 <div className="space-y-1.5">
-                  <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-[#A57C36] dark:text-[#E5BD6B]">
+                  <div className="flex flex-wrap items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#A57C36] dark:text-[#E5BD6B]">
                     <span>{currentPageGroup.pageLabel}</span>
                     <span>→</span>
                     <span>{currentSectionEntry?.label || selectedKey.replace(/_/g, ' ')}</span>
                   </div>
                   <div className="flex flex-wrap items-center gap-2.5">
-                    <Sparkles className="h-4 w-4 text-[#A57C36] dark:text-[#E5BD6B]" />
-                    <h2 className="text-lg font-bold text-gray-900 dark:text-white">
+                    <Sparkles className="h-5 w-5 text-[#A57C36] dark:text-[#E5BD6B]" />
+                    <h2 className="text-xl font-bold text-gray-900 dark:text-white">
                       {currentSectionEntry?.label || selectedKey.replace(/_/g, ' ')}
                     </h2>
                     <span
-                      className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                      className={`rounded-full px-3 py-0.5 text-xs font-bold ${
                         hasUnsavedChanges
                           ? 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-200'
                           : 'bg-green-50 text-green-700 dark:bg-green-500/20 dark:text-green-300'
@@ -896,7 +867,7 @@ export default function AdminCmsPage() {
                       {hasUnsavedChanges ? 'Unsaved Changes' : 'Saved'}
                     </span>
                   </div>
-                  <p className="text-xs text-gray-500 dark:text-slate-400">
+                  <p className="text-sm text-gray-500 dark:text-slate-400">
                     {currentSectionEntry?.summary}
                   </p>
                 </div>
@@ -906,12 +877,12 @@ export default function AdminCmsPage() {
                     href={currentSectionEntry?.previewPath || currentPageGroup.pagePath}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 rounded-xl border border-[#E6DEC8] bg-[#FAF8F3] px-3 py-2 font-semibold text-[#8D682B] hover:bg-[#EFE7D4] dark:border-[#2D3844] dark:bg-[#192028] dark:text-[#E5BD6B]"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#E6DEC8] bg-[#FAF8F3] px-4 py-2 text-sm font-semibold text-[#8D682B] hover:bg-[#EFE7D4] dark:border-[#2D3844] dark:bg-[#192028] dark:text-[#E5BD6B]"
                   >
-                    <ExternalLink className="h-3.5 w-3.5" /> View on Site
+                    <ExternalLink className="h-4 w-4" /> Preview Live Page
                   </a>
 
-                  <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-[#E6DEC8] bg-[#FAF8F3] px-3 py-2 text-xs font-semibold text-gray-800 dark:border-[#2D3844] dark:bg-[#192028] dark:text-slate-200">
+                  <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-[#E6DEC8] bg-[#FAF8F3] px-4 py-2 text-sm font-semibold text-gray-800 dark:border-[#2D3844] dark:bg-[#192028] dark:text-slate-200">
                     <input
                       type="checkbox"
                       checked={sectionForm.isPublished}
@@ -920,16 +891,16 @@ export default function AdminCmsPage() {
                       }
                       className="rounded border-gray-300"
                     />
-                    {sectionForm.isPublished ? 'Published' : 'Hidden'}
+                    {sectionForm.isPublished ? 'Visible on Site' : 'Hidden'}
                   </label>
 
                   {hasUnsavedChanges && (
                     <button
                       type="button"
                       onClick={() => populateSectionForm(selectedKey, sections)}
-                      className="inline-flex items-center gap-1 rounded-xl border border-[#E6DEC8] px-3 py-2 font-semibold text-gray-600 hover:bg-[#FAF8F3] dark:border-[#2D3844] dark:text-slate-300"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-[#E6DEC8] px-4 py-2 text-sm font-semibold text-gray-600 hover:bg-[#FAF8F3] dark:border-[#2D3844] dark:text-slate-300"
                     >
-                      <RotateCcw className="h-3.5 w-3.5" /> Reset
+                      <RotateCcw className="h-4 w-4" /> Reset
                     </button>
                   )}
 
@@ -937,7 +908,7 @@ export default function AdminCmsPage() {
                     type="button"
                     onClick={() => saveSectionMutation.mutate()}
                     disabled={saveSectionMutation.isPending || Boolean(uploadingTarget)}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#1E5B32] px-4 py-2 font-bold text-white shadow-sm hover:bg-[#174826] disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#1E5B32] px-5 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-[#174826] disabled:opacity-50"
                   >
                     <Check className="h-4 w-4" />
                     {saveSectionMutation.isPending ? 'Saving...' : 'Save & Publish'}
@@ -1782,7 +1753,7 @@ export default function AdminCmsPage() {
                   <button
                     type="button"
                     onClick={() => populateSectionForm(selectedKey, sections)}
-                    className="rounded-xl border border-[#E6DEC8] px-4 py-2.5 text-xs font-semibold text-gray-600 hover:bg-[#FAF8F3] dark:border-[#2D3844] dark:text-slate-300"
+                    className="rounded-xl border border-[#E6DEC8] px-5 py-2.5 text-sm font-semibold text-gray-600 hover:bg-[#FAF8F3] dark:border-[#2D3844] dark:text-slate-300"
                   >
                     Cancel Changes
                   </button>
@@ -1791,13 +1762,12 @@ export default function AdminCmsPage() {
                   type="button"
                   onClick={() => saveSectionMutation.mutate()}
                   disabled={saveSectionMutation.isPending || Boolean(uploadingTarget)}
-                  className="inline-flex items-center gap-2 rounded-xl bg-[#1E5B32] px-6 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-[#174826] disabled:opacity-50"
+                  className="inline-flex items-center gap-2 rounded-xl bg-[#1E5B32] px-6 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-[#174826] disabled:opacity-50"
                 >
                   <Check className="h-4 w-4" />
                   {saveSectionMutation.isPending ? 'Publishing...' : 'Publish Section Changes'}
                 </button>
               </div>
-            </div>
           </div>
         </div>
       )}

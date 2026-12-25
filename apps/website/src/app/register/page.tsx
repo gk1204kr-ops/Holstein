@@ -5,7 +5,12 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMutation } from '@tanstack/react-query';
 import { Eye, EyeOff } from 'lucide-react';
-import { websiteCustomerRegisterSchema } from '@holstein/shared-validation';
+import {
+  isValidAuthenticPhoneNumber,
+  isValidVerifiedDomainEmail,
+  PHONE_VALIDATION_ERROR_MESSAGE,
+  websiteCustomerRegisterSchema,
+} from '@holstein/shared-validation';
 import { webApiClient } from '@/lib/api';
 
 type FieldErrors = Partial<
@@ -26,6 +31,8 @@ export default function RegisterPage() {
   const [apiError, setApiError] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
+  const [checkingDomain, setCheckingDomain] = useState(false);
+  const [domainVerifiedFor, setDomainVerifiedFor] = useState<string>('');
 
   const mutation = useMutation({
     mutationFn: () =>
@@ -39,10 +46,41 @@ export default function RegisterPage() {
     onSuccess: () => {
       router.push(`/login?registered=1&email=${encodeURIComponent(form.email.trim().toLowerCase())}`);
     },
-    onError: (err: Error) => setApiError(err.message || 'Unable to create account'),
+    onError: (err: Error) => {
+      const msg = err.message || 'Unable to create account';
+      if (msg.toLowerCase().includes('email') || msg.toLowerCase().includes('domain')) {
+        setFieldErrors((p) => ({ ...p, email: msg }));
+      } else if (msg.toLowerCase().includes('phone') || msg.toLowerCase().includes('mobile')) {
+        setFieldErrors((p) => ({ ...p, phone: msg }));
+      }
+      setApiError(msg);
+    },
   });
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const verifyEmailDomainLive = async (rawEmail: string): Promise<boolean> => {
+    const clean = rawEmail.trim().toLowerCase();
+    if (!clean || !isValidVerifiedDomainEmail(clean)) return false;
+    if (domainVerifiedFor === clean) return true;
+    setCheckingDomain(true);
+    try {
+      await webApiClient.auth.verifyEmailDomain(clean);
+      setDomainVerifiedFor(clean);
+      setFieldErrors((p) => ({ ...p, email: undefined }));
+      return true;
+    } catch (err) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : 'This email domain could not be verified. Please enter a real email address.';
+      setDomainVerifiedFor('');
+      setFieldErrors((p) => ({ ...p, email: msg }));
+      return false;
+    } finally {
+      setCheckingDomain(false);
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setApiError('');
 
@@ -61,16 +99,30 @@ export default function RegisterPage() {
         if (key && !nextErrors[key]) nextErrors[key] = issue.message;
       }
     }
+    if (!nextErrors.phone && !isValidAuthenticPhoneNumber(form.phone)) {
+      nextErrors.phone = PHONE_VALIDATION_ERROR_MESSAGE;
+    }
     if (!form.confirmPassword) {
       nextErrors.confirmPassword = 'Please confirm your password';
     } else if (form.password !== form.confirmPassword) {
       nextErrors.confirmPassword = 'Passwords do not match';
     }
 
+    const cleanEmail = form.email.trim().toLowerCase();
+    if (!nextErrors.email && fieldErrors.email && domainVerifiedFor !== cleanEmail) {
+      nextErrors.email = fieldErrors.email;
+    }
+
     if (Object.keys(nextErrors).length > 0) {
       setFieldErrors(nextErrors);
+      if (!nextErrors.email && cleanEmail && isValidVerifiedDomainEmail(cleanEmail)) {
+        void verifyEmailDomainLive(cleanEmail);
+      }
       return;
     }
+
+    const domainOk = await verifyEmailDomainLive(form.email);
+    if (!domainOk) return;
 
     setFieldErrors({});
     mutation.mutate();
@@ -122,30 +174,53 @@ export default function RegisterPage() {
           </div>
 
           <div>
-            <label className="text-xs font-semibold text-gray-700">Email Address</label>
+            <label className="text-xs font-semibold text-gray-700">Email Address (Verified Domain Required)</label>
             <input
               type="email"
-              placeholder="you@example.com"
+              placeholder="you@gmail.com"
               value={form.email}
               onChange={(e) => {
                 setForm({ ...form, email: e.target.value });
+                setDomainVerifiedFor('');
                 if (fieldErrors.email) setFieldErrors((p) => ({ ...p, email: undefined }));
+              }}
+              onBlur={() => {
+                if (!form.email.trim()) return;
+                if (!isValidVerifiedDomainEmail(form.email)) {
+                  setFieldErrors((p) => ({
+                    ...p,
+                    email: 'Enter a valid, authentic email address from a real domain (e.g. name@gmail.com).',
+                  }));
+                  return;
+                }
+                void verifyEmailDomainLive(form.email);
               }}
               className="mt-1 w-full rounded-xl border border-[#E6DEC8] px-3.5 py-2.5 text-sm outline-none focus:border-[#1E5B32]"
             />
-            {fieldErrors.email && <p className="mt-1 text-xs text-red-600">{fieldErrors.email}</p>}
+            {fieldErrors.email ? (
+              <p className="mt-1 text-xs text-red-600">{fieldErrors.email}</p>
+            ) : checkingDomain ? (
+              <p className="mt-1 text-[11px] text-amber-700">Verifying email domain...</p>
+            ) : domainVerifiedFor && domainVerifiedFor === form.email.trim().toLowerCase() ? (
+              <p className="mt-1 text-[11px] font-medium text-[#1E5B32]">Verified active email domain</p>
+            ) : null}
           </div>
 
           <div>
-            <label className="text-xs font-semibold text-gray-700">Mobile Number (10 digits)</label>
+            <label className="text-xs font-semibold text-gray-700">Mobile Number (Active 10-digit Indian Mobile)</label>
             <input
               type="tel"
               maxLength={10}
-              placeholder="e.g. 9876543210"
+              placeholder="e.g. 9815012345"
               value={form.phone}
               onChange={(e) => {
                 setForm({ ...form, phone: e.target.value.replace(/\D/g, '') });
                 if (fieldErrors.phone) setFieldErrors((p) => ({ ...p, phone: undefined }));
+              }}
+              onBlur={() => {
+                if (form.phone.trim() && !isValidAuthenticPhoneNumber(form.phone)) {
+                  setFieldErrors((p) => ({ ...p, phone: PHONE_VALIDATION_ERROR_MESSAGE }));
+                }
               }}
               className="mt-1 w-full rounded-xl border border-[#E6DEC8] px-3.5 py-2.5 text-sm outline-none focus:border-[#1E5B32]"
             />
@@ -214,10 +289,14 @@ export default function RegisterPage() {
 
           <button
             type="submit"
-            disabled={mutation.isPending}
+            disabled={mutation.isPending || checkingDomain}
             className="w-full rounded-xl bg-[#1E5B32] py-3 text-sm font-bold text-white transition hover:bg-[#164626] disabled:opacity-60"
           >
-            {mutation.isPending ? 'Creating Account...' : 'Create Account'}
+            {checkingDomain
+              ? 'Verifying Email Domain...'
+              : mutation.isPending
+                ? 'Creating Account...'
+                : 'Create Account'}
           </button>
         </form>
 

@@ -162,7 +162,8 @@ export async function runSeed() {
     { name: 'Harpreet Singh', email: 'farmowner@holstein.in', phone: '9810000007', roleCode: ROLES.FARM_OWNER, assignedFarmIds: [farmGreenValley._id] },
     { name: 'Punjab Agro Dealers', email: 'dealer@holstein.in', phone: '9810000008', roleCode: ROLES.DEALER },
     { name: 'Meera Nair', email: 'hr@holstein.in', phone: '9810000009', roleCode: ROLES.HR_MANAGER, region: 'North', area: 'Ludhiana' },
-    { name: 'Raghav Verma', email: 'crm@holstein.in', phone: '9810000010', roleCode: ROLES.CRM_MANAGER, region: 'North', area: 'Ludhiana', teamName: 'Punjab Field Sales' },
+    { name: 'Raghav Verma', email: 'crm@holstein.in', phone: '9810000010', roleCode: ROLES.CRM_MANAGER, region: 'North', area: 'Ludhiana', teamName: 'Telecalling & CRM Ops' },
+    { name: 'Neha Sharma', email: 'telecaller@holstein.in', phone: '9810000013', roleCode: ROLES.TELECALLER, region: 'North', area: 'Ludhiana', teamName: 'Telecalling Team' },
     { name: 'Arjun Gill', email: 'salesman@holstein.in', phone: '9810000011', roleCode: ROLES.SALESMAN, region: 'North', area: 'Ludhiana', territory: 'Punjab Central', teamName: 'Punjab Field Sales' },
     { name: 'Karanvir Gill', email: 'salesmanager@holstein.in', phone: '9810000012', roleCode: ROLES.SALES_MANAGER, region: 'North', area: 'Ludhiana', territory: 'Punjab', teamName: 'Punjab Field Sales' },
   ];
@@ -183,15 +184,18 @@ export async function runSeed() {
     );
     userMap[u.roleCode] = String(doc._id);
     if (u.roleCode !== ROLES.DEALER) {
+      const isTelecaller = u.roleCode === ROLES.TELECALLER;
       const isSales =
         u.roleCode === ROLES.SALES_OFFICER ||
         u.roleCode === ROLES.SALESMAN ||
         u.roleCode === ROLES.SALES_MANAGER;
       const dept = u.roleCode.includes('HR')
         ? 'Human Resources'
-        : u.roleCode.includes('SALES') || u.roleCode.includes('CRM')
-          ? 'Sales'
-          : 'Operations';
+        : isTelecaller
+          ? 'Telecalling'
+          : u.roleCode.includes('SALES') || u.roleCode.includes('CRM')
+            ? 'Sales'
+            : 'Operations';
       await EmployeeModel.findOneAndUpdate(
         { userId: doc._id },
         {
@@ -206,7 +210,7 @@ export async function runSeed() {
           employmentStatus: 'ACTIVE',
           employmentType: 'FULL_TIME',
           isSalesman: isSales,
-          crmAssignmentEligible: isSales,
+          crmAssignmentEligible: isSales || isTelecaller,
           region: (u as any).region || 'North',
           area: (u as any).area || 'Ludhiana',
           territory: (u as any).territory,

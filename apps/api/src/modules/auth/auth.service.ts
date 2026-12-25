@@ -1,5 +1,7 @@
+import { promises as dns } from 'dns';
 import bcrypt from 'bcryptjs';
 import { DEFAULT_ROLE_PERMISSIONS, ROLES } from '@holstein/constants';
+import { isValidVerifiedDomainEmail } from '@holstein/shared-validation';
 import {
   CustomerModel,
   RefreshTokenModel,
@@ -66,6 +68,93 @@ async function issueSessionTokens(params: {
   };
 }
 
+const MX_CACHE_TTL_MS = 30 * 60 * 1000;
+const verifiedDomainCache = new Map<string, { valid: boolean; expiresAt: number }>();
+
+async function checkMxViaDoH(domain: string): Promise<'VALID' | 'INVALID' | 'UNKNOWN'> {
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 3000);
+    const res = await fetch(
+      `https://dns.google/resolve?name=${encodeURIComponent(domain)}&type=MX`,
+      { signal: controller.signal },
+    );
+    clearTimeout(timer);
+    if (!res.ok) return 'UNKNOWN';
+    const data = (await res.json()) as { Status?: number; Answer?: Array<{ data?: string }> };
+    if (data.Status === 3) return 'INVALID';
+    const answers = Array.isArray(data.Answer) ? data.Answer : [];
+    const hasNonNullMx = answers.some((a) => {
+      const mx = String(a.data || '').trim();
+      return mx && !mx.endsWith(' .') && mx !== '.';
+    });
+    if (hasNonNullMx) return 'VALID';
+    return data.Status === 0 ? 'INVALID' : 'UNKNOWN';
+  } catch {
+    return 'UNKNOWN';
+  }
+}
+
+async function assertEmailDomainReachable(email: string) {
+  if (!isValidVerifiedDomainEmail(email)) {
+    throw new AppError(
+      'Please enter an authentic email address from a real domain (e.g. name@gmail.com).',
+      400,
+      'INVALID_EMAIL_DOMAIN',
+    );
+  }
+  const domain = email.split('@')[1]?.toLowerCase() || '';
+  if (!domain || domain === 'holstein.in') return;
+
+  const cached = verifiedDomainCache.get(domain);
+  if (cached && cached.expiresAt > Date.now()) {
+    if (!cached.valid) {
+      throw new AppError(
+        `Email domain "${domain}" could not be verified. Please use an active email domain.`,
+        400,
+        'INVALID_EMAIL_DOMAIN',
+      );
+    }
+    return;
+  }
+
+  let domainValid: boolean | null = null;
+  try {
+    const mxRecords = await Promise.race([
+      dns.resolveMx(domain),
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 3500)),
+    ]);
+    if (Array.isArray(mxRecords)) {
+      const activeMx = mxRecords.filter((r) => r.exchange && r.exchange.trim() !== '.');
+      domainValid = activeMx.length > 0;
+    }
+  } catch (err) {
+    const code = (err as { code?: string })?.code;
+    if (code === 'ENOTFOUND' || code === 'ENODATA') {
+      domainValid = false;
+    }
+  }
+
+  if (domainValid === null) {
+    const doh = await checkMxViaDoH(domain);
+    if (doh === 'VALID') domainValid = true;
+    else if (doh === 'INVALID') domainValid = false;
+  }
+
+  if (domainValid === false) {
+    verifiedDomainCache.set(domain, { valid: false, expiresAt: Date.now() + 5 * 60 * 1000 });
+    throw new AppError(
+      `Email domain "${domain}" does not have active mail servers. Please enter a real email address.`,
+      400,
+      'INVALID_EMAIL_DOMAIN',
+    );
+  }
+
+  if (domainValid === true) {
+    verifiedDomainCache.set(domain, { valid: true, expiresAt: Date.now() + MX_CACHE_TTL_MS });
+  }
+}
+
 export const authService = {
   async registerCustomer(input: {
     name: string;
@@ -74,6 +163,7 @@ export const authService = {
     phone: string;
     password: string;
   }) {
+    await assertEmailDomainReachable(input.email);
     const existing = await CustomerModel.findOne({ email: input.email.toLowerCase(), isDeleted: false });
     if (existing) {
       throw new AppError('An account with this email already exists', 409, 'EMAIL_EXISTS');
@@ -412,7 +502,7 @@ export const authService = {
   }) {
     if (params.userType === 'CUSTOMER') {
       const customer = await CustomerModel.findOne({ _id: params.userId, isDeleted: false }).select('+passwordHash');
-      if (!customer) throw new AppError('Account not found', 404, 'USER_NOT_FOUND');
+      if (!customer || !customer.passwordHash) throw new AppError('Account not found', 404, 'USER_NOT_FOUND');
       const matches = await bcrypt.compare(params.currentPassword, customer.passwordHash);
       if (!matches) throw new AppError('Current password is incorrect', 400, 'INVALID_CURRENT_PASSWORD');
       customer.passwordHash = await bcrypt.hash(params.newPassword, 12);
@@ -426,6 +516,13 @@ export const authService = {
     if (!matches) throw new AppError('Current password is incorrect', 400, 'INVALID_CURRENT_PASSWORD');
     user.passwordHash = await bcrypt.hash(params.newPassword, 12);
     await user.save();
+  },
+
+  async verifyEmailDomain(email: string) {
+    const clean = String(email || '').trim().toLowerCase();
+    await assertEmailDomainReachable(clean);
+    const domain = clean.split('@')[1] || '';
+    return { valid: true, domain };
   },
 
   async verifyEmail(token: string) {

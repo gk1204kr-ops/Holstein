@@ -56,43 +56,30 @@ export default function MobileTabsLayout() {
 
   const showCatalogTab =
     isCustomer ||
-    ((persona === 'SALES_OFFICER' || persona === 'SALES_MANAGER') &&
-      canAccessAnyModule(user, [MODULE_CODES.PRODUCTS, MODULE_CODES.INVENTORY]));
+    canAccessAnyModule(user, [
+      MODULE_CODES.PRODUCTS,
+      MODULE_CODES.INVENTORY,
+    ]);
 
-  const showOrdersTab =
-    (isCustomer || persona === 'SALES_OFFICER' || persona === 'SALES_MANAGER') &&
-    (isCustomer || canAccessModule(user, MODULE_CODES.ORDERS));
+  const showOrdersTab = isCustomer || canAccessModule(user, MODULE_CODES.ORDERS);
 
   const showOpsTab =
     !isCustomer &&
-    ((persona === 'FARM_MANAGER' &&
-      canAccessAnyModule(user, [MODULE_CODES.FARMS, MODULE_CODES.ANIMALS])) ||
-      (persona === 'MILK_COLLECTOR' &&
-        canAccessAnyModule(user, [
-          MODULE_CODES.MILK_COLLECTION,
-          MODULE_CODES.MILK_QUALITY,
-          MODULE_CODES.FARMS,
-        ])) ||
-      ((persona === 'SALES_OFFICER' || persona === 'SALES_MANAGER') &&
-        canAccessAnyModule(user, [
-          MODULE_CODES.SALES_CRM,
-          MODULE_CODES.LEADS,
-          MODULE_CODES.CUSTOMERS,
-        ])) ||
-      (persona === 'VETERINARY_OFFICER' &&
-        canAccessAnyModule(user, [
-          MODULE_CODES.VETERINARY,
-          MODULE_CODES.ANIMALS,
-        ])) ||
-      (persona === 'HR_STAFF' &&
-        canAccessAnyModule(user, [
-          MODULE_CODES.HRMS,
-          MODULE_CODES.ATTENDANCE,
-        ])));
+    canAccessAnyModule(user, [
+      MODULE_CODES.FARMS,
+      MODULE_CODES.ANIMALS,
+      MODULE_CODES.MILK_COLLECTION,
+      MODULE_CODES.MILK_QUALITY,
+      MODULE_CODES.SALES_CRM,
+      MODULE_CODES.LEADS,
+      MODULE_CODES.CUSTOMERS,
+      MODULE_CODES.VETERINARY,
+      MODULE_CODES.HRMS,
+      MODULE_CODES.ATTENDANCE,
+    ]);
 
   const showReportsTab =
     !isCustomer &&
-    persona !== 'MILK_COLLECTOR' &&
     canAccessAnyModule(user, [
       MODULE_CODES.REPORTS,
       MODULE_CODES.SALES_TARGETS,

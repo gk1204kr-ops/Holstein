@@ -9,6 +9,7 @@ import { formatDate } from '@holstein/shared-utils';
 import { adminApiClient } from '@/lib/api';
 import { DataTable } from '@/components/DataTable';
 import { validateVeterinaryForm } from '@/lib/validation';
+import { formatLabel } from '@/lib/formatLabel';
 
 export default function VeterinaryPage() {
   const queryClient = useQueryClient();
@@ -76,13 +77,25 @@ export default function VeterinaryPage() {
   const columns: ColumnDef<VeterinaryRecordDTO>[] = [
     { accessorKey: 'animalCode', header: 'Animal ID' },
     { accessorKey: 'issue', header: 'Issue / Case' },
-    { accessorKey: 'severity', header: 'Severity' },
+    {
+      accessorKey: 'severity',
+      header: 'Severity',
+      cell: ({ row }) => <span>{formatLabel(row.original.severity)}</span>,
+    },
     { accessorKey: 'visitDate', header: 'Visit Date', cell: ({ row }) => formatDate(row.original.visitDate) },
-    { accessorKey: 'status', header: 'Status' },
+    {
+      accessorKey: 'status',
+      header: 'Status',
+      cell: ({ row }) => (
+        <span className="rounded-full bg-[#FDF3DB] px-2.5 py-0.5 text-[10px] font-bold text-[#8F6828]">
+          {formatLabel(row.original.status)}
+        </span>
+      ),
+    },
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-1 flex-col space-y-5">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
@@ -161,7 +174,7 @@ export default function VeterinaryPage() {
             >
               {CASE_SEVERITIES.map((s) => (
                 <option key={s} value={s}>
-                  {s}
+                  {formatLabel(s)}
                 </option>
               ))}
             </select>

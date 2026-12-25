@@ -30,6 +30,9 @@ export interface ILead extends Document {
   area?: string;
   territory?: string;
   source: LeadSource | string;
+  medium: 'WEBSITE_MANUAL' | 'BULK_IMPORT' | 'THIRD_PARTY' | string;
+  integrationProvider?: string;
+  externalRefId?: string;
   leadCategory?: string;
   productInterest?: string;
   businessRequirement?: string;
@@ -38,6 +41,15 @@ export interface ILead extends Document {
   estimatedBusinessValue?: number;
   estimatedMonthlyOrderValue?: number;
   assignedToId?: mongoose.Types.ObjectId;
+  ownerId?: mongoose.Types.ObjectId;
+  telecallerId?: mongoose.Types.ObjectId;
+  fieldSalesId?: mongoose.Types.ObjectId;
+  salesManagerId?: mongoose.Types.ObjectId;
+  transferredToSales: boolean;
+  transferredToSalesAt?: Date;
+  confirmedAt?: Date;
+  successDate?: Date;
+  failureDate?: Date;
   assignedManagerId?: mongoose.Types.ObjectId;
   createdById?: mongoose.Types.ObjectId;
   nextFollowUpDate?: Date;
@@ -103,8 +115,17 @@ const leadSchema = new Schema<ILead>(
     source: {
       type: String,
       enum: LEAD_SOURCES,
-      default: 'FIELD_VISIT',
+      default: 'MANUAL',
+      index: true,
     },
+    medium: {
+      type: String,
+      enum: ['WEBSITE_MANUAL', 'BULK_IMPORT', 'THIRD_PARTY'],
+      default: 'WEBSITE_MANUAL',
+      index: true,
+    },
+    integrationProvider: { type: String, trim: true },
+    externalRefId: { type: String, trim: true, index: true },
     leadCategory: { type: String, trim: true },
     productInterest: { type: String, trim: true },
     businessRequirement: { type: String, trim: true },
@@ -113,6 +134,15 @@ const leadSchema = new Schema<ILead>(
     estimatedBusinessValue: { type: Number },
     estimatedMonthlyOrderValue: { type: Number },
     assignedToId: { type: Schema.Types.ObjectId, ref: 'User', index: true },
+    ownerId: { type: Schema.Types.ObjectId, ref: 'User', index: true },
+    telecallerId: { type: Schema.Types.ObjectId, ref: 'User', index: true },
+    fieldSalesId: { type: Schema.Types.ObjectId, ref: 'User', index: true },
+    salesManagerId: { type: Schema.Types.ObjectId, ref: 'User', index: true },
+    transferredToSales: { type: Boolean, default: false, index: true },
+    transferredToSalesAt: { type: Date },
+    confirmedAt: { type: Date },
+    successDate: { type: Date },
+    failureDate: { type: Date },
     assignedManagerId: { type: Schema.Types.ObjectId, ref: 'User', index: true },
     createdById: { type: Schema.Types.ObjectId, ref: 'User' },
     nextFollowUpDate: { type: Date, index: true },
@@ -379,8 +409,8 @@ const roundRobinRuleSchema = new Schema<IRoundRobinRule>(
     totalAssignedCount: { type: Number, default: 0 },
     preventDuplicateByPhone: { type: Boolean, default: true },
     preventDuplicateByEmail: { type: Boolean, default: true },
-    pipelineStages: { type: [Schema.Types.Mixed], default: DEFAULT_PIPELINE_STAGES },
-    customLeadFields: { type: [Schema.Types.Mixed], default: [] },
+    pipelineStages: { type: Schema.Types.Mixed, default: DEFAULT_PIPELINE_STAGES as any },
+    customLeadFields: { type: Schema.Types.Mixed, default: [] as any },
   },
   { timestamps: true, collection: 'crmRoundRobinRules' },
 );

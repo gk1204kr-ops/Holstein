@@ -87,7 +87,7 @@ export default function MilkQualityPage() {
   }));
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-1 flex-col space-y-5">
       <div>
         <h1 className="text-2xl font-bold text-gray-900">Quality Management</h1>
         <p className="text-xs text-gray-600">Monitor milk quality parameters (FAT, SNF, Protein) & lab test outcomes.</p>

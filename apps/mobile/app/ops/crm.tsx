@@ -303,6 +303,21 @@ export default function SalesCrmScreen() {
     onError: (err) => Alert.alert('Assignment Error', toFriendlyError(err)),
   });
 
+  const claimLeadMut = useMutation({
+    mutationFn: (id: string) =>
+      mobileApiClient.crm.assignLead(id, {
+        assignedToId: String(user?._id || ''),
+        reason: 'Self-assigned by Telecaller on Mobile App',
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['mobile-crm-lead-detail', selectedLeadId] });
+      queryClient.invalidateQueries({ queryKey: ['mobile-crm-leads'] });
+      queryClient.invalidateQueries({ queryKey: ['mobile-crm-tasks'] });
+      Alert.alert('Assigned', 'Lead assigned to you!');
+    },
+    onError: (err) => Alert.alert('Assignment Error', toFriendlyError(err)),
+  });
+
   const convertLeadMut = useMutation({
     mutationFn: (id: string) => mobileApiClient.crm.convertLeadToCustomer(id, {}),
     onSuccess: () => {
@@ -312,6 +327,21 @@ export default function SalesCrmScreen() {
       Alert.alert('Converted', 'Lead converted to Customer.');
     },
     onError: (err) => Alert.alert('Convert Failed', toFriendlyError(err)),
+  });
+
+  const confirmForSalesMut = useMutation({
+    mutationFn: (id: string) =>
+      mobileApiClient.crm.updateLead(id, {
+        stage: 'CONFIRMED',
+        stageNote: 'Confirmed by Telecaller on Mobile App — forwarded to Field Sales',
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['mobile-crm-lead-detail', selectedLeadId] });
+      queryClient.invalidateQueries({ queryKey: ['mobile-crm-leads'] });
+      queryClient.invalidateQueries({ queryKey: ['mobile-crm-tasks'] });
+      Alert.alert('Confirmed', 'Lead marked Confirmed and sent to the Field Sales Module!');
+    },
+    onError: (err) => Alert.alert('Update Failed', toFriendlyError(err)),
   });
 
   const saveCustMut = useMutation({
@@ -1096,21 +1126,53 @@ export default function SalesCrmScreen() {
           <LoadingState message="Loading lead profile..." />
         ) : leadDetailQuery.data ? (
           <View style={{ gap: 10 }}>
-            <StatusBadge label={String(leadDetailQuery.data.stage)} />
+            <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+              <StatusBadge label={String(leadDetailQuery.data.stage).replace(/_/g, ' ')} />
+              {leadDetailQuery.data.uniqueTaskNumber ? (
+                <StatusBadge label={`Task: ${leadDetailQuery.data.uniqueTaskNumber}`} tone="gold" />
+              ) : null}
+            </View>
             <Text style={styles.meta}>
               Phone: {leadDetailQuery.data.phone}
               {leadDetailQuery.data.email ? `\nEmail: ${leadDetailQuery.data.email}` : ''}
-              {leadDetailQuery.data.city ? `\nCity: ${leadDetailQuery.data.city}` : ''}
+              {leadDetailQuery.data.productInterest
+                ? `\nProduct: ${leadDetailQuery.data.productInterest}`
+                : ''}
+              {leadDetailQuery.data.city
+                ? `\nLocation: ${leadDetailQuery.data.city}${leadDetailQuery.data.state ? `, ${leadDetailQuery.data.state}` : ''}`
+                : ''}
+              {leadDetailQuery.data.telecallerName
+                ? `\nTelecaller: ${leadDetailQuery.data.telecallerName}`
+                : ''}
+              {leadDetailQuery.data.fieldSalesName
+                ? `\nField Salesman: ${leadDetailQuery.data.fieldSalesName}`
+                : ''}
             </Text>
+            {!leadDetailQuery.data.assignedToId && user?._id ? (
+              <PrimaryButton
+                label="Assign to Me (Claim Lead)"
+                loading={claimLeadMut.isPending}
+                onPress={() => claimLeadMut.mutate(leadDetailQuery.data!._id)}
+              />
+            ) : null}
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <OutlineButton
                 label="Log Call"
                 onPress={() => addLeadCallMut.mutate()}
                 style={{ flex: 1, paddingVertical: 8 }}
               />
-              {!leadDetailQuery.data.convertedCustomerId ? (
+              {!['CONFIRMED', 'TRANSFERRED_TO_SALES', 'WON'].includes(
+                String(leadDetailQuery.data.stage),
+              ) ? (
                 <PrimaryButton
-                  label="Convert to Customer"
+                  label="Confirm for Sales"
+                  loading={confirmForSalesMut.isPending}
+                  onPress={() => confirmForSalesMut.mutate(leadDetailQuery.data!._id)}
+                  style={{ flex: 1, paddingVertical: 8 }}
+                />
+              ) : !leadDetailQuery.data.convertedCustomerId ? (
+                <PrimaryButton
+                  label="Convert Customer"
                   onPress={() => convertLeadMut.mutate(leadDetailQuery.data!._id)}
                   style={{ flex: 1, paddingVertical: 8 }}
                 />

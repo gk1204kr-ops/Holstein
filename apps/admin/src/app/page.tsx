@@ -207,7 +207,7 @@ export default function AdminDashboardPage() {
                   </div>
                   <div className="text-right">
                     <div className="font-bold text-[#1E5B32]">{formatCurrency(o.grandTotal)}</div>
-                    <div className="text-[10px] font-semibold text-[#A57C36]">{o.orderStatus}</div>
+                    <div className="text-[10px] font-semibold text-[#A57C36]">{o.orderStatus.replace(/_/g, ' ').replace(/\b\w/g, (m) => m.toUpperCase())}</div>
                   </div>
                 </div>
               ))

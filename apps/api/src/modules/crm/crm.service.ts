@@ -3,6 +3,7 @@ import { LEAD_STAGES, ROLES } from '@holstein/constants';
 import type { AuthenticatedContext } from '../../middleware/auth';
 import {
   AttendanceModel,
+  CrmTaskModel,
   EmployeeModel,
   LeadModel,
   RoundRobinRuleModel,
@@ -23,6 +24,48 @@ export const MANAGER_CRM_ROLES = new Set<string>([
   ROLES.AREA_MANAGER,
   ROLES.TERRITORY_MANAGER,
 ]);
+
+export const THIRD_PARTY_SOURCES = new Set<string>([
+  'INDIAMART',
+  'TRADEINDIA',
+  'JUSTDIAL',
+  'META_ADS',
+  'GOOGLE_ADS',
+  'THIRD_PARTY_API',
+]);
+
+export function resolveLeadMedium(source?: string, explicitMedium?: string): 'WEBSITE_MANUAL' | 'BULK_IMPORT' | 'THIRD_PARTY' {
+  if (explicitMedium === 'THIRD_PARTY' || explicitMedium === 'BULK_IMPORT' || explicitMedium === 'WEBSITE_MANUAL') {
+    return explicitMedium;
+  }
+  const s = String(source || '').toUpperCase();
+  if (s === 'BULK_IMPORT') return 'BULK_IMPORT';
+  if (THIRD_PARTY_SOURCES.has(s)) return 'THIRD_PARTY';
+  return 'WEBSITE_MANUAL';
+}
+
+export const CORE_PIPELINE_STAGE_DEFS: Array<{
+  key: string;
+  label: string;
+  color: string;
+  order: number;
+  isDefault?: boolean;
+  isWonStage?: boolean;
+  isLostStage?: boolean;
+  isActive: boolean;
+}> = [
+  { key: 'NEW', label: 'New', color: '#1d4ed8', order: 1, isDefault: true, isActive: true },
+  { key: 'ASSIGNED', label: 'Assigned to Telecaller', color: '#1d4ed8', order: 2, isActive: true },
+  { key: 'CUSTOMER_DID_NOT_RESPOND', label: 'Customer Did Not Respond', color: '#d97706', order: 3, isActive: true },
+  { key: 'FOLLOW_UP_1', label: 'Follow Up 1', color: '#0284c7', order: 4, isActive: true },
+  { key: 'FOLLOW_UP_1_DID_NOT_RESPOND', label: 'Follow Up 1 No Response', color: '#b45309', order: 5, isActive: true },
+  { key: 'FOLLOW_UP_REQUIRED', label: 'Follow Up Required', color: '#a57c36', order: 6, isActive: true },
+  { key: 'CONFIRMED', label: 'Confirmed (For Sales Team)', color: '#15803d', order: 7, isActive: true },
+  { key: 'TRANSFERRED_TO_SALES', label: 'Transferred to Sales Team', color: '#0f766e', order: 8, isActive: true },
+  { key: 'WON', label: 'Won', color: '#15803d', order: 9, isWonStage: true, isActive: true },
+  { key: 'NOT_MATURED', label: 'Lead Not Matured', color: '#6b7280', order: 10, isLostStage: true, isActive: true },
+  { key: 'LOST', label: 'Lost', color: '#dc2626', order: 11, isLostStage: true, isActive: true },
+];
 
 export function getTodayDateIso(): string {
   const now = new Date();
@@ -55,36 +98,123 @@ export async function ensureDefaultRoundRobinRule() {
   let rule = await RoundRobinRuleModel.findOne();
   if (!rule) {
     rule = await RoundRobinRuleModel.create({
-      name: 'Default Sales Lead Distribution',
+      name: 'Default Telecaller & Lead Distribution',
       isEnabled: true,
       isPaused: false,
-      autoAssignOnLeadCreate: true,
+      autoAssignOnLeadCreate: false,
       onlyPresentEmployees: false,
       respectRegion: false,
       respectArea: false,
       respectTerritory: false,
       preventDuplicateByPhone: true,
       preventDuplicateByEmail: true,
-      pipelineStages: LEAD_STAGES.map((stage, idx) => ({
-        key: stage,
-        label: stage.replace(/_/g, ' '),
-        color:
-          stage === 'WON'
-            ? '#15803d'
-            : stage === 'LOST'
-              ? '#dc2626'
-              : idx <= 2
-                ? '#1d4ed8'
-                : '#a57c36',
-        order: idx + 1,
-        isDefault: stage === 'NEW',
-        isWonStage: stage === 'WON',
-        isLostStage: stage === 'LOST',
-        isActive: true,
-      })),
+      pipelineStages: CORE_PIPELINE_STAGE_DEFS,
     });
+  } else {
+    const existingKeys = new Set((rule.pipelineStages || []).map((s: { key: string }) => s.key));
+    const missing = CORE_PIPELINE_STAGE_DEFS.filter((def) => !existingKeys.has(def.key));
+    if (missing.length > 0) {
+      rule.pipelineStages = [...(rule.pipelineStages || []), ...missing];
+      await rule.save();
+    }
   }
   return rule;
+}
+
+/**
+ * Enforces the 1-to-1 unique Task per Lead ID invariant:
+ * - Creates the single task for the lead if none exists yet
+ * - Updates assignee/stage metadata on the existing task otherwise (never duplicates)
+ */
+export async function ensureUniqueTaskForLead(params: {
+  lead: {
+    _id: mongoose.Types.ObjectId | string;
+    leadNumber?: string;
+    name: string;
+    stage?: string;
+    priority?: string;
+    assignedToId?: mongoose.Types.ObjectId | string;
+    nextFollowUpDate?: Date | string | null;
+    productInterest?: string;
+  };
+  actorId?: string;
+  actorName?: string;
+  note?: string;
+}) {
+  const { lead, actorId, actorName, note } = params;
+  const assignee = lead.assignedToId || actorId;
+  if (!assignee) return null;
+
+  const existing = await CrmTaskModel.findOne({ leadId: lead._id, isDeleted: false });
+  if (existing) {
+    let changed = false;
+    if (lead.assignedToId && String(existing.assignedToId) !== String(lead.assignedToId)) {
+      existing.assignedToId = lead.assignedToId as any;
+      existing.history.push({
+        action: 'REASSIGNED',
+        fromStatus: existing.status,
+        toStatus: existing.status,
+        byName: actorName || 'CRM System',
+        note: note || `Lead reassigned (Stage: ${lead.stage || 'NEW'})`,
+        at: new Date(),
+      });
+      changed = true;
+    }
+    if (lead.stage && existing.stageAtCreation !== lead.stage) {
+      existing.stageAtCreation = lead.stage;
+      if (lead.stage === 'WON') {
+        existing.status = 'COMPLETED';
+        existing.completedAt = existing.completedAt || new Date();
+      } else if (lead.stage === 'LOST' || lead.stage === 'NOT_MATURED') {
+        existing.status = 'CANCELLED';
+      } else if (existing.status === 'NEW' && lead.stage === 'ASSIGNED') {
+        existing.status = 'PENDING';
+      }
+      if (note) {
+        existing.history.push({
+          action: 'LEAD_STAGE_SYNC',
+          fromStatus: existing.status,
+          toStatus: existing.status,
+          byName: actorName || 'CRM System',
+          note,
+          at: new Date(),
+        });
+      }
+      changed = true;
+    }
+    if (changed) await existing.save();
+    return existing;
+  }
+
+  const taskNumber = await generateNextSequenceCode('TASK', CrmTaskModel, 'taskNumber');
+  const dueDate = lead.nextFollowUpDate
+    ? new Date(lead.nextFollowUpDate)
+    : new Date(Date.now() + 24 * 60 * 60 * 1000);
+
+  return CrmTaskModel.create({
+    taskNumber,
+    title: `${lead.leadNumber || 'LEAD'} — ${lead.name}${lead.productInterest ? ` (${lead.productInterest})` : ''}`,
+    description: `Unique lead follow-up task for ${lead.name}`,
+    taskType: 'FOLLOW_UP',
+    relatedType: 'LEAD',
+    leadId: lead._id,
+    assignedToId: assignee,
+    assignedById: actorId || assignee,
+    createdById: actorId || assignee,
+    priority: (lead.priority as any) || 'MEDIUM',
+    dueDate,
+    status: lead.stage === 'WON' ? 'COMPLETED' : 'PENDING',
+    stageAtCreation: lead.stage || 'NEW',
+    history: [
+      {
+        action: 'CREATED',
+        toStatus: 'PENDING',
+        byName: actorName || 'CRM System',
+        note: note || `Unique task created for lead ${lead.leadNumber || lead.name}`,
+        at: new Date(),
+      },
+    ],
+  });
 }
 
 export async function getCrmHierarchyUserIds(auth: AuthenticatedContext): Promise<string[] | null> {
@@ -127,17 +257,33 @@ export async function findEligibleSalesmen(params: {
     teamName?: string;
   };
   leadLocation?: { region?: string; area?: string; territory?: string };
+  teamScope?: 'TELECALLER' | 'FIELD_SALES' | 'ALL';
 }): Promise<EligibleSalesmanCandidate[]> {
-  const { rule, leadLocation } = params;
+  const { rule, leadLocation, teamScope = 'ALL' } = params;
 
   const empFilter: Record<string, unknown> = {
     isActive: true,
     employmentStatus: 'ACTIVE',
-    isSalesman: true,
     crmAssignmentEligible: true,
   };
+  if (teamScope === 'TELECALLER') {
+    empFilter.assignedRoleCode = ROLES.TELECALLER;
+  } else if (teamScope === 'FIELD_SALES') {
+    empFilter.isSalesman = true;
+    empFilter.assignedRoleCode = {
+      $in: [
+        ROLES.SALESMAN,
+        ROLES.SALES_OFFICER,
+        ROLES.TERRITORY_MANAGER,
+        ROLES.AREA_MANAGER,
+        ROLES.SALES_MANAGER,
+      ],
+    };
+  } else {
+    empFilter.$or = [{ isSalesman: true }, { assignedRoleCode: ROLES.TELECALLER }];
+  }
 
-  if (rule.eligibleUserIds && rule.eligibleUserIds.length > 0) {
+  if (rule.eligibleUserIds && rule.eligibleUserIds.length > 0 && teamScope === 'ALL') {
     empFilter.userId = { $in: rule.eligibleUserIds };
   }
   if (rule.teamName) {
@@ -159,7 +305,7 @@ export async function findEligibleSalesmen(params: {
   }
 
   const employees = await EmployeeModel.find(empFilter)
-    .populate('userId', 'name email isActive isDeleted')
+    .populate('userId', 'name email roleCode isActive isDeleted')
     .sort({ employeeCode: 1, createdAt: 1 })
     .lean();
 
@@ -169,6 +315,7 @@ export async function findEligibleSalesmen(params: {
       _id: mongoose.Types.ObjectId;
       name: string;
       email: string;
+      roleCode?: string;
       isActive: boolean;
       isDeleted: boolean;
     } | null;
@@ -177,7 +324,7 @@ export async function findEligibleSalesmen(params: {
 
     candidates.push({
       userId: String(userDoc._id),
-      name: userDoc.name || emp.fullName || 'Sales Officer',
+      name: userDoc.name || emp.fullName || 'Team Member',
       email: userDoc.email || emp.email || '',
       region: emp.region,
       area: emp.area,
@@ -185,19 +332,23 @@ export async function findEligibleSalesmen(params: {
     });
   }
 
-  // Fallback if no explicit EmployeeModel CRM records exist yet for global rule without location filters:
-  // include active SALES_OFFICER / SALES_MANAGER / TERRITORY_MANAGER users only when no employee salesmen exist
+  // Fallback if no explicit EmployeeModel records match yet
   if (
     candidates.length === 0 &&
     !(rule.respectRegion && targetRegion) &&
     !(rule.respectArea && targetArea) &&
-    !(rule.respectTerritory && targetTerritory) &&
-    (!rule.eligibleUserIds || rule.eligibleUserIds.length === 0)
+    !(rule.respectTerritory && targetTerritory)
   ) {
+    const fallbackRoles =
+      teamScope === 'TELECALLER'
+        ? [ROLES.TELECALLER]
+        : teamScope === 'FIELD_SALES'
+          ? [ROLES.SALESMAN, ROLES.SALES_OFFICER, ROLES.TERRITORY_MANAGER]
+          : [ROLES.TELECALLER, ROLES.SALESMAN, ROLES.SALES_OFFICER, ROLES.SALES_MANAGER];
     const fallbackUsers = await UserModel.find({
       isActive: true,
       isDeleted: false,
-      roleCode: { $in: [ROLES.SALESMAN, ROLES.SALES_OFFICER, ROLES.SALES_MANAGER, ROLES.TERRITORY_MANAGER] },
+      roleCode: { $in: fallbackRoles },
     })
       .sort({ createdAt: 1 })
       .lean();

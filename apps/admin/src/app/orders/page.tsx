@@ -10,6 +10,7 @@ import { formatCurrency, formatDate } from '@holstein/shared-utils';
 import { adminApiClient } from '@/lib/api';
 import { DataTable } from '@/components/DataTable';
 import { downloadCsvExport } from '@/lib/exportCsv';
+import { formatLabel } from '@/lib/formatLabel';
 
 export default function AdminOrdersPage() {
   const queryClient = useQueryClient();
@@ -73,7 +74,11 @@ export default function AdminOrdersPage() {
       header: 'Total',
       cell: ({ row }) => <strong>{formatCurrency(row.original.grandTotal)}</strong>,
     },
-    { accessorKey: 'paymentStatus', header: 'Payment' },
+    {
+      accessorKey: 'paymentStatus',
+      header: 'Payment',
+      cell: ({ row }) => <span>{formatLabel(row.original.paymentStatus)}</span>,
+    },
     {
       accessorKey: 'orderStatus',
       header: 'Order Status',
@@ -86,7 +91,7 @@ export default function AdminOrdersPage() {
         >
           {ORDER_STATUSES.map((s) => (
             <option key={s} value={s}>
-              {s}
+              {formatLabel(s)}
             </option>
           ))}
         </select>
@@ -112,7 +117,11 @@ export default function AdminOrdersPage() {
       header: 'Amount',
       cell: ({ row }) => <strong>{formatCurrency(row.original.amount)}</strong>,
     },
-    { accessorKey: 'status', header: 'Status' },
+    {
+      accessorKey: 'status',
+      header: 'Status',
+      cell: ({ row }) => <span>{formatLabel(row.original.status)}</span>,
+    },
     {
       accessorKey: 'createdAt',
       header: 'Date',
@@ -121,7 +130,7 @@ export default function AdminOrdersPage() {
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-1 flex-col space-y-5">
       <div>
         <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
           Orders, Payments &amp; Fulfillment
@@ -134,6 +143,7 @@ export default function AdminOrdersPage() {
       <DataTable
         columns={columns}
         data={ordersRes?.data || []}
+        fillHeight={false}
         searchPlaceholder="Search order #, customer name or email..."
         toolbar={
           <div className="flex flex-wrap items-center gap-2">
@@ -146,7 +156,7 @@ export default function AdminOrdersPage() {
               <option value="">All Order Statuses</option>
               {ORDER_STATUSES.map((s) => (
                 <option key={s} value={s}>
-                  {s}
+                  {formatLabel(s)}
                 </option>
               ))}
             </select>
@@ -159,7 +169,7 @@ export default function AdminOrdersPage() {
               <option value="">All Payment Statuses</option>
               {PAYMENT_STATUSES.map((s) => (
                 <option key={s} value={s}>
-                  {s}
+                  {formatLabel(s)}
                 </option>
               ))}
             </select>
@@ -172,7 +182,7 @@ export default function AdminOrdersPage() {
               <option value="">All Channels</option>
               {['WEBSITE', 'ANDROID', 'ADMIN', 'DEALER'].map((src) => (
                 <option key={src} value={src}>
-                  {src}
+                  {formatLabel(src)}
                 </option>
               ))}
             </select>
@@ -218,7 +228,7 @@ export default function AdminOrdersPage() {
         }
       />
 
-      <div className="space-y-3">
+      <div className="flex flex-1 flex-col space-y-3">
         <h2 className="text-base font-bold text-gray-900 dark:text-white">
           Immutable Payment Transactions
         </h2>

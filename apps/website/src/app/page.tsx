@@ -13,6 +13,7 @@ import { NutritiousFeedCarousel, NutritiousFeedCardItem } from '@/components/Nut
 import { ProductCard } from '@/components/ProductCard';
 import { RichHtmlContent } from '@/components/RichHtmlContent';
 import { VideoTestimonialsCarousel } from '@/components/VideoTestimonialsCarousel';
+import { WhyChooseCarousel } from '@/components/WhyChooseCarousel';
 import { HolsteinDifferenceTabs, DifferenceTabItem } from '@/components/HolsteinDifferenceTabs';
 import type {
   BannerDTO,
@@ -496,32 +497,7 @@ export default async function HomePage() {
             )}
           </div>
 
-          <div className="grid gap-6 md:grid-cols-3">
-            {pillarCards.map((pillar, idx) => (
-              <Link
-                key={`${pillar.title}-${idx}`}
-                href={pillar.href || '/nutritious-feed'}
-                className="group overflow-hidden rounded-2xl border border-[#E8D7B8] bg-[#FAF6ED] transition hover:-translate-y-1 hover:shadow-lg"
-              >
-                {pillar.imageUrl && (
-                  <img
-                    src={pillar.imageUrl}
-                    alt={pillar.title || 'Holstein Pillar'}
-                    className="h-48 w-full object-cover transition duration-500 group-hover:scale-105"
-                  />
-                )}
-                <div className="p-6">
-                  <h3 className="text-xl font-bold text-[#111827] group-hover:text-[#1E5B32]">
-                    {pillar.title}
-                  </h3>
-                  <RichHtmlContent
-                    content={pillar.desc || pillar.description}
-                    className="mt-2 text-sm leading-relaxed text-gray-600"
-                  />
-                </div>
-              </Link>
-            ))}
-          </div>
+          <WhyChooseCarousel cards={pillarCards} />
         </section>
       )}
 

@@ -1,4 +1,8 @@
 import type { CMS_SECTION_KEYS } from '@holstein/constants';
+import {
+  isValidAuthenticPhoneNumber,
+  isValidVerifiedDomainEmail,
+} from '@holstein/shared-validation';
 
 export const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const INDIAN_PHONE_REGEX = /^[6-9]\d{9}$/;
@@ -24,11 +28,11 @@ export function normalizeIndianPhone(input: string): string {
 }
 
 export function isValidEmail(input: string): boolean {
-  return EMAIL_REGEX.test(input.trim());
+  return isValidVerifiedDomainEmail(input);
 }
 
 export function isValidIndianPhone(input: string): boolean {
-  return INDIAN_PHONE_REGEX.test(normalizeIndianPhone(input));
+  return isValidAuthenticPhoneNumber(input);
 }
 
 export function isValidHttpUrl(input: string): boolean {

@@ -10,6 +10,7 @@ import { formatDate } from '@holstein/shared-utils';
 import { adminApiClient } from '@/lib/api';
 import { DataTable } from '@/components/DataTable';
 import { validateAnimalForm } from '@/lib/validation';
+import { formatLabel } from '@/lib/formatLabel';
 
 export default function AnimalsRegistryPage() {
   const queryClient = useQueryClient();
@@ -148,7 +149,7 @@ export default function AnimalsRegistryPage() {
       header: 'Status',
       cell: ({ row }) => (
         <span className="rounded-full bg-[#E8F3EC] px-2.5 py-0.5 text-[10px] font-semibold text-[#1E5B32]">
-          {row.original.category.replace(/_/g, ' ')}
+          {formatLabel(row.original.category)}
         </span>
       ),
     },
@@ -158,8 +159,8 @@ export default function AnimalsRegistryPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Farm Management & Animal Registry</h1>
-          <p className="text-xs text-gray-600">
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Farm Management &amp; Animal Registry</h1>
+          <p className="text-xs text-gray-600 dark:text-slate-400">
             Manage and track all registered animals across farms with complete RFID, lifecycle & transfer history.
           </p>
         </div>
@@ -282,7 +283,7 @@ export default function AnimalsRegistryPage() {
               className="w-full rounded-xl border border-[#E6DEC8] px-3 py-2"
             >
               {ANIMAL_CATEGORIES.map((c) => (
-                <option key={c} value={c}>{c.replace(/_/g, ' ')}</option>
+                <option key={c} value={c}>{formatLabel(c)}</option>
               ))}
             </select>
           </div>
@@ -347,8 +348,8 @@ export default function AnimalsRegistryPage() {
       </div>
 
       {/* Main Split View: DataTable + Right Animal Inspector (matching Screenshot 5) */}
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="lg:col-span-2">
+      <div className="grid flex-1 gap-6 lg:grid-cols-3">
+        <div className="flex flex-col lg:col-span-2">
           <DataTable columns={columns} data={animals} searchPlaceholder="Filter rows..." />
         </div>
 
